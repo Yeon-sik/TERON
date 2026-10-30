@@ -42,3 +42,5 @@ com.yeonsik.fitnessapp.feature.workout.ui.WorkoutDetailLayoutUiTest
 com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSetRecordingUiTest
 com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSessionViewModelTest
 com.yeonsik.fitnessapp.ui.RecordingNavigationRecreationTest
+com.yeonsik.fitnessapp.app.navigation.RestTimerEndEffectTest
+
