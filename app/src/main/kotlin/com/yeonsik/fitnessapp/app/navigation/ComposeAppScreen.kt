@@ -551,7 +551,6 @@ private fun AppRoot(
                 navigation.replace(FitnessScreen.WORKOUT_SUMMARY)
             }
             WorkoutSessionTerminalOutcome.CANCELLED -> {
-                viewModels.getWorkoutSession().stopRestTimer()
                 event.recordId?.let { clearActiveWorkout(viewModels, it) }
                 host.toast(event.message ?: "운동을 취소했습니다.")
                 navigation.replace(FitnessScreen.STRENGTH)
@@ -2190,8 +2189,10 @@ private fun AppDestination(
                             viewModels.getWorkoutExerciseDetail().updateConditionNote(AccountScope(ownerId), recordId, note,
                                 java.util.function.Consumer { onResult(it) })
                         }
-                        override fun startRestTimer(restSeconds: Int?) =
+                        override fun startRestTimer(restSeconds: Int?) {
                             viewModels.getWorkoutSession().startRestTimer(ownerId, restSeconds)
+                            if (restSeconds != 0) host.requestRestTimerNotificationPermissionIfNeeded()
+                        }
                         override fun updateExerciseRestSeconds(recordId: String, exerciseId: String,
                                                               seconds: Int, onResult: (Boolean) -> Unit) {
                             viewModels.getWorkoutExerciseDetail().updateExerciseRestSeconds(

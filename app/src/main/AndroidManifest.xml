@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- Rest end alarms. Without it they fall back to a 10s window; the app never asks for it. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <uses-feature
         android:name="android.hardware.location.gps"
@@ -98,5 +100,8 @@
             android:name=".cardio.CardioTrackingService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <receiver
+            android:name=".feature.workout.application.RestTimerAlarmReceiver"
+            android:exported="false" />
     </application>
 </manifest>
