@@ -414,7 +414,11 @@ class MealViewModel @JvmOverloads constructor(
             executor.execute {
                 val restored = runCatching {
                     val selected = selectedId.takeIf(String::isNotBlank)?.let(nutritionCatalog::findFoodById)
-                    val ids = portionIds.ifEmpty { listOfNotNull(selectedId.takeIf { it.isNotBlank() }) }
+                    // A selected dining menu already lives in the dining draft. Only legacy
+                    // single-food drafts need the selection as a fallback portion on re-entry.
+                    val ids = portionIds.ifEmpty {
+                        listOfNotNull(selectedId.takeIf { it.isNotBlank() && selected?.isDiningOutMenu() != true })
+                    }
                     val items = ids.mapIndexed { index, id ->
                         val food = nutritionCatalog.findFoodById(id)
                             ?: throw IllegalStateException("초안의 식품을 찾지 못했습니다. 식품을 다시 추가하세요.")
@@ -1428,6 +1432,7 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
             update { it.copy(error = "식당·지점·메뉴 식별정보를 확인하고 다시 선택하세요.") }
             return
         }
+        if (!acceptsDiningRestaurant(restaurantId)) return
         ++requestVersion
         ++catalogRequestVersion
         val targetChanged = ready().draft.let {
@@ -1826,17 +1831,31 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
     }
 
 fun saveFood(scope: AccountScope, onSaved: (Boolean) -> Unit) = save(scope, onSaved)
+
+    // Only actual menu rows constrain the next selection. A cleared last row releases its store.
+    private fun acceptsDiningRestaurant(restaurantId: String): Boolean {
+        if (restaurantId.isBlank() || diningMealMenus(ready()).none {
+                it.draft.restaurantId.isNotBlank() && it.draft.restaurantId != restaurantId
+            }) return true
+        update { it.copy(error = "다른 식당의 메뉴는 별도 식단에 기록하세요.") }
+        return false
+    }
+
     fun useDiningOutFood(food: NutritionFood) {
         if (ready().saving) return
         if (ready().selectedFood?.id == food.id && hasCurrentDiningMenu(ready())) return
-        if (!keepPendingDiningMenu()) return
-        cancelSearch()
         val source = food.sourceReference?.let { sourceReference ->
             runCatching { JSONObject(sourceReference) }.getOrNull()
         }
-        val store = food.brand?.takeIf { it.isNotBlank() }
+        val restaurantId = sourceValue(source, "restaurant_id")
+        if (!acceptsDiningRestaurant(restaurantId) || !keepPendingDiningMenu()) return
+        cancelSearch()
+        // A legacy menu can supply its name and nutrition, never the preceding menu's identifiers.
+        val existingStore = if (restaurantId.isBlank()) ready().diningMenus
+            .firstOrNull { it.draft.restaurantId.isNotBlank() }?.draft else null
+        val store = existingStore?.store ?: food.brand?.takeIf { it.isNotBlank() }
             ?: sourceValue(source, "restaurant_name")
-        val branch = sourceValue(source, "branch_name")
+        val branch = existingStore?.branch ?: sourceValue(source, "branch_name")
         savedStateHandle[KEY_STORE] = store
         savedStateHandle[KEY_BRANCH] = branch
         savedStateHandle[KEY_MENU] = food.name
@@ -1848,7 +1867,7 @@ fun saveFood(scope: AccountScope, onSaved: (Boolean) -> Unit) = save(scope, onSa
         savedStateHandle[KEY_SUGARS] = food.profile.value(NutritionFoodProfileKeys.SUGARS)?.let(::number).orEmpty()
         savedStateHandle[KEY_SATURATED_FAT] = food.profile.value(NutritionFoodProfileKeys.SATURATED_FAT)?.let(::number).orEmpty()
         savedStateHandle[KEY_TRANS_FAT] = food.profile.transFatGrams()?.let(::number).orEmpty()
-        savedStateHandle[KEY_RESTAURANT_ID] = sourceValue(source, "restaurant_id")
+        savedStateHandle[KEY_RESTAURANT_ID] = restaurantId
         savedStateHandle[KEY_RESTAURANT_LOCATION_ID] = sourceValue(source, "restaurant_location_id")
         savedStateHandle[KEY_RESTAURANT_MENU_ID] = sourceValue(source, "restaurant_menu_id")
         savedStateHandle[KEY_CATALOG_PRODUCT_ID] = sourceValue(source, "catalog_product_id")
