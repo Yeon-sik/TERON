@@ -115,7 +115,7 @@ internal fun NutritionPublicationDialog(
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(if (query.isEmpty()) "저장 메뉴 ${state.menus.size}개" else "검색 결과 ${visibleMenus.size} / ${state.menus.size}개",
                     style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = actions::openNutritionPublication, enabled = !state.busy) { Text("새로고침") }
+                AppTextButton(onClick = actions::openNutritionPublication, enabled = !state.busy) { Text("새로고침") }
             }
             when {
                 state.loading && state.menus.isEmpty() -> Text("메뉴 목록을 준비하고 있어요.")
@@ -128,7 +128,7 @@ internal fun NutritionPublicationDialog(
                 }
                 visibleMenus.isEmpty() && state.menus.isNotEmpty() -> {
                     Text("‘$query’에 맞는 저장 메뉴가 없어요.")
-                    TextButton(onClick = { menuQuery = "" }, enabled = !state.busy) { Text("검색어 지우기") }
+                    AppTextButton(onClick = { menuQuery = "" }, enabled = !state.busy) { Text("검색어 지우기") }
                 }
                 visibleMenus.isNotEmpty() -> {
                     NutritionChoiceList(
@@ -147,7 +147,7 @@ internal fun NutritionPublicationDialog(
             }
             if (state.failure == NutritionPublicationFailure.LOAD) {
                 PublicationFeedback(state.error ?: "저장된 메뉴를 불러오지 못했어요.", error = true)
-                TextButton(onClick = actions::openNutritionPublication, enabled = !state.busy) { Text("메뉴 다시 불러오기") }
+                AppTextButton(onClick = actions::openNutritionPublication, enabled = !state.busy) { Text("메뉴 다시 불러오기") }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             AppOutlinedButton(onClick = actions::syncNutritionPublicationCatalog, enabled = !state.busy,
@@ -186,7 +186,7 @@ internal fun NutritionPublicationDialog(
                         if (prices.selectedRestaurantId == null) "식당 검색 중" else "지점과 메뉴를 불러오는 중")
                     prices?.error != null -> {
                         PublicationFeedback(prices.error, error = true)
-                        TextButton(onClick = {
+                        AppTextButton(onClick = {
                             prices.selectedRestaurantId?.let(actions::loadPriceTraceRestaurant)
                                 ?: actions.searchPriceTraceRestaurants()
                         }, enabled = !state.busy) { Text("식당 정보 다시 시도") }
@@ -234,7 +234,7 @@ internal fun NutritionPublicationDialog(
                             ) { Text(it.menuName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                    TextButton(onClick = { actions.loadPriceTraceRestaurant(restaurant.restaurantId) }, enabled = enabled) { Text("지점·메뉴 새로고침") }
+                    AppTextButton(onClick = { actions.loadPriceTraceRestaurant(restaurant.restaurantId) }, enabled = enabled) { Text("지점·메뉴 새로고침") }
                 }
             }
         }
@@ -243,12 +243,12 @@ internal fun NutritionPublicationDialog(
             ) } == true) {
             PublicationFeedback(state.error ?: "선택한 메뉴의 연결 상태를 확인해 주세요.", error = true)
             if (state.failure == NutritionPublicationFailure.SELECTION) {
-                TextButton(onClick = actions::openNutritionPublication, enabled = !state.busy) { Text("선택 정보 다시 불러오기") }
+                AppTextButton(onClick = actions::openNutritionPublication, enabled = !state.busy) { Text("선택 정보 다시 불러오기") }
             }
         }
         state.notice?.let { PublicationFeedback(it, error = false) }
         if (canConnect) {
-            TextButton(onClick = ::verify, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("공개 상태 확인") }
+            AppTextButton(onClick = ::verify, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("공개 상태 확인") }
         }
         Text("공개하면 연결된 식당 메뉴에서 누구나 이 영양정보를 확인할 수 있어요. 외식 영양 값은 추정값이므로 공개 전에 확인해 주세요.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -274,13 +274,13 @@ internal fun NutritionPublicationDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     if (enabled) actions.publishNutritionMenu(confirmationLocation.restaurantLocationId,
                         confirmationMenu.restaurantMenuId, confirmationMenu.catalogProductId)
                     confirmation = false
                 }, enabled = enabled) { Text("공개 연결") }
             },
-            dismissButton = { TextButton(onClick = { confirmation = false }) { Text("취소") } }
+            dismissButton = { AppTextButton(onClick = { confirmation = false }) { Text("취소") } }
         )
     }
 }

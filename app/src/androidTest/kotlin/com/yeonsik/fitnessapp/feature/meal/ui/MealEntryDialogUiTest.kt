@@ -3,6 +3,8 @@ package com.yeonsik.fitnessapp.feature.meal.ui
 import android.graphics.Bitmap
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -20,6 +22,26 @@ import java.lang.reflect.Proxy
 
 class MealEntryDialogUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun lightMealTextActionsHaveReadableContrast() {
+        compose.setContent { FitnessComposeTheme(false) {
+            MealEntryDialog(actions { _, _ -> }, foodState(), PriceTraceUiState.Idle, "식단")
+        } }
+        for (label in listOf("닫기", "식품 등록 · 관리")) {
+            val text = compose.onNodeWithText(label, useUnmergedTree = true)
+            if (label != "닫기") text.performScrollTo()
+            val pixels = text.assertIsDisplayed().captureToImage().toPixelMap()
+            var darkest = 1f
+            var lightest = 0f
+            for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+                val value = pixels[x, y].luminance()
+                darkest = minOf(darkest, value)
+                lightest = maxOf(lightest, value)
+            }
+            val ratio = (lightest + 0.05f) / (darkest + 0.05f)
+            assertTrue("$label contrast was $ratio", ratio >= 4.5f)
+        }
+    }
 
     @Test fun selectingMultipleFoodsKeepsBothScrollPositionsAndTheSearchOpen() {
         val foods = (1..24).map { index -> NutritionFood.builder().id("food-$index")
@@ -118,7 +140,7 @@ class MealEntryDialogUiTest {
         compose.onNodeWithText("12끼 기록").assertIsDisplayed()
         compose.onNodeWithTag("meal-catalog-query").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("225 kcal").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("12끼 기록하기").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("12끼 기록하기").revealMealFooter()
         savePreview("meal-entry-dark-large-text.png", "12끼 기록")
     }
 

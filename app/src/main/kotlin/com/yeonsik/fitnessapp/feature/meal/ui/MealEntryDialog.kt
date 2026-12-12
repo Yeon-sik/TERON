@@ -60,7 +60,7 @@ internal fun MealEntryDialog(actions: MealScreenActions, editor: MealUiState.Rea
     }
     NutritionEntryFrame(
         if (recordId != null) "$mealLabel 수정" else "$mealLabel 기록", actions::closeDraft,
-        subtitle = editor.date, closeEnabled = !editor.saving, adaptiveFooter = true,
+        subtitle = editor.date, closeEnabled = !editor.saving,
         scrollState = if (showCart) cartScroll else searchScroll,
         introduction = {
             MealTimeControl(editor.draft.time, actions::updateTime, enabled = inputEnabled)
@@ -69,7 +69,7 @@ internal fun MealEntryDialog(actions: MealScreenActions, editor: MealUiState.Rea
             editor.removedItem?.let { removed ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${removed.label}을 식단에서 뺐어요.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(actions::undoRemoveItem, enabled = inputEnabled, modifier = Modifier.testTag("meal-cart-undo")) { Text("실행 취소") }
+                    AppTextButton(actions::undoRemoveItem, enabled = inputEnabled, modifier = Modifier.testTag("meal-cart-undo")) { Text("실행 취소") }
                 }
             }
             MealCartNutritionSummary(totals, { focusManager.clearFocus(); showCart = true }, inputEnabled,
@@ -78,6 +78,8 @@ internal fun MealEntryDialog(actions: MealScreenActions, editor: MealUiState.Rea
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("meal-entry-error"))
             }
+        },
+        primaryAction = {
             AppButton(actions::saveFood, Modifier.fillMaxWidth().testTag("meal-entry-save"), enabled = inputEnabled && registrationError == null) {
                 Text(if (editor.saving) "저장 중…" else if (recordId != null) "수정 저장" else "$mealLabel 기록하기")
             }

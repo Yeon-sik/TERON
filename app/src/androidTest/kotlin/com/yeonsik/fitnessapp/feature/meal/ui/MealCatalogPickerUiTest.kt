@@ -292,7 +292,12 @@ class MealCatalogPickerUiTest {
         }
         compose.onNodeWithTag("meal-food-results").performScrollTo()
         assertBounded("meal-food-results", 288f)
-        compose.onNodeWithTag("meal-entry-save").performScrollTo().assertIsDisplayed()
+        val form = compose.onNodeWithTag("nutrition-entry-scroll").fetchSemanticsNode()
+        val dialog = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "12끼 기록")).fetchSemanticsNode()
+        assertTrue("The list needs at least half of a portrait dialog",
+            dialog.size.width >= dialog.size.height || form.boundsInRoot.height >= dialog.size.height * 0.5f)
+        compose.onNodeWithTag("meal-cart-macro-탄수").assertDoesNotExist()
+        compose.onNodeWithTag("meal-entry-save").revealMealFooter()
         val button = compose.onNodeWithTag("meal-entry-save").fetchSemanticsNode()
         assertEquals(button.size.height.toFloat(), button.boundsInRoot.height, 1f)
         val label = compose.onNodeWithText("12끼 기록하기", useUnmergedTree = true).fetchSemanticsNode()

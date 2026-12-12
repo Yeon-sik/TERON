@@ -140,6 +140,8 @@ class MealRecordDetailsUiTest {
                 }
             }
         }
+        compose.onNodeWithTag("meal-cart-macro-탄수").assertDoesNotExist()
+        compose.onNodeWithTag("meal-nutrition-details").performScrollTo().performClick()
         compose.onNode(hasText("당류 0\u00A0g 이상") and hasAnyAncestor(hasTestTag("meal-cart-macro-탄수")), useUnmergedTree = true).assertExists()
         compose.onNode(hasText("포화지방 미확인") and hasAnyAncestor(hasTestTag("meal-cart-macro-지방")), useUnmergedTree = true).assertExists()
         compose.onNode(hasText("트랜스지방 0.5\u00A0g 이상") and hasAnyAncestor(hasTestTag("meal-cart-macro-지방")), useUnmergedTree = true).assertExists()

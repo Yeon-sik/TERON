@@ -93,6 +93,10 @@ internal fun MealCatalogResultList(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (food.isPackagedFood()) food.packagedProductLabel() else food.displayName(),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (food.sourceType == VerifiedFoodCatalogSeed.SOURCE_TYPE && VerifiedFoodCatalogSeed.isVerifiedSeedFood(food)) {
+                        Text("공식 DB · K-FIND · ${food.categoryCookingLabel()}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Text("${mealCatalogLabel(food)} · ${if (portion.mode == PortionInputMode.COUNT) "1개 · ${food.packagedVariantLabel()}" else mealFoodBasisLabel(food)}",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(portion.profile?.value(NutritionProfile.CALORIES_KCAL)?.let { "${NutritionCalculator.trim(it)} kcal" } ?: "칼로리 미확인",
@@ -137,11 +141,17 @@ internal fun MealCartNutritionSummary(totals: NutritionTotals, onReview: () -> U
     val keys = listOf(NutritionProfile.CALORIES_KCAL, NutritionProfile.CARBS_GRAMS,
         NutritionProfile.PROTEIN_GRAMS, NutritionProfile.FAT_GRAMS)
     val incomplete = totals.itemCount() > 0 && keys.any { totals.total(it).missingCount() > 0 }
+    val compact = LocalDensity.current.fontScale >= 1.25f
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (LocalDensity.current.fontScale >= 1.35f) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MealCartReviewAction(totals.itemCount(), onReview, enabled)
-                MealCartCalorieValue(totals, Modifier.fillMaxWidth())
+        if (compact) {
+            MealCartReviewAction(totals.itemCount(), onReview, enabled)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                MealCartCalorieValue(totals, Modifier.align(Alignment.CenterVertically))
+                AppTextButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.testTag("meal-nutrition-details")
+                ) { Text(if (expanded) "영양 상세 접기" else "영양 상세 보기") }
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -150,37 +160,43 @@ internal fun MealCartNutritionSummary(totals: NutritionTotals, onReview: () -> U
                 MealCartCalorieValue(totals, Modifier.weight(1f))
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("탄수" to NutritionProfile.CARBS_GRAMS, "단백질" to NutritionProfile.PROTEIN_GRAMS,
-                "지방" to NutritionProfile.FAT_GRAMS).forEach { (label, key) ->
-                val total = totals.total(key)
-                val value = when {
-                    totals.itemCount() == 0 -> "0 g"
-                    total.knownCount() == 0 -> "미확인"
-                    else -> "${NutritionCalculator.trim(total.knownSum())} g${if (total.missingCount() > 0) " 이상" else ""}"
+        if (incomplete) Text("확인된 합계 · 일부 영양정보 미확인", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!compact || expanded) MealCartMacroDetails(totals)
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun MealCartMacroDetails(totals: NutritionTotals) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("탄수" to NutritionProfile.CARBS_GRAMS, "단백질" to NutritionProfile.PROTEIN_GRAMS,
+            "지방" to NutritionProfile.FAT_GRAMS).forEach { (label, key) ->
+            val total = totals.total(key)
+            val value = when {
+                totals.itemCount() == 0 -> "0 g"
+                total.knownCount() == 0 -> "미확인"
+                else -> "${NutritionCalculator.trim(total.knownSum())} g${if (total.missingCount() > 0) " 이상" else ""}"
+            }
+            Column(Modifier.testTag("meal-cart-macro-$label"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("$label $value", style = MaterialTheme.typography.titleSmall)
+                val children = when (key) {
+                    NutritionProfile.CARBS_GRAMS -> listOf("당류" to NutritionProfile.SUGARS_GRAMS)
+                    NutritionProfile.FAT_GRAMS -> listOf(
+                        "포화지방" to NutritionProfile.SATURATED_FAT_GRAMS,
+                        "트랜스지방" to NutritionProfile.TRANS_FAT_GRAMS
+                    )
+                    else -> emptyList()
                 }
-                Column(Modifier.testTag("meal-cart-macro-$label"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("$label $value", style = MaterialTheme.typography.titleSmall)
-                    val children = when (key) {
-                        NutritionProfile.CARBS_GRAMS -> listOf("당류" to NutritionProfile.SUGARS_GRAMS)
-                        NutritionProfile.FAT_GRAMS -> listOf(
-                            "포화지방" to NutritionProfile.SATURATED_FAT_GRAMS,
-                            "트랜스지방" to NutritionProfile.TRANS_FAT_GRAMS
-                        )
-                        else -> emptyList()
-                    }
-                    if (children.isNotEmpty()) {
-                        FitnessNutrientSubgroup(if (key == NutritionProfile.CARBS_GRAMS) "탄수화물" else "지방") {
-                            children.forEach { (childLabel, childKey) ->
-                                MealSecondaryMetric(childLabel, mealMacroGramsText(mealMacroTotalText(totals.total(childKey))))
-                            }
+                if (children.isNotEmpty()) {
+                    FitnessNutrientSubgroup(if (key == NutritionProfile.CARBS_GRAMS) "탄수화물" else "지방") {
+                        children.forEach { (childLabel, childKey) ->
+                            MealSecondaryMetric(childLabel, mealMacroGramsText(mealMacroTotalText(totals.total(childKey))))
                         }
                     }
                 }
             }
         }
-        if (incomplete) Text("확인된 합계 · 일부 영양정보 미확인", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -296,6 +312,7 @@ internal fun MealQuantityAdjuster(value: String, unit: String, step: Double, onC
     val focus = LocalFocusManager.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         OutlinedButton({ focus.clearFocus(); onChange(NutritionCalculator.trim(amount!! - step)) },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
             enabled = enabled && amount != null && amount > step,
             modifier = Modifier.size(48.dp).semantics { contentDescription = "$name 전체 양 줄이기" }, contentPadding = PaddingValues(0.dp)) { Text("−") }
         AppTextField(value, onChange, Modifier.weight(1f).testTag(tag), label = { Text("전체 양 ($unit)") },
@@ -304,6 +321,7 @@ internal fun MealQuantityAdjuster(value: String, unit: String, step: Double, onC
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
         OutlinedButton({ focus.clearFocus(); onChange(NutritionCalculator.trim(amount!! + step)) },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
             enabled = enabled && amount != null && (amount + step).isFinite(),
             modifier = Modifier.size(48.dp).semantics { contentDescription = "$name 전체 양 늘리기" }, contentPadding = PaddingValues(0.dp)) { Text("+") }
     }

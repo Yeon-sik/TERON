@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.meal.ui
 
+import com.yeonsik.fitnessapp.core.ui.AppTextButton
 import com.yeonsik.fitnessapp.core.ui.FitnessNutrientSubgroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -77,7 +78,7 @@ internal fun ManualFoodEditor(
                 if (search.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 search.error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onRetryBrands, enabled = !saving) { Text("브랜드 다시 검색") }
+                    AppTextButton(onRetryBrands, enabled = !saving) { Text("브랜드 다시 검색") }
                 }
                 if (search.searched && !search.loading && search.error == null && search.rows.isEmpty()) {
                     Text("검색 결과가 없습니다. 입력한 브랜드로 등록할 수 있습니다.", style = MaterialTheme.typography.bodyMedium)
@@ -92,7 +93,7 @@ internal fun ManualFoodEditor(
                             }
                         }
                     }
-                    if (search.hasMore) TextButton(onMoreBrands, enabled = !saving && !search.loading) { Text("브랜드 더 보기") }
+                    if (search.hasMore) AppTextButton(onMoreBrands, enabled = !saving && !search.loading) { Text("브랜드 더 보기") }
                 }
             }
         }

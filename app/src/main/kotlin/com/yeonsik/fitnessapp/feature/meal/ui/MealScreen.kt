@@ -223,7 +223,7 @@ internal fun MealScreen(
             Modifier.fillMaxWidth().heightIn(min = FitnessSpacing.touch),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(
+            AppTextButton(
                 onClick = { actions.selectDate(selectedDate.minusDays(1).toString()) },
                 modifier = Modifier
                     .heightIn(min = FitnessSpacing.touch)
@@ -241,14 +241,14 @@ internal fun MealScreen(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            TextButton(
+            AppTextButton(
                 onClick = { actions.selectDate(selectedDate.plusDays(1).toString()) },
                 modifier = Modifier
                     .heightIn(min = FitnessSpacing.touch)
                     .semantics { contentDescription = "다음 날짜" },
                 enabled = selectedDate.isBefore(LocalDate.now()) && editor?.saving != true
             ) { Text("›", style = MaterialTheme.typography.titleLarge) }
-            TextButton(
+            AppTextButton(
                 onClick = { actions.selectDate(LocalDate.now().toString()) },
                 enabled = !selectedDate.isEqual(LocalDate.now()) && editor?.saving != true,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "오늘로 이동" }
@@ -375,7 +375,7 @@ internal fun MealScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${meal.calories} kcal · 단백질 ${meal.proteinGrams} g",
                                 style = MaterialTheme.typography.bodyMedium)
-                            TextButton(
+                            AppTextButton(
                                 onClick = { actions.viewMealDetail(meal.id) },
                                 modifier = Modifier.fillMaxWidth().testTag("meal-record-detail-${meal.id}"),
                                 enabled = recordActionsEnabled
@@ -436,7 +436,7 @@ internal fun MealScreen(
             title = { Text("식단 기록 삭제") },
             text = { Text("${deleteTarget.previewTitle} 기록을 삭제할까요?") },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = {
                         deleteTargetId = null
                         actions.deleteMeal(deleteTarget.id)
@@ -445,7 +445,7 @@ internal fun MealScreen(
                 ) { Text("삭제") }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTargetId = null }) { Text("취소") }
+                AppTextButton(onClick = { deleteTargetId = null }) { Text("취소") }
             }
         )
     }
@@ -759,10 +759,10 @@ internal fun DiningProposalControls(state: NutritionPublicationUiState, priceTra
         AlertDialog(onDismissRequest = { if (!busy) publishConfirmation = false },
             title = { Text("승인된 메뉴에 공개 연결") },
             text = { Text("${food.displayName()}의 추정 영양정보를 승인된 PT 메뉴에 공개합니다. 식사 기록은 공개되지 않습니다.") },
-            confirmButton = { TextButton(enabled = enabled, onClick = {
+            confirmButton = { AppTextButton(enabled = enabled, onClick = {
                 actions.publishApprovedDiningProposal(); publishConfirmation = false
             }) { Text("공개 연결") } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { publishConfirmation = false }) { Text("취소") } })
+            dismissButton = { AppTextButton(enabled = !busy, onClick = { publishConfirmation = false }) { Text("취소") } })
     }
 }
 
@@ -810,10 +810,10 @@ private fun DiningProposalConfirmation(food: NutritionFood, target: DiningPropos
                 }
             }
         },
-        confirmButton = { TextButton(enabled = !busy && (target.previous == null || reconfirmed)
+        confirmButton = { AppTextButton(enabled = !busy && (target.previous == null || reconfirmed)
             && (if (target.merchant) name.isNotBlank() else menuName.isNotBlank()),
             onClick = { onSubmit(com.yeonsik.fitnessapp.integration.nutrition.DiningMerchantFacts(
                 name, branch, address, phone, businessNumber), menuName, reconfirmed) }) {
                 Text(if (target.previous == null) "확인한 정보로 PT에 등록 제안" else "수정·재확인한 정보로 재제출") } },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("취소") } })
+        dismissButton = { AppTextButton(enabled = !busy, onClick = onDismiss) { Text("취소") } })
 }

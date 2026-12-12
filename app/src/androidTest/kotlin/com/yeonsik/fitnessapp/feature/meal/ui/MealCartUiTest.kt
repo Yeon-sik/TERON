@@ -107,7 +107,12 @@ class MealCartUiTest {
         compose.onNode(hasText("150 kcal 이상") and hasAnyAncestor(hasTestTag("meal-entry-totals")))
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("확인된 합계 · 일부 영양정보 미확인").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("meal-entry-save").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("meal-cart-macro-지방").assertDoesNotExist()
+        compose.onNodeWithTag("meal-nutrition-details").performScrollTo().performClick()
+        compose.onNodeWithTag("meal-cart-macro-지방").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("meal-nutrition-details").performScrollTo().performClick()
+        compose.onNodeWithTag("meal-cart-macro-지방").assertDoesNotExist()
+        compose.onNodeWithTag("meal-entry-save").revealMealFooter().assertIsEnabled()
         savePreview("meal-cart-dark-large-text.png")
     }
 
