@@ -80,6 +80,7 @@ jobs:
       - name: Run host tests and lint for the device build
         if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
         run: |
+          npm ci --prefix supabase/nutrition/integration --no-audit --no-fund
           node --test --test-concurrency=1 scripts/tests/fitness-ai-summary.test.mjs \
             supabase/nutrition/integration/completed-workout-sync.test.mjs \
             supabase/nutrition/integration/product-nutrition-amount.test.mjs

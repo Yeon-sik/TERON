@@ -159,6 +159,9 @@ class MealManualFoodUiTest {
         compose.waitUntil(5000) { (model.uiState.value as? MealUiState.Ready)?.manualBrandSearch?.rows?.isNotEmpty() == true }
         compose.onNodeWithText("별칭 · 씨제이", useUnmergedTree = true).assertExists()
         assertNull((model.uiState.value as MealUiState.Ready).manualFoodDraft.priceTraceBrand)
+        // Bring the nested list into the form viewport before scrolling inside it.
+        compose.runOnIdle { hideKeyboard() }
+        compose.onNodeWithTag("meal-manual-brand-results").performScrollTo().assertIsDisplayed()
         compose.onNode(hasClickAction() and hasText("CJ")).performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(canonicalBrand, (model.uiState.value as MealUiState.Ready).manualFoodDraft.priceTraceBrand) }
         field("브랜드 (선택)").assertTextContains("CJ")

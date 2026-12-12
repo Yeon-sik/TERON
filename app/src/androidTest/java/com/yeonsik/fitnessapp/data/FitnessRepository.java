@@ -3061,11 +3061,11 @@ public final class FitnessRepository {
                         previewTitle,
                         eatenAt,
                         mealKind,
+                        cursor.isNull(10) ? null : cursor.getString(10),
                         storeName,
                         branchName,
                         menuName,
                         nutritionStatus,
-                        cursor.isNull(10) ? null : cursor.getString(10),
                         DEVICE_ID.equals(cursor.getString(16)),
                         cursor.getString(8)
                 ));
@@ -7846,9 +7846,7 @@ public final class FitnessRepository {
                     : " · " + DiningOutFulfillmentMode.labelOf(fulfillmentMode))
                     + " · "
                     + (hasEstimatedNutrition() ? "영양 추정" : "영양 미입력")
-                    : mealTime + " · "
-                    + (compositionCount > 1 ? compositionCount + "개 메뉴 · " : "")
-                    + macroRatio;
+                    : mealTime + " · " + macroRatio;
         }
 
         public String previewAccessibilityLabel() {

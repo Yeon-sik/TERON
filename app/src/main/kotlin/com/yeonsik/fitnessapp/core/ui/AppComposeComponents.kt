@@ -43,7 +43,10 @@ internal fun AppHeader(title: String, subtitle: String? = null, back: (() -> Uni
         Modifier.fillMaxWidth().padding(bottom = AppSpacing.small),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
     ) {
-        if (back != null) TextButton(onClick = back) { Text("뒤로") }
+        if (back != null) TextButton(
+            onClick = back,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+        ) { Text("뒤로") }
         Column(verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,

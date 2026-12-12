@@ -85,8 +85,15 @@ public final class DiningOutSharedConsumptionTest {
             );
 
             assertEquals(1200d, repository.mealNutritionTotalsForDate(legacyDate).calories(), 0.001d);
-            assertEquals(500d, repository.mealNutritionTotalsForDate(newDate).calories(), 0.001d);
-            assertEquals(500d, repository.mealNutritionForDate(newDate).calories, 0.001d);
+            // The menu is shared equally. The separately selected side defaults to a full portion.
+            assertEquals(1d, scalarDouble(
+                    database,
+                    "SELECT consumed_fraction FROM meal_record_item_components WHERE meal_record_id = ?",
+                    newId
+            ), 0.001d);
+            double personalCalories = 1000d * 0.5d + 200d;
+            assertEquals(personalCalories, repository.mealNutritionTotalsForDate(newDate).calories(), 0.001d);
+            assertEquals(personalCalories, repository.mealNutritionForDate(newDate).calories, 0.001d);
             assertEquals(1000d, scalarDouble(
                     database,
                     "SELECT calories FROM meal_record_items WHERE meal_record_id = ?",
@@ -124,6 +131,13 @@ public final class DiningOutSharedConsumptionTest {
                     newId
             ), 0.001d);
             assertEquals(0.5d, repository.diningOutConsumptionForRecord(newId).consumedFraction, 0.001d);
+
+            // A pre-v36 shared component has no allocation. Its historical detail is menu-only.
+            database.execSQL(
+                    "UPDATE meal_record_item_components SET consumed_fraction = NULL WHERE meal_record_id = ?",
+                    new Object[]{newId}
+            );
+            assertEquals(500d, repository.mealNutritionTotalsForDate(newDate).calories(), 0.001d);
 
             assertTrue(repository.deleteMeal(newId));
             assertEquals(1L, scalarLong(
