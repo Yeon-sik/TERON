@@ -45,10 +45,10 @@ internal fun NutritionEntryFrame(
 ) {
     val entryDensity = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val canScrollToTop by remember { derivedStateOf { scrollState.value > 0 } }
+    val canScrollToTop by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
     var introductionHeight by remember { mutableIntStateOf(0) }
     val introductionPadding = with(LocalDensity.current) { 20.dp.roundToPx() }
-    val showSummary by remember(introductionPadding) {
+    val showSummary by remember(scrollState, introductionPadding) {
         derivedStateOf { introductionHeight > 0 && scrollState.value >= introductionHeight + introductionPadding }
     }
     Dialog(

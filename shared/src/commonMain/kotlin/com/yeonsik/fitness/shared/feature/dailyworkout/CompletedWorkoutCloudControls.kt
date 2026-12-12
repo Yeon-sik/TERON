@@ -115,7 +115,7 @@ internal fun CompletedWorkoutCloudControls(day: WorkoutDay, sync: CompletedWorko
                                 drafts = drafts - id
                             } }, enabled = !busy) { Text("메모 기기에 저장") }
                         }
-                        if (entry.memoDraft != null) Text("전송 대기 중", style = MaterialTheme.typography.labelSmall)
+                        if (entry.memoDraft != null) Text("전송 대기 중", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

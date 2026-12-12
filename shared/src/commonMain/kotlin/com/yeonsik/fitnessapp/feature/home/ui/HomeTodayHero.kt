@@ -196,7 +196,7 @@ private fun HeroDomainStatus(domain: HomeHeroDomainStatus, modifier: Modifier = 
             contentDescription = "${domain.label}, ${domain.accessibilityValue}"
         },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)
+        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)
     ) {
         Text(domain.label, style = typography.labelLarge, color = muted)
         AnimatedContent(

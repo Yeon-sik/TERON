@@ -33,6 +33,8 @@ class MealCatalogPickerUiTest {
         }, state) } }
         compose.onNodeWithText("담기").assertExists()
         compose.onNodeWithTag("food-result-${food.id}").performClick()
+        compose.runOnIdle { assertTrue(mealFoodItems(state).isEmpty()) }
+        compose.onNodeWithTag("meal-add-confirm").performClick()
         compose.onNodeWithText("담기 취소").assertExists()
         compose.runOnIdle { assertEquals(1, mealFoodItems(state).size) }
         compose.onNodeWithTag("food-result-${food.id}").performClick()
@@ -43,6 +45,7 @@ class MealCatalogPickerUiTest {
             assertEquals(listOf(food), state.searchResults)
         }
         compose.onNodeWithTag("food-result-${food.id}").performClick()
+        compose.onNodeWithTag("meal-add-confirm").performClick()
         compose.onNodeWithText("담기 취소").assertExists()
         compose.runOnIdle { assertEquals(1, mealFoodItems(state).size) }
     }
@@ -289,7 +292,7 @@ class MealCatalogPickerUiTest {
         }
         compose.onNodeWithTag("meal-food-results").performScrollTo()
         assertBounded("meal-food-results", 288f)
-        compose.onNodeWithTag("meal-entry-save").assertIsDisplayed()
+        compose.onNodeWithTag("meal-entry-save").performScrollTo().assertIsDisplayed()
         val button = compose.onNodeWithTag("meal-entry-save").fetchSemanticsNode()
         assertEquals(button.size.height.toFloat(), button.boundsInRoot.height, 1f)
         val label = compose.onNodeWithText("12끼 기록하기", useUnmergedTree = true).fetchSemanticsNode()

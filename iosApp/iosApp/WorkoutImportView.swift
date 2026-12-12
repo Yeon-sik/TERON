@@ -37,7 +37,7 @@ struct WorkoutImportView: View {
                 Button("이 iPhone에 복사한 JSON 보기") { refreshLocalFiles() }
                     .accessibilityIdentifier("list-local-backups")
                 if let localFiles {
-                    if localFiles.isEmpty { Text("이 폴더에 JSON 파일이 없습니다.").foregroundStyle(.secondary) }
+                    if localFiles.isEmpty { Text("이 폴더에 JSON 파일이 없습니다.").foregroundStyle(Color.fitnessMuted) }
                     ForEach(localFiles, id: \.self) { url in
                         Button(url.lastPathComponent) { read(url) }
                             .accessibilityIdentifier("local-backup-" + url.lastPathComponent)

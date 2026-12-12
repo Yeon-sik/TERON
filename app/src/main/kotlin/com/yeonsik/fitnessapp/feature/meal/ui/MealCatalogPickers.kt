@@ -95,8 +95,11 @@ private fun MealFoodPortionDialog(food: NutritionFood, enabled: Boolean,
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("먹은 개수나 양을 정한 뒤 식단에 담으세요.")
-                Text("영양정보 기준 · ${food.basisLabel()}", style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("먹은 개수나 양을 정한 뒤 식단에 담으세요.")
+                    Text("영양정보 기준 · ${food.basisLabel()}", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (portion.availableModes().size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     portion.availableModes().forEach { next ->
                         FilterChip(selected = mode == next, enabled = enabled, onClick = {
@@ -169,7 +172,7 @@ internal fun PriceTraceDiningOutPicker(
             }
         }
         Text("검색 없이도 아래에서 직접 입력할 수 있습니다. 1인분 영양정보는 확인해 입력하세요.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

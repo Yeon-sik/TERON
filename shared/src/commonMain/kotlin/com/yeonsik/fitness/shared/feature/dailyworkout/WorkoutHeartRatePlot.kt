@@ -104,7 +104,7 @@ fun WorkoutHeartRatePlot(samples: List<DailyHeartRateSample>, startMillis: Long?
     val scheme = MaterialTheme.colorScheme
     val pulse = if (scheme.surface.luminance() < 0.5f) Color(0xFFFF8097) else Color(0xFFB3244D)
     val grid = scheme.outlineVariant.copy(alpha = 0.55f)
-    val caption = MaterialTheme.typography.labelSmall
+    val caption = MaterialTheme.typography.labelMedium
     val density = LocalDensity.current
     val labelHeight = with(density) { caption.lineHeight.toDp() }
     val plotHeight = maxOf(80.dp, labelHeight * 3 + 8.dp)

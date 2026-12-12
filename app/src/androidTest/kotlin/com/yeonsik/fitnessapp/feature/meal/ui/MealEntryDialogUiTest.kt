@@ -66,7 +66,7 @@ class MealEntryDialogUiTest {
         compose.onNodeWithText("저장된 메뉴 1").assertExists()
         val outer = compose.onNodeWithTag("nutrition-entry-scroll")
         outer.performTouchInput { swipeUp() }
-        compose.onNodeWithTag("meal-cart-review").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("meal-cart-review").revealMealFooter().performClick()
         compose.onNodeWithTag("meal-cart-list").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("meal-entry-find").performScrollTo().performClick()
         compose.onNodeWithTag("meal-dining-results").performScrollTo().assertIsDisplayed()
@@ -101,7 +101,7 @@ class MealEntryDialogUiTest {
         assertTotal("262.5 kcal")
         compose.onNodeWithTag("meal-food-quantity-rice").performScrollTo().performClick().performTextReplacement("200")
         assertTotal("300 kcal")
-        compose.onNodeWithText("6끼 기록하기").reveal().performClick()
+        compose.onNodeWithText("6끼 기록하기").revealMealFooter().performClick()
         compose.runOnIdle { assertTrue(saved) }
         compose.onNodeWithTag("meal-cart-remove-food-rice").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(state.foodPortions.isEmpty()) }
@@ -133,10 +133,10 @@ class MealEntryDialogUiTest {
         compose.onNodeWithTag("meal-catalog-query").performScrollTo().performClick().performTextReplacement("rice")
         compose.onNodeWithTag("meal-catalog-query").assertIsDisplayed().assertTextContains("rice")
         compose.onNodeWithTag("meal-catalog-query").performImeAction()
-        compose.onNodeWithTag("meal-cart-review").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("meal-cart-review").revealMealFooter().performClick()
         compose.onNodeWithTag("meal-entry-find").performScrollTo().performClick()
         compose.onNodeWithTag("meal-catalog-query").performScrollTo().assertTextContains("rice")
-        compose.onNodeWithTag("meal-entry-save").assertIsDisplayed().assertIsEnabled().performClick()
+        compose.onNodeWithTag("meal-entry-save").revealMealFooter().assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(1, saves); assertEquals("rice", state.query) }
     }
 
@@ -178,12 +178,7 @@ class MealEntryDialogUiTest {
     }
 
     private fun assertTotal(value: String) = compose.onNode(hasText(value) and hasAnyAncestor(hasTestTag("meal-entry-totals")))
-        .reveal()
-
-    private fun SemanticsNodeInteraction.reveal() = apply {
-        if (!isDisplayed()) performScrollTo()
-        assertIsDisplayed()
-    }
+        .revealMealFooter()
 
     private fun foodState(): MealUiState.Ready {
         val rice = NutritionFood.builder().id("rice").ownerId("nutrition-owner").name("밥")

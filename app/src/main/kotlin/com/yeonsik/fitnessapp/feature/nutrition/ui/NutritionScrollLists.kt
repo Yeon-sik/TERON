@@ -48,18 +48,18 @@ internal fun FoodSearchResults(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (food.isPackagedFood()) food.packagedProductLabel() else food.displayName(),
-                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (food.isPackagedFood()) food.packagedVariantLabel() else food.basisLabel(),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(food.nutritionLabel(), style = MaterialTheme.typography.bodySmall,
+                    Text(food.nutritionLabel(), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (included) Text(includedLabel, style = MaterialTheme.typography.labelMedium,
+                    if (included) Text(includedLabel, style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    if (largeText) Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    if (largeText) Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
-                if (!largeText) Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                if (!largeText) Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             if (index < foods.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }

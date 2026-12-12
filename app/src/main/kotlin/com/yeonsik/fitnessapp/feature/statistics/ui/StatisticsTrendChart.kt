@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitnessapp.core.ui.*
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsPeriodWindow
@@ -55,7 +55,7 @@ internal fun StatisticsTrendChart(
     if (valid.size >= 2) {
         val range = model.range
         val density = LocalDensity.current
-        val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+        val labelStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
         val measurer = rememberTextMeasurer()
         val maxLabel = numberFormat.format(range.max)
         val minLabel = numberFormat.format(range.min)
@@ -67,57 +67,61 @@ internal fun StatisticsTrendChart(
         val lineColor = LocalFitnessColors.current.action
         val axisColor = MaterialTheme.colorScheme.outlineVariant
         val selectionColor = MaterialTheme.colorScheme.onSurface
-        Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(Modifier.width(axisWidth).fillMaxHeight().padding(vertical = 20.dp),
-                verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
-                Text(maxLabel, style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(minLabel, style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Canvas(Modifier.weight(1f).fillMaxHeight().testTag("statistics-chart-$id")
-                .semantics {
-                    contentDescription = description
-                    stateDescription = selected?.let { "${entries[it].label}, ${valueText(entries[it].value)}" } ?: "기록을 선택할 수 있습니다"
-                    customActions = valid.map { index ->
-                        CustomAccessibilityAction("${entries[index].label}, ${valueText(entries[index].value)}") {
-                            selected = index; true
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
+            Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.width(axisWidth).fillMaxHeight().padding(vertical = 20.dp),
+                    verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+                    Text(maxLabel, style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(minLabel, style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Canvas(Modifier.weight(1f).fillMaxHeight().testTag("statistics-chart-$id")
+                    .semantics {
+                        contentDescription = description
+                        stateDescription = selected?.let { "${entries[it].label}, ${valueText(entries[it].value)}" } ?: "기록을 선택할 수 있습니다"
+                        customActions = valid.map { index ->
+                            CustomAccessibilityAction("${entries[index].label}, ${valueText(entries[index].value)}") {
+                                selected = index; true
+                            }
                         }
                     }
-                }
-                .pointerInput(entries, range) {
-                    detectTapGestures { tap ->
-                        val padding = 24.dp.toPx()
-                        fun offset(index: Int) = Offset(
-                            padding + entries[index].fraction!! * (size.width - padding * 2).coerceAtLeast(0f),
-                            padding + (1f - range.normalize(entries[index].value!!)) * (size.height - padding * 2))
-                        val nearest = valid.minByOrNull { (offset(it) - tap).getDistance() }
-                            ?.takeIf { (offset(it) - tap).getDistance() <= 24.dp.toPx() }
-                        selected = if (nearest == selected) null else nearest
+                    .pointerInput(entries, range) {
+                        detectTapGestures { tap ->
+                            val padding = 24.dp.toPx()
+                            fun offset(index: Int) = Offset(
+                                padding + entries[index].fraction!! * (size.width - padding * 2).coerceAtLeast(0f),
+                                padding + (1f - range.normalize(entries[index].value!!)) * (size.height - padding * 2))
+                            val nearest = valid.minByOrNull { (offset(it) - tap).getDistance() }
+                                ?.takeIf { (offset(it) - tap).getDistance() <= 24.dp.toPx() }
+                            selected = if (nearest == selected) null else nearest
+                        }
+                    }) {
+                    val padding = 24.dp.toPx()
+                    fun offset(index: Int) = Offset(
+                        padding + entries[index].fraction!! * (size.width - padding * 2).coerceAtLeast(0f),
+                        padding + (1f - range.normalize(entries[index].value!!)) * (size.height - padding * 2))
+                    listOf(padding, size.height - padding).forEach { y ->
+                        drawLine(axisColor, Offset(padding, y), Offset(size.width - padding, y), 1.dp.toPx())
                     }
-                }) {
-                val padding = 24.dp.toPx()
-                fun offset(index: Int) = Offset(
-                    padding + entries[index].fraction!! * (size.width - padding * 2).coerceAtLeast(0f),
-                    padding + (1f - range.normalize(entries[index].value!!)) * (size.height - padding * 2))
-                listOf(padding, size.height - padding).forEach { y ->
-                    drawLine(axisColor, Offset(padding, y), Offset(size.width - padding, y), 1.dp.toPx())
-                }
-                valid.forEach { index ->
-                    if (entries[index].connectsToPrevious) drawLine(lineColor, offset(index - 1), offset(index), 2.dp.toPx(), StrokeCap.Round)
-                    drawCircle(lineColor, 4.dp.toPx(), offset(index))
-                    if (selected == index) drawCircle(selectionColor, 7.dp.toPx(), offset(index), style = Stroke(2.dp.toPx()))
+                    valid.forEach { index ->
+                        if (entries[index].connectsToPrevious) drawLine(lineColor, offset(index - 1), offset(index), 2.dp.toPx(), StrokeCap.Round)
+                        drawCircle(lineColor, 4.dp.toPx(), offset(index))
+                        if (selected == index) drawCircle(selectionColor, 7.dp.toPx(), offset(index), style = Stroke(2.dp.toPx()))
+                    }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(start = axisWidth + 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            fun axisDate(date: String): String {
-                val day = LocalDate.parse(date).let { if (weekly) it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) else it }
-                return "${day.monthValue}/${day.dayOfMonth}" + if (weekly) " 주" else ""
+            Row(Modifier.fillMaxWidth().padding(start = axisWidth + 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                fun axisDate(date: String): String {
+                    val day = LocalDate.parse(date).let { if (weekly) it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) else it }
+                    return "${day.monthValue}/${day.dayOfMonth}" + if (weekly) " 주" else ""
+                }
+                Text(axisDate(window.startDate), Modifier.weight(1f), style = labelStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(axisDate(window.endDate), Modifier.weight(1f), style = labelStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
             }
-            Text(axisDate(window.startDate), style = labelStyle)
-            Text(axisDate(window.endDate), style = labelStyle)
+            Text(if (weekly) "주간 합계 · 빈 주는 미기록" else "기록한 날의 값 · 빈 날짜는 연결하지 않음",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(if (weekly) "주간 합계 · 빈 주는 미기록" else "기록한 날의 값 · 빈 날짜는 연결하지 않음",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         Text(if (valid.isEmpty()) "이 기간에 표시할 기록이 없습니다."
             else "기록 1개 · 추세는 기록이 더 쌓이면 표시됩니다.", style = MaterialTheme.typography.bodyMedium)

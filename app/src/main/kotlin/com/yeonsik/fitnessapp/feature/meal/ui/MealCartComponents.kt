@@ -72,6 +72,7 @@ internal fun MealCatalogResultList(
     onReviewFood: (NutritionFood) -> Unit = {},
     onRemoveFood: ((NutritionFood) -> Unit)? = null
 ) {
+    val stackAction = LocalDensity.current.fontScale >= 1.35f
     LazyColumn(modifier.heightIn(max = 288.dp)) {
         items(foods, key = { it.id }) { food ->
             val included = food.id in includedFoodIds
@@ -91,14 +92,16 @@ internal fun MealCatalogResultList(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (food.isPackagedFood()) food.packagedProductLabel() else food.displayName(),
-                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("${mealCatalogLabel(food)} · ${if (portion.mode == PortionInputMode.COUNT) "1개 · ${food.packagedVariantLabel()}" else mealFoodBasisLabel(food)}",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(portion.profile?.value(NutritionProfile.CALORIES_KCAL)?.let { "${NutritionCalculator.trim(it)} kcal" } ?: "칼로리 미확인",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (stackAction) Text(rowAction, style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 }
-                Text(rowAction, style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(max = 64.dp))
+                if (!stackAction) Text(rowAction, style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -147,7 +150,7 @@ internal fun MealCartNutritionSummary(totals: NutritionTotals, onReview: () -> U
                 MealCartCalorieValue(totals, Modifier.weight(1f))
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("탄수" to NutritionProfile.CARBS_GRAMS, "단백질" to NutritionProfile.PROTEIN_GRAMS,
                 "지방" to NutritionProfile.FAT_GRAMS).forEach { (label, key) ->
                 val total = totals.total(key)
@@ -157,7 +160,7 @@ internal fun MealCartNutritionSummary(totals: NutritionTotals, onReview: () -> U
                     else -> "${NutritionCalculator.trim(total.knownSum())} g${if (total.missingCount() > 0) " 이상" else ""}"
                 }
                 Column(Modifier.testTag("meal-cart-macro-$label"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("$label $value", style = MaterialTheme.typography.bodyMedium)
+                    Text("$label $value", style = MaterialTheme.typography.titleSmall)
                     val children = when (key) {
                         NutritionProfile.CARBS_GRAMS -> listOf("당류" to NutritionProfile.SUGARS_GRAMS)
                         NutritionProfile.FAT_GRAMS -> listOf(
@@ -176,7 +179,7 @@ internal fun MealCartNutritionSummary(totals: NutritionTotals, onReview: () -> U
                 }
             }
         }
-        if (incomplete) Text("확인된 합계 · 일부 영양정보 미확인", style = MaterialTheme.typography.bodySmall,
+        if (incomplete) Text("확인된 합계 · 일부 영양정보 미확인", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -277,7 +280,7 @@ private fun MealFoodAmountEditor(item: MealFoodDraftItem, actions: MealScreenAct
                 modifier = Modifier.testTag("meal-food-mode-${item.food.id}-${mode.name}"))
         }
     }
-    Text("영양정보 기준 · ${mealFoodBasisLabel(item.food)}", style = MaterialTheme.typography.bodySmall,
+    Text("영양정보 기준 · ${mealFoodBasisLabel(item.food)}", style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     MealQuantityAdjuster(item.quantity, mealPortionUnitLabel(portion), step, { actions.updateFoodQuantity(item.food.id, it) }, enabled,
         "meal-food-quantity-${item.food.id}", item.food.displayName())

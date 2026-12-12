@@ -90,7 +90,7 @@ private fun SessionWatchMeasurements(session: DailyWorkoutSession, zone: TimeZon
         else -> "워치 기록"
     }
     Column(Modifier.testTag("workout-watch-measurements"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
         for (watch in watches) Text("${watch.writerLabel()} · ${watch.timeLabel(zone)}", style = MaterialTheme.typography.bodyMedium)
         if (heart != null) {
             HeartRateSummary(heart)

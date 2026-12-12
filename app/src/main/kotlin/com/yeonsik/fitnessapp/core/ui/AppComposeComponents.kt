@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -42,9 +44,11 @@ internal fun AppHeader(title: String, subtitle: String? = null, back: (() -> Uni
         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
     ) {
         if (back != null) TextButton(onClick = back) { Text("뒤로") }
-        Text(title, style = MaterialTheme.typography.headlineLarge)
-        if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

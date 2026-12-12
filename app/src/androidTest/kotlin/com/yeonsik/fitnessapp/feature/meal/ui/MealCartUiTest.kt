@@ -103,8 +103,9 @@ class MealCartUiTest {
                 FitnessComposeTheme(true) { MealEntryDialog(actions(), initial, PriceTraceUiState.Idle, "6끼") }
             }
         }
-        compose.onNodeWithTag("meal-cart-review").performClick()
-        compose.onNode(hasText("150 kcal 이상") and hasAnyAncestor(hasTestTag("meal-entry-totals"))).assertIsDisplayed()
+        compose.onNodeWithTag("meal-cart-review").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNode(hasText("150 kcal 이상") and hasAnyAncestor(hasTestTag("meal-entry-totals")))
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("확인된 합계 · 일부 영양정보 미확인").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("meal-entry-save").performScrollTo().assertIsDisplayed().assertIsEnabled()
         savePreview("meal-cart-dark-large-text.png")

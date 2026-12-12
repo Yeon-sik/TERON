@@ -312,7 +312,7 @@ internal fun MealScreen(
     }
     Spacer(Modifier.height(AppSpacing.gap))
     if (editor?.editing != true) {
-        editor?.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        editor?.notice?.let { Text(it, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         editor?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val hasDraft = editor?.let(::hasMealRegistrationDraft) == true
         MealInputNotice(
@@ -330,7 +330,7 @@ internal fun MealScreen(
             ?: nutritionPublicationState.error ?: nutritionPublicationState.notice
         publicationMessage?.let {
             Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (nutritionPublicationState.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -347,7 +347,7 @@ internal fun MealScreen(
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("기록한 식단", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold)
-        Text(snapshot?.today ?: today, style = MaterialTheme.typography.bodySmall,
+        Text(snapshot?.today ?: today, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val recordActionsEnabled = currentReady != null && editor != null &&
@@ -526,7 +526,7 @@ internal fun mealMacroGramsText(value: String): String = when {
 @Composable
 internal fun MealSecondaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Text("$label $value", modifier.testTag("meal-secondary-$label"),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 @Composable
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -551,7 +551,7 @@ internal fun FoodMealEditor(actions: MealScreenActions, editor: MealUiState.Read
                 actions::saveManualFood, actions::closeManualFood, editor.saving, editor.error,
                 editor.manualBrandSearch, actions::selectManualFoodBrand, actions::moreManualFoodBrands, actions::retryManualFoodBrands,
                 onSearchProduct = actions::openProductRegistration)
-        } else MealCatalogSearch(actions, editor, Modifier.fillMaxWidth(), onReviewFood)
+        }
     }
 }
 
@@ -617,7 +617,7 @@ internal fun DiningOutEditor(
             }
             MealNutritionField(draft.sodium, actions::updateSodium, "나트륨", "mg", Modifier.fillMaxWidth(), !editor.saving, required = false)
         }
-        editor.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        editor.notice?.let { Text(it, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         saveHint?.let { MealInputNotice(it) }
         AppOutlinedButton(
             onClick = actions::saveReusableDiningOutMenu,

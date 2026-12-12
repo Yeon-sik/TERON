@@ -107,7 +107,7 @@ class MealManualFoodUiTest {
         compose.onNodeWithContentDescription("내 새 식품 수정").performScrollTo().performClick()
         compose.onNodeWithTag("meal-food-quantity-${(model.uiState.value as MealUiState.Ready).selectedFood!!.id}")
             .performScrollTo().assertTextContains("100").performTextReplacement("150")
-        compose.onNodeWithTag("meal-entry-save").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("meal-entry-save").revealMealFooter().performClick()
         compose.waitUntil(5000) { (model.uiState.value as? MealUiState.Ready)?.notice != null }
         assertEquals(1L, room.mealRoomDao().mealCountForDate(scope.ownerId, date))
         room.openHelper.readableDatabase.query("SELECT calories FROM meal_records WHERE user_id=?",
@@ -159,7 +159,8 @@ class MealManualFoodUiTest {
         compose.waitUntil(5000) { (model.uiState.value as? MealUiState.Ready)?.manualBrandSearch?.rows?.isNotEmpty() == true }
         compose.onNodeWithText("별칭 · 씨제이", useUnmergedTree = true).assertExists()
         assertNull((model.uiState.value as MealUiState.Ready).manualFoodDraft.priceTraceBrand)
-        compose.onNodeWithText("CJ", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNode(hasClickAction() and hasText("CJ")).performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(canonicalBrand, (model.uiState.value as MealUiState.Ready).manualFoodDraft.priceTraceBrand) }
         field("브랜드 (선택)").assertTextContains("CJ")
         compose.onNodeWithText("PriceTrace 연결됨 · CJ").assertExists()
         compose.onNodeWithText("PriceTrace 브랜드 연결").assertDoesNotExist()

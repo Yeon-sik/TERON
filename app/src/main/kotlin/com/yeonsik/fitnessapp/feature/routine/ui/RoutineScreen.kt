@@ -152,9 +152,9 @@ private fun RoutineExerciseRow(index: Int, routineId: String, exercise: RoutineE
                 Modifier.size(64.dp), sharedAnchor = anchor)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
                 Text(exercise.nameKo, Modifier.workoutSharedElement(anchor, "title"), style = MaterialTheme.typography.titleSmall)
-                Text(routineExerciseMetadata(exercise), style = MaterialTheme.typography.labelSmall,
+                Text(routineExerciseMetadata(exercise), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${index + 1}번째 종목 · 기록 보기", style = MaterialTheme.typography.labelSmall,
+                Text("${index + 1}번째 종목 · 기록 보기", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

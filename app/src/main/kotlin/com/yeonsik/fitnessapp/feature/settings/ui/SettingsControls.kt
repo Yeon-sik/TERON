@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yeonsik.fitnessapp.core.ui.AppCard
@@ -43,11 +42,11 @@ internal fun SettingsExpandableGroup(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 SettingsSupportingText(summary)
             }
             Text(if (expanded) "접기" else "열기", color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 14.sp, lineHeight = 20.sp)
+                style = MaterialTheme.typography.labelLarge)
         }
         if (expanded) {
             Column(

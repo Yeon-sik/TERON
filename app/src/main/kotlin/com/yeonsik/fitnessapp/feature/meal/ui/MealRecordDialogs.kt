@@ -151,16 +151,20 @@ internal fun MealSnapshotDetailContent(snapshot: MealSnapshotRead, modifier: Mod
             val fraction = item.consumption?.consumedFraction ?: 1.0
             Column(Modifier.fillMaxWidth().testTag("meal-detail-item-${item.id}"),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-                Text(item.foodName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 val identity = listOfNotNull(item.brand, item.brandName, item.subBrandName, item.productName)
                     .filter { it.isNotBlank() && it != item.foodName }.distinct().joinToString(" · ")
-                if (identity.isNotEmpty()) Text(identity, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("실제 먹은 양 ${mealSnapshotAmount(item.quantity, item.unit, fraction)}",
-                    style = MaterialTheme.typography.bodyMedium)
-                if (fraction != 1.0) Text(
-                    "기록한 양 ${mealSnapshotAmount(item.quantity, item.unit)} · ${NutritionCalculator.trim(fraction * 100)}% 섭취",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(item.foodName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (identity.isNotEmpty()) Text(identity, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("실제 먹은 양 ${mealSnapshotAmount(item.quantity, item.unit, fraction)}",
+                        style = MaterialTheme.typography.bodyMedium)
+                    if (fraction != 1.0) Text(
+                        "기록한 양 ${mealSnapshotAmount(item.quantity, item.unit)} · ${NutritionCalculator.trim(fraction * 100)}% 섭취",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (item.components.isNotEmpty()) {
                     Column(Modifier.padding(start = AppSpacing.gap),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
