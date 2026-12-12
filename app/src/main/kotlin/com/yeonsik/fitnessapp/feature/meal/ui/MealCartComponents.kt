@@ -145,14 +145,14 @@ internal fun MealCartNutritionSummary(totals: NutritionTotals, onReview: () -> U
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (compact) {
-            MealCartReviewAction(totals.itemCount(), onReview, enabled)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MealCartCalorieValue(totals, Modifier.align(Alignment.CenterVertically))
+                MealCartReviewAction(totals.itemCount(), onReview, enabled)
                 AppTextButton(
                     onClick = { expanded = !expanded },
                     modifier = Modifier.testTag("meal-nutrition-details")
                 ) { Text(if (expanded) "영양 상세 접기" else "영양 상세 보기") }
             }
+            MealCartCalorieValue(totals, Modifier.fillMaxWidth())
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
