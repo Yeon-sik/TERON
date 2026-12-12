@@ -1,5 +1,9 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
+import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
@@ -33,9 +37,10 @@ public final class DiningOutSharedConsumptionTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String legacyDate = LocalDate.now().minusDays(2).toString();
             String newDate = LocalDate.now().minusDays(1).toString();
             DiningOutOption option = DiningOutOption.withProfile(
@@ -83,18 +88,18 @@ public final class DiningOutSharedConsumptionTest {
             assertEquals(500d, repository.mealNutritionTotalsForDate(newDate).calories(), 0.001d);
             assertEquals(500d, repository.mealNutritionForDate(newDate).calories, 0.001d);
             assertEquals(1000d, scalarDouble(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT calories FROM meal_record_items WHERE meal_record_id = ?",
                     newId
             ), 0.001d);
             assertEquals(1L, scalarLong(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT COUNT(*) FROM meal_record_item_consumptions "
                             + "WHERE meal_record_id = ? AND deleted_at IS NULL",
                     newId
             ));
             assertEquals(0L, scalarLong(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT COUNT(*) FROM meal_record_item_consumptions "
                             + "WHERE meal_record_id = ?",
                     legacyId
@@ -102,18 +107,18 @@ public final class DiningOutSharedConsumptionTest {
             assertEquals(
                     DiningOutConsumption.CONTRACT_VERSION,
                     scalar(
-                            helper.getReadableDatabase(),
+                            database,
                             "SELECT nutrition_calculation_contract FROM meal_records WHERE id = ?",
                             newId
                     )
             );
             assertNull(scalarNullable(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT nutrition_calculation_contract FROM meal_records WHERE id = ?",
                     legacyId
             ));
             assertEquals(2d, scalarDouble(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT nominal_servings_snapshot FROM meal_record_items "
                             + "WHERE meal_record_id = ?",
                     newId
@@ -122,13 +127,13 @@ public final class DiningOutSharedConsumptionTest {
 
             assertTrue(repository.deleteMeal(newId));
             assertEquals(1L, scalarLong(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT COUNT(*) FROM meal_record_item_consumptions "
                             + "WHERE meal_record_id = ? AND deleted_at IS NOT NULL",
                     newId
             ));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -140,9 +145,9 @@ public final class DiningOutSharedConsumptionTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
 
             assertThrows(
@@ -193,7 +198,7 @@ public final class DiningOutSharedConsumptionTest {
             assertNull(item.profile.value(NutritionProfile.SODIUM_MG));
             assertEquals(310d, repository.mealNutritionForDate(date).calories, 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -204,9 +209,9 @@ public final class DiningOutSharedConsumptionTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTimeWithConsumption(
                     date,
@@ -233,33 +238,33 @@ public final class DiningOutSharedConsumptionTest {
                     .profile.value(NutritionProfile.CALORIES_KCAL), 0.001d);
             assertEquals(310d, repository.mealNutritionForDate(date).calories, 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
 
-    private static String scalar(SQLiteDatabase database, String sql, String arg) {
+    private static String scalar(FitnessDatabaseConnection database, String sql, String arg) {
         try (Cursor cursor = database.rawQuery(sql, new String[]{arg})) {
             assertTrue(cursor.moveToFirst());
             return cursor.getString(0);
         }
     }
 
-    private static String scalarNullable(SQLiteDatabase database, String sql, String arg) {
+    private static String scalarNullable(FitnessDatabaseConnection database, String sql, String arg) {
         try (Cursor cursor = database.rawQuery(sql, new String[]{arg})) {
             assertTrue(cursor.moveToFirst());
             return cursor.isNull(0) ? null : cursor.getString(0);
         }
     }
 
-    private static double scalarDouble(SQLiteDatabase database, String sql, String arg) {
+    private static double scalarDouble(FitnessDatabaseConnection database, String sql, String arg) {
         try (Cursor cursor = database.rawQuery(sql, new String[]{arg})) {
             assertTrue(cursor.moveToFirst());
             return cursor.getDouble(0);
         }
     }
 
-    private static long scalarLong(SQLiteDatabase database, String sql, String arg) {
+    private static long scalarLong(FitnessDatabaseConnection database, String sql, String arg) {
         try (Cursor cursor = database.rawQuery(sql, new String[]{arg})) {
             assertTrue(cursor.moveToFirst());
             return cursor.getLong(0);

@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.workout.data
 
+import com.yeonsik.fitnessapp.test.useLegacyBackupTableSet
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -145,8 +146,7 @@ class ManualExerciseCanonicalLinkTest {
             assertEquals("manual", restored.exerciseId)
             assertEquals("arms_dumbbell_curl", restored.familyIdentity!!.canonicalPresetId)
             assertEquals(120.0, WorkoutRoomStorage(target, context).metrics(restoredScope, recordId).totalVolumeKg, 0.0)
-            root.put("databaseVersion", 54)
-            root.getJSONObject("tables").remove("workout_manual_exercise_links")
+            root.useLegacyBackupTableSet(54)
             importer.previewBackup(ByteArrayInputStream(root.toString().toByteArray(Charsets.UTF_8)))
         } finally { target.close() }
     }

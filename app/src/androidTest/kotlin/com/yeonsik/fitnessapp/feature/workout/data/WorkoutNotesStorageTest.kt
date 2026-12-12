@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.workout.data
 
+import com.yeonsik.fitnessapp.test.useLegacyBackupTableSet
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -132,8 +133,7 @@ class WorkoutNotesStorageTest {
                 assertEquals(restoredOwner.ownerId, it.getString(0)); assertEquals("시트 4", it.getString(1))
             }
             val legacy = JSONObject(output.toString("UTF-8"))
-            legacy.put("databaseVersion", 55)
-            legacy.getJSONObject("tables").remove("workout_setup_notes")
+            legacy.useLegacyBackupTableSet(55)
             importer.previewBackup(ByteArrayInputStream(legacy.toString().toByteArray(Charsets.UTF_8)))
         } finally { target.close() }
     }

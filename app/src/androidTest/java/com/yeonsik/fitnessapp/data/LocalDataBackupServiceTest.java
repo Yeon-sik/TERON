@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -205,6 +206,44 @@ public final class LocalDataBackupServiceTest {
             );
             assertEquals(0, second.getImportedRows());
             assertEquals(exported.getTotalRows(), second.getSkippedRows());
+        } finally {
+            source.closeAndDelete();
+            target.closeAndDelete();
+        }
+    }
+
+    @Test
+    public void confirmedRestoreRejectsReplacedContentsAndChangedOwnersBeforeWriting() throws Exception {
+        TestDatabase source = openDatabase("backup_confirm_source_");
+        TestDatabase target = openDatabase("backup_confirm_target_");
+        try {
+            seedSource(source);
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            new LocalDataBackupService(source.room, source.context, SOURCE_RECORD_USER, SOURCE_NUTRITION_USER)
+                    .writeBackup(output);
+            byte[] bytes = output.toByteArray();
+            LocalDataBackupService restorer = new LocalDataBackupService(
+                    target.room, target.context, TARGET_RECORD_USER, TARGET_NUTRITION_USER);
+            LocalDataBackupService.BackupPreview preview = restorer.previewBackup(new ByteArrayInputStream(bytes));
+            // A different but still valid JSON stream with the same preview metadata.
+            output.write(' ');
+            assertThrows(IllegalStateException.class, () -> restorer.restoreBackup(
+                    new ByteArrayInputStream(output.toByteArray()), preview, () -> true));
+            for (LocalDataBackupService changed : new LocalDataBackupService[]{
+                    new LocalDataBackupService(target.room, target.context, "other-records", TARGET_NUTRITION_USER),
+                    new LocalDataBackupService(target.room, target.context, TARGET_RECORD_USER, OTHER_NUTRITION_USER)
+            }) {
+                assertThrows(IllegalStateException.class, () -> changed.restoreBackup(
+                        new ByteArrayInputStream(bytes), preview, () -> true));
+            }
+            assertThrows(IllegalStateException.class, () -> restorer.restoreBackup(
+                    new ByteArrayInputStream(bytes), preview, () -> false));
+            java.util.concurrent.atomic.AtomicBoolean current = new java.util.concurrent.atomic.AtomicBoolean(true);
+            assertThrows(IllegalStateException.class, () -> restorer.restoreBackup(
+                    new ByteArrayInputStream(bytes), preview, () -> current.getAndSet(false)));
+            assertEquals("0", scalar(target.database, "SELECT COUNT(*) FROM workout_records"));
+            assertEquals(preview.getTotalRows(), restorer.restoreBackup(
+                    new ByteArrayInputStream(bytes), preview, () -> true).getImportedRows());
         } finally {
             source.closeAndDelete();
             target.closeAndDelete();

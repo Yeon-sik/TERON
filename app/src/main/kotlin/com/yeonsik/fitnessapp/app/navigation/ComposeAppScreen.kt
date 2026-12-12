@@ -1160,7 +1160,7 @@ private fun AppRoot(
                 confirmButton = {
                     TextButton(onClick = {
                         backupPreview = null
-                        host.confirmPendingBackupRestore()
+                        host.confirmPendingBackupRestore(preview)
                     }) { Text("병합 복원") }
                 },
                 dismissButton = {
@@ -1377,13 +1377,19 @@ internal fun BottomNavigation(
     val unselectedContent = MaterialTheme.colorScheme.onSurfaceVariant
     val progressTint = LocalFitnessColors.current.action
     // Give the longer Korean label more room at large accessibility font sizes.
-    val workoutTabWeight = if (LocalDensity.current.fontScale > 1.5f) 1.6f else 1f
+    val fontScale = LocalDensity.current.fontScale
+    val workoutTabWeight = when {
+        fontScale >= 1.5f -> 1.9f
+        fontScale >= 1.15f -> 1.4f
+        else -> 1f
+    }
+    val sideInset = if (fontScale >= 1.5f) 12.dp else 24.dp
     val tabWeights = items.map { if (it.screen == FitnessScreen.WORKOUT) workoutTabWeight else 1f }
     FitnessTabBar(
         selectedIndex = selectedIndex, tabWeights = tabWeights, itemHeight = itemHeight,
         onSelected = { onTabSelected(items[it].screen) }, backdrop = backdrop, useBackdropGlass = useBackdropGlass,
         highContrastEnabled = highContrastEnabled, dark = dark,
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 8.dp), tag = "bottom-navigation",
+        modifier = modifier.padding(horizontal = sideInset, vertical = 8.dp), tag = "bottom-navigation",
         tabModifier = { index ->
             if (items[index].screen == FitnessScreen.WORKOUT && workoutInProgress)
                 Modifier.semantics { stateDescription = "운동 진행 중" } else Modifier

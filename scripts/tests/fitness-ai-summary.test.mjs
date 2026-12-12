@@ -37,6 +37,22 @@ test('authenticated summary reads only the owner and approved fields, across sho
   assert.doesNotMatch(JSON.stringify(data), /session-1|11111111/);
 });
 
+test('rejects duplicate sessions within and across pages without exposing partial totals or IDs', async () => {
+  for (const pages of [[['a', 'a']], [['a', 'b'], ['b', 'c']], [['a'], ['b'], ['a']]]) {
+    let index = 0;
+    const result = await readFitnessSummary(request(dates), { ...env, fetcher: async url => {
+      if (url.pathname === '/auth/v1/user') return Response.json({ id: owner, role: 'authenticated' });
+      return Response.json((pages[index++] ?? []).map(id => ({
+        id, date: dates.from, total_duration_seconds: 0, chest_sets: 1, back_sets: 0, legs_sets: 0,
+        shoulders_sets: 0, abs_sets: 0, triceps_sets: 0, biceps_sets: 0
+      })));
+    } });
+    assert.equal(index, pages.length);
+    assert.equal(result.status, 502);
+    assert.deepEqual(await result.json(), { error: 'Completed workout summaries unavailable' });
+  }
+});
+
 test('rejects arbitrary owners, invalid ranges and anonymous or expired authentication', async () => {
   const noFetch = { ...env, fetcher: () => assert.fail('Unexpected request') };
   assert.equal((await readFitnessSummary(request(dates, {}), noFetch)).status, 401);

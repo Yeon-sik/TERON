@@ -2,6 +2,7 @@ package com.yeonsik.fitnessapp.ui;
 
 import com.yeonsik.fitness.shared.feature.cardio.model.CardioActivityType;
 import com.yeonsik.fitness.shared.feature.dailyworkout.DailyWorkoutRepository;
+import com.yeonsik.fitnessapp.integration.transfer.LocalDataTransferApplicationService;
 
 /**
  * 화면 렌더러가 MainActivity에 접근하는 유일한 통로.
@@ -47,7 +48,7 @@ public interface AppUiActions {
     void restoreLocalBackup();
 
     /** Confirms the previewed platform-selected backup and starts its restore stream. */
-    default void confirmPendingBackupRestore() {
+    default void confirmPendingBackupRestore(LocalDataTransferApplicationService.BackupPreview preview) {
     }
 
     /** Drops a platform-selected backup when the Compose confirmation is dismissed. */

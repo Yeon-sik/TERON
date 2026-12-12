@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitnessapp.feature.nutrition.data.NutritionCatalogRepository;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
@@ -37,7 +39,6 @@ public final class DiningOutComponentReviewRegressionTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -58,7 +59,7 @@ public final class DiningOutComponentReviewRegressionTest {
 
             ContentValues newer = new ContentValues();
             newer.put("updated_at", "9999-12-31T23:59:59Z");
-            helper.getWritableDatabase().update(
+            FitnessDatabaseConnection.fromRoom(room).update(
                     "nutrition_foods",
                     newer,
                     "id = ?",
@@ -76,7 +77,6 @@ public final class DiningOutComponentReviewRegressionTest {
             assertEquals(side.id, result.get(0).id);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -87,7 +87,6 @@ public final class DiningOutComponentReviewRegressionTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -127,7 +126,7 @@ public final class DiningOutComponentReviewRegressionTest {
             rogueLink.put("updated_at", "2026-08-29T12:00:00Z");
             rogueLink.putNull("deleted_at");
             rogueLink.put("device_id", "android-test");
-            helper.getWritableDatabase().insertOrThrow(
+            FitnessDatabaseConnection.fromRoom(room).insertOrThrow(
                     "dining_out_menu_component_links",
                     null,
                     rogueLink
@@ -142,7 +141,6 @@ public final class DiningOutComponentReviewRegressionTest {
             );
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }

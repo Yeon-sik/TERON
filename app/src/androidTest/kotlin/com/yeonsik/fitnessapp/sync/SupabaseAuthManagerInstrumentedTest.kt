@@ -111,6 +111,40 @@ class SupabaseAuthManagerInstrumentedTest {
         assertEquals("original-access", store.load().accessToken)
     }
 
+    @Test fun lateRefreshCannotUndoSignOutOrOverwriteAnotherLoginAcrossStores() {
+        val otherStore = SupabaseConfigStore(context)
+        for (newOwner in listOf(null, "owner-a", "owner-b")) {
+            store.clearSession()
+            val old = store.saveSession("owner-a", "a@example.com", "old", "old-refresh")
+            val manager = SupabaseAuthManager(store) { url ->
+                AuthTestConnection(url, 200, sessionResponse()) {
+                    otherStore.clearSession()
+                    if (newOwner != null) {
+                        otherStore.saveSession(newOwner, "new@example.com", "new", "new-refresh")
+                    }
+                }
+            }
+            val stale = assertThrows(IllegalStateException::class.java) { manager.refresh(old) }
+            assertTrue(SupabaseAuthErrors.messageFor(stale).contains("계정 상태가 변경"))
+            val after = SupabaseConfigStore(context).load()
+            assertEquals(newOwner.orEmpty(), after.userId)
+            assertEquals(if (newOwner == null) "" else "new", after.accessToken)
+            assertEquals(if (newOwner == null) "" else "new-refresh", after.refreshToken)
+        }
+    }
+
+    @Test fun identicalSessionValuesAfterSignOutStillInvalidateAnEarlierRequest() {
+        val old = store.saveSession("owner-a", "a@example.com", "access", "refresh")
+        val manager = SupabaseAuthManager(store) { url ->
+            AuthTestConnection(url, 200, sessionResponse()) {
+                store.clearSession()
+                store.saveSession("owner-a", "a@example.com", "access", "refresh")
+            }
+        }
+        assertThrows(IllegalStateException::class.java) { manager.refresh(old) }
+        assertEquals("refresh", store.load().refreshToken)
+    }
+
     @Test fun allThreeConnectionsAndSessionsStayIndependent() {
         val nutrition = NutritionSupabaseConfigStore(context)
         val priceTrace = PriceTraceSupabaseConfigStore(context)

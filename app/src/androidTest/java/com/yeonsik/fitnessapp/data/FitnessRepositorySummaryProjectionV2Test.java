@@ -1,5 +1,9 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
+import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
+
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -33,9 +37,9 @@ public final class FitnessRepositorySummaryProjectionV2Test {
     private static final String DATE = "2026-09-05";
 
     private Context context;
-    private FitnessDatabaseHelper helper;
+    private FitnessRoomDatabase room;
     private FitnessRepository repository;
-    private SQLiteDatabase database;
+    private FitnessDatabaseConnection database;
 
     @Before
     public void setUp() {
@@ -43,14 +47,14 @@ public final class FitnessRepositorySummaryProjectionV2Test {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        helper = new FitnessDatabaseHelper(context);
-        database = helper.getWritableDatabase();
-        repository = new FitnessRepository(helper, USER_ID);
+        room = FitnessRoomTestDatabase.open(context);
+        database = FitnessDatabaseConnection.fromRoom(room);
+        repository = new FitnessRepository(room, context, USER_ID);
     }
 
     @After
     public void tearDown() {
-        helper.close();
+        room.close();
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
     }
 

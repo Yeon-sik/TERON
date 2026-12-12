@@ -1,5 +1,9 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
+import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
+
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.database.Cursor;
@@ -30,9 +34,9 @@ public final class CompositionTemplateRepositoryTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             CompositionMember drink = new CompositionMember(
                     "member-drink",
                     null,
@@ -93,7 +97,7 @@ public final class CompositionTemplateRepositoryTest {
                     null,
                     Collections.singletonList(selected)
             );
-            SQLiteDatabase database = helper.getReadableDatabase();
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             assertEquals("template-burger-set", scalar(database,
                     "SELECT composition_template_id FROM meal_records WHERE id = '" +
                             recordId + "'"));
@@ -110,12 +114,12 @@ public final class CompositionTemplateRepositoryTest {
                     "SELECT composition_role_snapshot FROM meal_record_item_components " +
                             "WHERE meal_record_id = '" + recordId + "'"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
 
-    private static String scalar(SQLiteDatabase database, String sql) {
+    private static String scalar(FitnessDatabaseConnection database, String sql) {
         try (Cursor cursor = database.rawQuery(sql, null)) {
             if (!cursor.moveToFirst()) {
                 throw new AssertionError("Expected one row for: " + sql);

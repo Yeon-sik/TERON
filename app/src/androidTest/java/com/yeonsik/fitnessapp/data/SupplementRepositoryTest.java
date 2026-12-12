@@ -34,10 +34,8 @@ public final class SupplementRepositoryTest {
     public void recordsSnapshotsAndKeepsHistoryAfterPlanEditAndArchive() {
         Context context = new IsolatedDatabaseContext(ApplicationProvider.getApplicationContext());
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = null;
         FitnessRoomDatabase room = null;
         try {
-            helper = new FitnessDatabaseHelper(context);
             room = FitnessRoomTestDatabase.open(context);
             SupplementRepository repository = new SupplementRepository(room, USER_ID, context);
             String date = LocalDate.now().toString();
@@ -75,7 +73,6 @@ public final class SupplementRepositoryTest {
             assertEquals(1, repository.history(LocalDate.parse(date), 7).size());
         } finally {
             if (room != null) room.close();
-            if (helper != null) helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -84,10 +81,8 @@ public final class SupplementRepositoryTest {
     public void preservesEffectiveDatesSlotsSnapshotsAndUserEffectCheckin() {
         Context context = new IsolatedDatabaseContext(ApplicationProvider.getApplicationContext());
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = null;
         FitnessRoomDatabase room = null;
         try {
-            helper = new FitnessDatabaseHelper(context);
             room = FitnessRoomTestDatabase.open(context);
             SupplementRepository repository = new SupplementRepository(room, USER_ID, context);
             LocalDate today = LocalDate.now();
@@ -96,7 +91,7 @@ public final class SupplementRepositoryTest {
             SupplementRepository.PlanSaveResult initial = repository.savePlan(null,
                     "probiotics", "브랜드 A", "캡슐", "digestion", 1, "캡슐",
                     100d, "억 CFU", "10종 혼합", Arrays.asList("아침", "취침 전"), "식후");
-            helper.getWritableDatabase().execSQL(
+            room.getOpenHelper().getWritableDatabase().execSQL(
                     "UPDATE supplement_schedules SET effective_from=? WHERE id=?",
                     new Object[]{yesterday.toString(), initial.scheduleId});
 
@@ -128,7 +123,6 @@ public final class SupplementRepositoryTest {
             assertTrue(repository.history(today, 7).isEmpty());
         } finally {
             if (room != null) room.close();
-            if (helper != null) helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -139,7 +133,15 @@ public final class SupplementRepositoryTest {
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         FitnessDatabaseHelper helper = null;
         try {
-            SQLiteDatabase legacy = context.openOrCreateDatabase(FitnessDatabaseHelper.DATABASE_NAME, 0, null);
+            // The full upgrade chain also indexes nutrition tables. Rewind only the supplement
+            // schema to v30 in this isolated file, keeping unrelated tables available.
+            helper = new FitnessDatabaseHelper(context);
+            SQLiteDatabase legacy = helper.getWritableDatabase();
+            legacy.execSQL("DROP TABLE supplement_effect_checkins");
+            legacy.execSQL("DROP TABLE supplement_schedule_slots");
+            legacy.execSQL("DROP TABLE supplement_intake_records");
+            legacy.execSQL("DROP TABLE supplement_schedules");
+            legacy.execSQL("DROP TABLE supplement_items");
             legacy.execSQL("CREATE TABLE supplement_items (id TEXT PRIMARY KEY,user_id TEXT NOT NULL," +
                     "supplement_type_code TEXT NOT NULL,supplement_type_name TEXT NOT NULL,brand_name TEXT NOT NULL DEFAULT ''," +
                     "is_active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,deleted_at TEXT,device_id TEXT NOT NULL)");
@@ -155,10 +157,14 @@ public final class SupplementRepositoryTest {
             legacy.execSQL("INSERT INTO supplement_schedules VALUES ('s',?,'i',3,'g',2,'운동 후','메모',1,'2026-08-18T09:00:00+09:00','2026-08-18T09:00:00+09:00',NULL,'d')", new Object[]{USER_ID});
             legacy.execSQL("INSERT INTO supplement_intake_records VALUES ('r',?,'s','i','2026-08-18',1,'taken','2026-08-18T09:01:00+09:00','creatine','크레아틴','브랜드',3,'g','운동 후','메모','2026-08-18T09:01:00+09:00','2026-08-18T09:01:00+09:00',NULL,'d')", new Object[]{USER_ID});
             legacy.setVersion(30);
-            legacy.close();
+            helper.close();
 
             helper = new FitnessDatabaseHelper(context);
             SQLiteDatabase upgraded = helper.getWritableDatabase();
+            try (Cursor cursor = upgraded.rawQuery("SELECT 1 FROM sqlite_master WHERE type='index' " +
+                    "AND name='supplement_schedules_user_effective_idx'", null)) {
+                assertTrue(cursor.moveToFirst());
+            }
             try (Cursor cursor = upgraded.rawQuery("SELECT serving_amount,serving_unit,effective_from,type_name_snapshot FROM supplement_schedules WHERE id='s'", null)) {
                 assertTrue(cursor.moveToFirst());
                 assertEquals(3d, cursor.getDouble(0), 0.001);

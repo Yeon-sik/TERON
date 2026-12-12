@@ -1687,6 +1687,10 @@ public final class FitnessDatabaseHelper extends SQLiteOpenHelper {
     }
 
     private void upgradeSupplementTablesToVersion31(LegacyMigrationDatabase db) {
+        // Existing v30 schedules need both columns before createSupplementTables builds the index.
+        addColumnIfMissing(db, "supplement_schedules", "effective_from",
+                "TEXT NOT NULL DEFAULT '1970-01-01'");
+        addColumnIfMissing(db, "supplement_schedules", "effective_to", "TEXT");
         createSupplementTables(db);
         addColumnIfMissing(db, "supplement_items", "product_form", "TEXT NOT NULL DEFAULT ''");
         addColumnIfMissing(db, "supplement_items", "purpose_code",
@@ -1698,9 +1702,6 @@ public final class FitnessDatabaseHelper extends SQLiteOpenHelper {
         addColumnIfMissing(db, "supplement_schedules", "active_ingredient_unit", "TEXT");
         addColumnIfMissing(db, "supplement_schedules", "ingredient_details",
                 "TEXT NOT NULL DEFAULT ''");
-        addColumnIfMissing(db, "supplement_schedules", "effective_from",
-                "TEXT NOT NULL DEFAULT '1970-01-01'");
-        addColumnIfMissing(db, "supplement_schedules", "effective_to", "TEXT");
         addColumnIfMissing(db, "supplement_schedules", "type_code_snapshot",
                 "TEXT NOT NULL DEFAULT ''");
         addColumnIfMissing(db, "supplement_schedules", "type_name_snapshot",

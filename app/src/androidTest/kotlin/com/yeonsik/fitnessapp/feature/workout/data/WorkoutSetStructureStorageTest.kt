@@ -1,6 +1,7 @@
 package com.yeonsik.fitnessapp.feature.workout.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.yeonsik.fitness.shared.core.account.AccountScope
@@ -44,6 +45,48 @@ class WorkoutSetStructureStorageTest {
         val exercise = storage.exercises(scope, record).single().id
         repository.addTypedSet(scope, record, exercise, 1, input)
         return record to exercise
+    }
+
+    @Test fun failedTotalWriteRollsBackSetChangesAndExerciseDeletion() {
+        val (record, exercise) = record()
+        val dao = room.workoutRoomDao()
+        val before = dao.visibleSets(exercise, scope.ownerId)
+        val original = before.single()
+        val session = checkNotNull(dao.visibleRecord(record, scope.ownerId))
+        assertEquals(200.0, session.totalVolumeKg, 0.0)
+        assertFalse(storage.deleteExercise(scope, "wrong-record", exercise))
+        assertEquals(before, dao.visibleSets(exercise, scope.ownerId))
+        val db = room.openHelper.writableDatabase
+        db.execSQL("CREATE TEMP TRIGGER fail_total BEFORE UPDATE OF total_volume_kg ON workout_records " +
+            "BEGIN SELECT RAISE(ABORT, 'fixture_total_failure'); END")
+        try {
+            assertThrows(SQLiteException::class.java) {
+                repository.updateTypedSet(scope, record, original.id, input.copy(reps = 7))
+            }
+            assertThrows(SQLiteException::class.java) {
+                repository.addTypedSet(scope, record, exercise, 2, input)
+            }
+            assertThrows(SQLiteException::class.java) {
+                storage.deleteExercise(scope, record, exercise)
+            }
+        } finally {
+            db.execSQL("DROP TRIGGER fail_total")
+        }
+        assertEquals(session, dao.visibleRecord(record, scope.ownerId))
+        assertEquals(before, dao.visibleSets(exercise, scope.ownerId))
+        assertEquals(exercise, storage.exercises(scope, record).single().id)
+        db.execSQL("CREATE TEMP TRIGGER skip_total BEFORE UPDATE OF total_volume_kg ON workout_records " +
+            "BEGIN SELECT RAISE(IGNORE); END")
+        try {
+            assertThrows(IllegalStateException::class.java) {
+                repository.updateTypedSet(scope, record, original.id, input.copy(reps = 7))
+            }
+        } finally {
+            db.execSQL("DROP TRIGGER skip_total")
+        }
+        assertEquals(before, dao.visibleSets(exercise, scope.ownerId))
+        assertTrue(repository.updateTypedSet(scope, record, original.id, input.copy(reps = 7)))
+        assertEquals(140.0, dao.visibleRecord(record, scope.ownerId)!!.totalVolumeKg, 0.0)
     }
 
     @Test fun typesAndDropParentSurviveReloadAndRootDeletionPromotesTheNextStep() {

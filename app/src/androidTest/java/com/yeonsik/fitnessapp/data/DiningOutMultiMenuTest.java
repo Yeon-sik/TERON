@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitnessapp.feature.nutrition.data.NutritionCatalogRepository;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
@@ -40,9 +42,9 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             DiningOutOption addOn = DiningOutOption.grouped(
                     "날치알 추가",
                     NutritionProfile.ofMacros(80, 3, 2, 5),
@@ -94,7 +96,7 @@ public final class DiningOutMultiMenuTest {
                     1d,
                     DiningOutConsumption.equalByDiners(1)
             );
-            SQLiteDatabase database = helper.getReadableDatabase();
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             assertEquals(3, count(database,
                     "SELECT COUNT(*) FROM meal_record_items WHERE meal_record_id = '" +
                             recordId + "'"));
@@ -121,7 +123,7 @@ public final class DiningOutMultiMenuTest {
             assertNull(unknown.calories);
             assertFalse(unknown.profile.isKnown(NutritionProfile.CALORIES_KCAL));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -132,9 +134,9 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             NutritionProfile profile = NutritionProfile.builder()
                     .value(NutritionProfile.PROTEIN_GRAMS, 20d)
                     .value(NutritionProfile.CARBS_GRAMS, 50d)
@@ -164,7 +166,7 @@ public final class DiningOutMultiMenuTest {
             );
             assertEquals(0, repository.mealEntriesForDate(date).size());
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -175,7 +177,6 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -208,7 +209,6 @@ public final class DiningOutMultiMenuTest {
                     () -> catalog.linkDiningOutAddOnToMenu(menuA.id, side.id));
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -219,7 +219,6 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -255,13 +254,12 @@ public final class DiningOutMultiMenuTest {
                     "식당", null, "김치", 20
             ).size());
             assertEquals(false, second.profile.isKnown(NutritionProfile.CALORIES_KCAL));
-            assertEquals(0, count(helper.getReadableDatabase(),
+            assertEquals(0, count(FitnessDatabaseConnection.fromRoom(room),
                     "SELECT COUNT(*) FROM nutrition_foods WHERE id = '" + first.id +
                             "' AND (calories_kcal = 0 OR protein_grams = 0 OR " +
                             "carbs_grams = 0 OR fat_grams = 0)"));
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -272,9 +270,9 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.addDiningOutMealAtTimeWithConsumption(
                     LocalDate.now().toString(),
                     "18:00",
@@ -295,11 +293,11 @@ public final class DiningOutMultiMenuTest {
                     DiningOutConsumption.equalByDiners(1),
                     true
             );
-            assertEquals(1, count(helper.getReadableDatabase(),
+            assertEquals(1, count(FitnessDatabaseConnection.fromRoom(room),
                     "SELECT COUNT(*) FROM meal_record_items WHERE meal_record_id = '" +
                             recordId + "'"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -310,9 +308,9 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             NutritionFood menuFood = food("partial-menu", "칼로리 입력 메뉴", 999);
             String date = LocalDate.now().minusDays(2).toString();
             String recordId = repository.addDiningOutMealAtTimeWithMenusAndConsumption(
@@ -336,7 +334,7 @@ public final class DiningOutMultiMenuTest {
             assertFalse(repository.mealItemsForRecord(recordId).get(0).profile
                     .isKnown(NutritionProfile.SODIUM_MG));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -347,7 +345,6 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -368,7 +365,7 @@ public final class DiningOutMultiMenuTest {
             assertEquals(NutritionFood.DATA_VERSION_MACROS_ONLY, saved.dataVersion);
             assertEquals(999d, saved.profile.value(NutritionProfile.CALORIES_KCAL), 0.001d);
             assertFalse(saved.profile.isKnown(NutritionProfile.SODIUM_MG));
-            try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+            try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                     "SELECT calories_kcal, sodium_mg, sugars_grams, saturated_fat_grams " +
                             "FROM nutrition_foods WHERE id = ?",
                     new String[]{saved.id}
@@ -381,7 +378,6 @@ public final class DiningOutMultiMenuTest {
             }
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -392,9 +388,9 @@ public final class DiningOutMultiMenuTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             NutritionProfile menuProfile = NutritionProfile.builder()
                     .value(NutritionProfile.CALORIES_KCAL, 500d)
                     .value(NutritionProfile.PROTEIN_GRAMS, 30d)
@@ -458,7 +454,7 @@ public final class DiningOutMultiMenuTest {
                     repository.mealItemsForRecord(recordId).get(0).id
             ).get(0).profile.isKnown(NutritionProfile.SODIUM_MG));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -493,7 +489,7 @@ public final class DiningOutMultiMenuTest {
                 .build();
     }
 
-    private static int count(SQLiteDatabase database, String sql) {
+    private static int count(FitnessDatabaseConnection database, String sql) {
         try (Cursor cursor = database.rawQuery(sql, null)) {
             if (!cursor.moveToFirst()) {
                 throw new AssertionError("Expected one row for: " + sql);

@@ -10,7 +10,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.content.Context;
 import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
-import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabaseProvider;
 
 import com.yeonsik.fitness.shared.feature.cardio.model.CardioActivityType;
 import com.yeonsik.fitnessapp.feature.body.data.BodyMetricsRepository;
@@ -59,26 +58,13 @@ public final class FitnessRepository {
     private String userId;
     private boolean canonicalVolumesReconciled;
 
-    public FitnessRepository(FitnessDatabaseHelper dbHelper, String userId) {
-        this(FitnessDatabaseConnection.fromLegacy(dbHelper), dbHelper.applicationContext(), userId);
-    }
-
     public FitnessRepository(FitnessRoomDatabase roomDatabase, Context context, String userId) {
-        this(FitnessDatabaseConnection.fromRoom(roomDatabase, context), context, userId, roomDatabase);
-    }
-
-    public FitnessRepository(FitnessDatabaseConnection database, Context context, String userId) {
-        this(database, context, userId, FitnessRoomDatabaseProvider.get(context));
-    }
-
-    private FitnessRepository(FitnessDatabaseConnection database, Context context, String userId,
-                              FitnessRoomDatabase bodyDatabase) {
-        this.database = database;
+        this.database = FitnessDatabaseConnection.fromRoom(roomDatabase, context);
         this.familyCatalog = ExerciseFamilyCatalog.load(context);
         this.userId = normalizeUserId(userId);
         this.compositionTemplateRepository = new CompositionTemplateRepository(database, this.userId);
         this.bodyMetricsRepository = new BodyMetricsRepository(
-                bodyDatabase,
+                roomDatabase,
                 this.userId
         );
     }

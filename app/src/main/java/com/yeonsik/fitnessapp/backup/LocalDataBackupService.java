@@ -25,6 +25,9 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -37,6 +40,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 public final class LocalDataBackupService {
     private static final String BACKUP_FORMAT = "fitness-os.local-backup";
@@ -139,22 +143,54 @@ public final class LocalDataBackupService {
     public BackupPreview previewBackup(InputStream inputStream) throws IOException {
         Objects.requireNonNull(inputStream, "inputStream");
         BackupDatabaseStorage database = this.database;
-        BackupDocument document = parseBackup(readUtf8(inputStream), database);
+        MessageDigest digest = newDigest();
+        BackupDocument document = parseBackup(readUtf8(new DigestInputStream(inputStream, digest)), database);
         int totalRows = 0;
         for (JSONArray rows : document.tables.values()) {
             totalRows += rows.length();
         }
-        return new BackupPreview(totalRows, document.exportedAt, document.databaseVersion);
+        return new BackupPreview(totalRows, document.exportedAt, document.databaseVersion,
+                recordUserId, nutritionOwnerId, digest.digest());
     }
 
+    private static MessageDigest newDigest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("백업 파일을 검증할 수 없습니다.", unavailable);
+        }
+    }
+
+    /** Direct import for trusted, single-step callers. Interactive restore uses the checked overload. */
     public RestoreResult restoreBackup(InputStream inputStream) throws IOException {
-        Objects.requireNonNull(inputStream, "inputStream");
+        return restoreDocument(parseBackup(readUtf8(inputStream), database), () -> true);
+    }
 
-        BackupDatabaseStorage database = this.database;
-        BackupDocument document = parseBackup(readUtf8(inputStream), database);
+    public RestoreResult restoreBackup(
+            InputStream inputStream, BackupPreview preview, BooleanSupplier ownersStillCurrent
+    ) throws IOException {
+        if (preview == null || !recordUserId.equals(preview.recordOwner)
+                || !nutritionOwnerId.equals(preview.nutritionOwner)) {
+            throw new IllegalStateException("복원 계정이 변경되었습니다. 백업 파일을 다시 확인해 주세요.");
+        }
+        MessageDigest digest = newDigest();
+        String json = readUtf8(new DigestInputStream(inputStream, digest));
+        if (!MessageDigest.isEqual(preview.digest, digest.digest())) {
+            throw new IllegalStateException("백업 파일이 변경되었습니다. 다시 선택해 내용을 확인해 주세요.");
+        }
+        return restoreDocument(parseBackup(json, database), ownersStillCurrent);
+    }
 
+    private static void checkOwners(BooleanSupplier ownersStillCurrent) {
+        if (!ownersStillCurrent.getAsBoolean()) {
+            throw new IllegalStateException("복원 계정이 변경되었습니다. 백업 파일을 다시 확인해 주세요.");
+        }
+    }
+
+    private RestoreResult restoreDocument(BackupDocument document, BooleanSupplier ownersStillCurrent) {
         int importedRows = 0;
         int skippedRows = 0;
+        checkOwners(ownersStillCurrent);
         database.beginTransaction();
         try {
             for (String table : TABLE_ORDER) {
@@ -201,6 +237,7 @@ public final class LocalDataBackupService {
             // the same transaction so restored meal snapshots remain immutable while only the
             // current curated, preparation-specific catalog stays searchable.
             nutritionCatalogBackupApi.reconcileVerifiedFoodCatalog();
+            checkOwners(ownersStillCurrent);
             database.setTransactionSuccessful();
             return new RestoreResult(importedRows, skippedRows);
         } catch (JSONException e) {
@@ -1044,11 +1081,26 @@ public final class LocalDataBackupService {
         writer.flush();
     }
 
-    private static String escapeCsv(Object field) {
+    static String escapeCsv(Object field) {
         if (field == null) {
             return "";
         }
         String value = String.valueOf(field);
+        // Spreadsheet readers can evaluate quoted cells too. Keep genuine numeric columns numeric.
+        if (!(field instanceof Number)) {
+            int start = 0;
+            while (start < value.length()) {
+                char c = value.charAt(start);
+                if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)
+                        && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT) {
+                    break;
+                }
+                start++;
+            }
+            if (start < value.length() && "=+-@＝＋－＠".indexOf(value.charAt(start)) >= 0) {
+                value = "'" + value;
+            }
+        }
         boolean needsQuotes = value.contains(",")
                 || value.contains("\"")
                 || value.contains("\r")
@@ -1213,11 +1265,22 @@ public final class LocalDataBackupService {
         private final int totalRows;
         private final String exportedAt;
         private final int databaseVersion;
+        private final String recordOwner;
+        private final String nutritionOwner;
+        private final byte[] digest;
 
         public BackupPreview(int totalRows, String exportedAt, int databaseVersion) {
+            this(totalRows, exportedAt, databaseVersion, null, null, null);
+        }
+
+        private BackupPreview(int totalRows, String exportedAt, int databaseVersion,
+                              String recordOwner, String nutritionOwner, byte[] digest) {
             this.totalRows = totalRows;
             this.exportedAt = exportedAt;
             this.databaseVersion = databaseVersion;
+            this.recordOwner = recordOwner;
+            this.nutritionOwner = nutritionOwner;
+            this.digest = digest;
         }
 
         public int getTotalRows() {
