@@ -335,8 +335,9 @@ class MainActivityDiningOutTabTest {
         fun id() = UUID.randomUUID().toString()
         val identity = if (linked) DiningOutIdentity.fromPriceTrace(id(), "$name 식당", id(),
             "$name 본점", id(), "$name 메뉴", id()) else null
-        return catalog.saveDiningOutMenuWithNutrition("$name 식당", "$name 메뉴", 620, 40.0, 70.0, 20.0,
-            null, null, null, "$name 본점", identity, null)
+        return checkNotNull(catalog.saveDiningOutMenuWithNutrition(
+            "$name 식당", "$name 메뉴", 620, 40.0, 70.0, 20.0, null, null, null, "$name 본점", identity, null
+        )) { "Failed to store the synthetic menu $name" }
     }
 
     private fun saveTemplate(rootId: String?) {
