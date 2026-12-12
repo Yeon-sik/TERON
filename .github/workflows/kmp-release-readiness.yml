@@ -304,7 +304,11 @@ jobs:
 
   ios-package:
     name: Build unsigned iPhone IPA
-    if: github.event_name != 'pull_request'
+    # Only dedicated device-check pushes can opt out of rebuilding an unchanged iPhone target.
+    if: >-
+      github.event_name != 'pull_request' &&
+      !(github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-') &&
+        contains(github.event.head_commit.message, '[android-only]'))
     runs-on: macos-26
     timeout-minutes: 60
     env:
