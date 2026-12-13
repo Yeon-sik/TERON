@@ -61,7 +61,8 @@ final class MemoStore: ObservableObject {
 
     init() { reload() }
 
-    // Audit branch only. Feed a synthetic RPC page into the same shared decoder
+#if DEBUG
+    // UI tests feed a synthetic RPC page into the same shared decoder
     // and publish the resulting records while the existing home tab is mounted.
     func previewResponse() {
         let formatter = WorkoutHistoryRecord.dayFormatter()
@@ -87,7 +88,7 @@ final class MemoStore: ObservableObject {
         _ = try! exchange.accept(response:String(decoding:data,as:UTF8.self))
         records = try! exchange.cached(raw:exchange.snapshot())
     }
-
+#endif
     private func reload() {
         records = []
         account = WorkoutCloudSession.current(memo: true)
@@ -193,9 +194,11 @@ struct MemoAccountView: View {
 
     var body: some View {
         Form {
+#if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-SyntheticMemoPreview") {
                 Button("합성 응답 불러오기") { memo.previewResponse() }
             }
+#endif
             if let account = memo.account {
                 Section(account.email) {
                     Button("서버 기록 불러오기") { memo.sync(upload: false, store: store) }
