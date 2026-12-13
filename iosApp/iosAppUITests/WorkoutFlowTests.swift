@@ -102,7 +102,7 @@ final class WorkoutFlowTests: XCTestCase {
                 let browse = app.tabBars.buttons["Browse"]
                 if browse.waitForExistence(timeout: 3) { browse.tap() }
                 let local = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "On My iPhone")).firstMatch
-                let folder = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Yeonsik Fitness")).firstMatch
+                let folder = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "TERON")).firstMatch
                 for _ in 0..<4 where !file.exists && !folder.exists && !local.exists {
                     let back = app.navigationBars.buttons.matching(NSPredicate(format:
                         "label IN %@", ["Browse", "Locations", "Back", "On My iPhone"])).firstMatch
