@@ -81,23 +81,10 @@ data class WorkoutSetAdvance(val exerciseId: String? = null, val startRest: Bool
 
 /** Drop steps stay together; linked exercises advance to the next unfinished movement in the round. */
 fun workoutSetAdvance(detail: WorkoutExerciseDetail, completedSetId: String): WorkoutSetAdvance {
-    val ordered = detail.sets.sortedBy { it.setIndex }
-    val index = ordered.indexOfFirst { it.id == completedSetId }
-    val completed = ordered.getOrNull(index) ?: return WorkoutSetAdvance()
-    val dropGroup = workoutSetGroups(ordered).firstOrNull { group -> group.sets.any { it.id == completedSetId } }
-    if (dropGroup?.isDropGroup == true && dropGroup.sets.any { it.id != completedSetId && !it.isCompleted })
-        return WorkoutSetAdvance(startRest = false)
-    if (completed.setType == WorkoutSetType.WARMUP) return WorkoutSetAdvance()
-    val groupId = detail.activeExercise.supersetGroupId ?: return WorkoutSetAdvance()
-    val group = detail.exercises.filter { it.supersetGroupId == groupId }.sortedBy { it.orderIndex }
-    val current = group.indexOfFirst { it.id == detail.activeExercise.id }
-    if (current < 0 || group.size < 2) return WorkoutSetAdvance()
-    val following = group.drop(current + 1).firstOrNull { exercise ->
-        detail.sessionSets[exercise.id].orEmpty().any { !it.isCompleted && it.setType != WorkoutSetType.WARMUP }
+    val members = detail.exercises.sortedBy { it.orderIndex }.map { exercise ->
+        val sets = if (exercise.id == detail.activeExercise.id) detail.sets else detail.sessionSets[exercise.id].orEmpty()
+        WorkoutStructureMember(exercise.id, exercise.name, exercise.supersetGroupId, exercise.groupType.id,
+            sets.sortedBy { it.setIndex }.map { WorkoutStructureRow(it.id, it.setType.id, it.dropParentSetId, it.isCompleted) })
     }
-    if (following != null) return WorkoutSetAdvance(following.id, startRest = false)
-    val nextRound = group.take(current + 1).firstOrNull { exercise ->
-        detail.sessionSets[exercise.id].orEmpty().any { it.id != completedSetId && !it.isCompleted && it.setType != WorkoutSetType.WARMUP }
-    }
-    return WorkoutSetAdvance(nextRound?.id, startRest = true)
+    return WorkoutStructureEdits.advance(members, detail.activeExercise.id, completedSetId)
 }

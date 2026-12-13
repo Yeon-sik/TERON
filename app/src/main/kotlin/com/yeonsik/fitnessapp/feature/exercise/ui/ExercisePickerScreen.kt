@@ -1,5 +1,8 @@
 package com.yeonsik.fitnessapp.feature.exercise.ui
 
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogSelectionButton
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogChoice
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogPendingSelection
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -282,35 +285,20 @@ private fun ExercisePickerReady(
             ExercisePickerVariantSheet(result, state, actions)
         }
         if (showManualEntry) {
-            ManualWorkoutExerciseDialog(queryDraft, onDismiss = { showManualEntry = false }) { exercise ->
+            ManualWorkoutExerciseDialog(queryDraft, onDismiss = { showManualEntry = false }, onConfirm = { exercise ->
                 showManualEntry = false
                 actions.chooseManual(exercise)
-            }
+            })
         }
     }
 }
 
 @Composable
 private fun ExercisePickerPendingList(state: ExercisePickerUiState.Ready, actions: ExercisePickerScreenActions) {
-    Column(Modifier.fillMaxWidth().padding(FitnessSpacing.small).testTag("exercise-picker-pending"),
-        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)) {
-        Text("추가할 운동 · ${state.pendingPresets.size}개", style = MaterialTheme.typography.titleSmall)
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 140.dp)) {
-            items(state.pendingPresets, key = { it.presetId }) { preset ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(preset.pickerDisplayName(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { actions.removePendingPreset(preset.presetId) }, enabled = !state.isSaving,
-                        modifier = Modifier.semantics { contentDescription = "${preset.displayName()} 목록에서 빼기" }) {
-                        Text("빼기")
-                    }
-                }
-            }
-        }
-        FitnessOutlinedButton(onClick = actions::confirmPendingSelection, modifier = Modifier.fillMaxWidth()
-            .testTag("exercise-picker-confirm"), enabled = !state.isSaving) {
-            Text(if (state.isSaving) "추가 중…" else "${state.pendingPresets.size}개 종목 추가")
-        }
-    }
+    CatalogPendingSelection(
+        state.pendingPresets.map { CatalogChoice(it.presetId, it.displayName(), it.pickerDisplayName(), it.nameEn.orEmpty()) },
+        state.isSaving, actions::removePendingPreset, actions::confirmPendingSelection
+    )
 }
 
 @Composable
@@ -499,26 +487,14 @@ private fun ExerciseFamilyPickerCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        FitnessOutlinedButton(
-                            onClick = {
-                                if (!alreadyAdded && !pending && !state.isSaving) {
-                                    if (singlePreset != null) {
-                                        focusManager.clearFocus()
-                                        keyboard?.hide()
-                                        actions.choose(singlePreset)
-                                    }
-                                    else onSelectFamily()
-                                }
-                            },
-                            modifier = Modifier.semantics {
-                                contentDescription = "$title $actionLabel"
-                                if (alreadyAdded || pending || state.isSaving) disabled()
-                            },
-                            selected = if (singlePreset != null) {
-                                pending || state.selectedPresetId == singlePreset.presetId
-                            } else false,
-                            enabled = !alreadyAdded && !pending && !state.isSaving
-                        ) { Text(actionLabel) }
+                        CatalogSelectionButton(title, actionLabel, enabled = !alreadyAdded && !pending && !state.isSaving,
+                            selected = singlePreset != null && (pending || state.selectedPresetId == singlePreset.presetId)) {
+                            if (singlePreset != null) {
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                                actions.choose(singlePreset)
+                            } else onSelectFamily()
+                        }
                     }
                 }
             }

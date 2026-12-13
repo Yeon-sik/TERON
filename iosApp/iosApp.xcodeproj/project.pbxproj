@@ -8,11 +8,30 @@
 /* Begin PBXBuildFile section */
 		A11A00010000000000000001 /* YeonsikIosProofApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000001 /* YeonsikIosProofApp.swift */; };
 		A11A00010000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000002 /* ContentView.swift */; };
+		A11A00010000000000000020 /* WorkoutCompletionSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000020 /* WorkoutCompletionSummaryView.swift */; };
 		A11A00010000000000000004 /* BodyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000005 /* BodyView.swift */; };
 		A11A00010000000000000003 /* YeonsikShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000003 /* YeonsikShared.framework */; };
 		A11A00010000000000000005 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000006 /* WorkoutStore.swift */; };
 		A11A00010000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000007 /* Assets.xcassets */; };
 		A11A00010000000000000007 /* WorkoutFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000008 /* WorkoutFlowTests.swift */; };
+		A11A00010000000000000008 /* DailyWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000010 /* DailyWorkoutView.swift */; };
+		A11A00010000000000000009 /* WorkoutCloudSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000012 /* WorkoutCloudSession.swift */; };
+		A11A00010000000000000070 /* MemoRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000070 /* MemoRecords.swift */; };
+		A11A00010000000000000071 /* RecordInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000071 /* RecordInsightsView.swift */; };
+		A11A00010000000000000021 /* StrengthEntryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000021 /* StrengthEntryViews.swift */; };
+		A11A00010000000000000022 /* StrengthSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000022 /* StrengthSession.swift */; };
+		A11A00010000000000000023 /* WorkoutStructure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000023 /* WorkoutStructure.swift */; };
+		A11A00010000000000000024 /* WorkoutImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000024 /* WorkoutImportView.swift */; };
+		A11A00010000000000000025 /* WorkoutImportBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000025 /* WorkoutImportBatch.swift */; };
+		A11A00010000000000000026 /* AndroidWorkoutImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000026 /* AndroidWorkoutImport.swift */; };
+		A11A00010000000000000027 /* AndroidWorkoutBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000027 /* AndroidWorkoutBackup.swift */; };
+		A11A00010000000000000028 /* AndroidCardioImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000028 /* AndroidCardioImport.swift */; };
+		A11A00010000000000000029 /* CardioTracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000029 /* CardioTracking.swift */; };
+		A11A0001000000000000002A /* CardioWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002A /* CardioWorkoutView.swift */; };
+		A11A0001000000000000002B /* CardioRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002B /* CardioRecordingTests.swift */; };
+		A11A0001000000000000002C /* AndroidWorkoutMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002C /* AndroidWorkoutMigrationTests.swift */; };
+		A11A0001000000000000002D /* WorkoutStructureStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002D /* WorkoutStructureStoreTests.swift */; };
+		A11A00410000000000000001 = {isa = PBXBuildFile; fileRef = A11A00420000000000000001 /* Fixtures */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,6 +47,7 @@
 /* Begin PBXFileReference section */
 		A11A00020000000000000001 /* YeonsikIosProofApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeonsikIosProofApp.swift; sourceTree = "<group>"; };
 		A11A00020000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		A11A00020000000000000020 /* WorkoutCompletionSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCompletionSummaryView.swift; sourceTree = "<group>"; };
 		A11A00020000000000000005 /* BodyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyView.swift; sourceTree = "<group>"; };
 		A11A00020000000000000003 /* YeonsikShared.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = YeonsikShared.framework; path = YeonsikShared.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		A11A00020000000000000004 /* YeonsikIosProof.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YeonsikIosProof.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -35,6 +55,26 @@
 		A11A00020000000000000007 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A11A00020000000000000008 /* WorkoutFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFlowTests.swift; sourceTree = "<group>"; };
 		A11A00020000000000000009 /* YeonsikIosProofUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YeonsikIosProofUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A11A00020000000000000010 /* DailyWorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyWorkoutView.swift; sourceTree = "<group>"; };
+		A11A00020000000000000012 /* WorkoutCloudSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCloudSession.swift; sourceTree = "<group>"; };
+		A11A00020000000000000070 /* MemoRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoRecords.swift; sourceTree = "<group>"; };
+		A11A00020000000000000071 /* RecordInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordInsightsView.swift; sourceTree = "<group>"; };
+		A11A00020000000000000011 /* HealthKit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthKit.entitlements; sourceTree = "<group>"; };
+		A11A00020000000000000021 /* StrengthEntryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrengthEntryViews.swift; sourceTree = "<group>"; };
+		A11A00020000000000000022 /* StrengthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrengthSession.swift; sourceTree = "<group>"; };
+		A11A00020000000000000023 /* WorkoutStructure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStructure.swift; sourceTree = "<group>"; };
+		A11A00020000000000000024 /* WorkoutImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutImportView.swift; sourceTree = "<group>"; };
+		A11A00020000000000000025 /* WorkoutImportBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutImportBatch.swift; sourceTree = "<group>"; };
+		A11A00020000000000000026 /* AndroidWorkoutImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AndroidWorkoutImport.swift; sourceTree = "<group>"; };
+		A11A00020000000000000027 /* AndroidWorkoutBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AndroidWorkoutBackup.swift; sourceTree = "<group>"; };
+		A11A00020000000000000028 /* AndroidCardioImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AndroidCardioImport.swift; sourceTree = "<group>"; };
+		A11A00020000000000000029 /* CardioTracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioTracking.swift; sourceTree = "<group>"; };
+		A11A0002000000000000002A /* CardioWorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioWorkoutView.swift; sourceTree = "<group>"; };
+		A11A0002000000000000002B /* CardioRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioRecordingTests.swift; sourceTree = "<group>"; };
+		A11A0002000000000000002C /* AndroidWorkoutMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AndroidWorkoutMigrationTests.swift; sourceTree = "<group>"; };
+		A11A0002000000000000002D /* WorkoutStructureStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStructureStoreTests.swift; sourceTree = "<group>"; };
+		A11A00420000000000000001 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = "<group>"; };
+		A11A00420000000000000002 /* YeonsikIosProofTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = YeonsikIosProofTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				A11A00040000000000000002 /* iosApp */,
+				A11A00440000000000000001 /* iosAppTests */,
 				A11A00040000000000000005 /* iosAppUITests */,
 				A11A00040000000000000003 /* Frameworks */,
 				A11A00040000000000000004 /* Products */,
@@ -65,7 +106,23 @@
 				A11A00020000000000000005 /* BodyView.swift */,
 				A11A00020000000000000001 /* YeonsikIosProofApp.swift */,
 				A11A00020000000000000002 /* ContentView.swift */,
+				A11A00020000000000000020 /* WorkoutCompletionSummaryView.swift */,
+				A11A00020000000000000021 /* StrengthEntryViews.swift */,
+				A11A00020000000000000022 /* StrengthSession.swift */,
+				A11A00020000000000000023 /* WorkoutStructure.swift */,
+				A11A00020000000000000024 /* WorkoutImportView.swift */,
+				A11A00020000000000000025 /* WorkoutImportBatch.swift */,
+				A11A00020000000000000026 /* AndroidWorkoutImport.swift */,
+				A11A00020000000000000027 /* AndroidWorkoutBackup.swift */,
+				A11A00020000000000000028 /* AndroidCardioImport.swift */,
+				A11A00020000000000000029 /* CardioTracking.swift */,
+				A11A0002000000000000002A /* CardioWorkoutView.swift */,
 				A11A00020000000000000006 /* WorkoutStore.swift */,
+				A11A00020000000000000010 /* DailyWorkoutView.swift */,
+				A11A00020000000000000012 /* WorkoutCloudSession.swift */,
+				A11A00020000000000000070 /* MemoRecords.swift */,
+				A11A00020000000000000071 /* RecordInsightsView.swift */,
+				A11A00020000000000000011 /* HealthKit.entitlements */,
 				A11A00020000000000000007 /* Assets.xcassets */,
 			);
 			path = iosApp;
@@ -83,6 +140,7 @@
 			isa = PBXGroup;
 			children = (
 				A11A00020000000000000004 /* YeonsikIosProof.app */,
+				A11A00420000000000000002 /* YeonsikIosProofTests.xctest */,
 				A11A00020000000000000009 /* YeonsikIosProofUITests.xctest */,
 			);
 			name = Products;
@@ -90,10 +148,11 @@
 		};
 		A11A00040000000000000005 /* iosAppUITests */ = {
 			isa = PBXGroup;
-			children = (A11A00020000000000000008 /* WorkoutFlowTests.swift */,);
+			children = (A11A00020000000000000008 /* WorkoutFlowTests.swift */, A11A0002000000000000002B /* CardioRecordingTests.swift */,);
 			path = iosAppUITests;
 			sourceTree = "<group>";
 		};
+		A11A00440000000000000001 /* iosAppTests */ = {isa = PBXGroup; children = (A11A0002000000000000002C, A11A0002000000000000002D, A11A00420000000000000001,); path = iosAppTests; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -105,6 +164,7 @@
 				A11A00070000000000000001 /* Sources */,
 				A11A00030000000000000001 /* Frameworks */,
 				A11A00070000000000000003 /* Resources */,
+				A11A00070000000000000020 /* Package workout summary assets */,
 			);
 			buildRules = ();
 			dependencies = ();
@@ -124,6 +184,7 @@
 			productReference = A11A00020000000000000009 /* YeonsikIosProofUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A11A00450000000000000001 /* YeonsikIosProofTests */ = {isa = PBXNativeTarget; buildConfigurationList = A11A00460000000000000001; buildPhases = (A11A00470000000000000001, A11A00470000000000000002,); buildRules = (); dependencies = (A11A004A0000000000000001,); name = YeonsikIosProofTests; productName = YeonsikIosProofTests; productReference = A11A00420000000000000002; productType = "com.apple.product-type.bundle.unit-test"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -145,7 +206,7 @@
 			productRefGroup = A11A00040000000000000004 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (A11A00050000000000000001 /* YeonsikIosProof */, A11A00050000000000000002 /* YeonsikIosProofUITests */,);
+			targets = (A11A00050000000000000001 /* YeonsikIosProof */, A11A00050000000000000002 /* YeonsikIosProofUITests */, A11A00450000000000000001 /* YeonsikIosProofTests */,);
 		};
 /* End PBXProject section */
 
@@ -156,9 +217,21 @@
 			files = (A11A00010000000000000006 /* Assets.xcassets in Resources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A11A00470000000000000002 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A11A00410000000000000001,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		A11A00070000000000000020 /* Package workout summary assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			name = "Package workout summary assets";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\npython3 \"$SRCROOT/../scripts/ios/package-workout-summary-assets.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/WorkoutSummary\"\n";
+		};
 		A11A00070000000000000002 /* Build YeonsikShared framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -180,16 +253,32 @@
 				A11A00010000000000000004 /* BodyView.swift in Sources */,
 				A11A00010000000000000001 /* YeonsikIosProofApp.swift in Sources */,
 				A11A00010000000000000002 /* ContentView.swift in Sources */,
+				A11A00010000000000000020 /* WorkoutCompletionSummaryView.swift in Sources */,
+				A11A00010000000000000021 /* StrengthEntryViews.swift in Sources */,
+				A11A00010000000000000022 /* StrengthSession.swift in Sources */,
+				A11A00010000000000000023 /* WorkoutStructure.swift in Sources */,
+				A11A00010000000000000024 /* WorkoutImportView.swift in Sources */,
+				A11A00010000000000000025 /* WorkoutImportBatch.swift in Sources */,
+				A11A00010000000000000026 /* AndroidWorkoutImport.swift in Sources */,
+				A11A00010000000000000027 /* AndroidWorkoutBackup.swift in Sources */,
+				A11A00010000000000000028 /* AndroidCardioImport.swift in Sources */,
+				A11A00010000000000000029 /* CardioTracking.swift in Sources */,
+				A11A0001000000000000002A /* CardioWorkoutView.swift in Sources */,
 				A11A00010000000000000005 /* WorkoutStore.swift in Sources */,
+				A11A00010000000000000008 /* DailyWorkoutView.swift in Sources */,
+				A11A00010000000000000009 /* WorkoutCloudSession.swift in Sources */,
+				A11A00010000000000000070 /* MemoRecords.swift in Sources */,
+				A11A00010000000000000071 /* RecordInsightsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A11A00070000000000000004 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (A11A00010000000000000007 /* WorkoutFlowTests.swift in Sources */,);
+			files = (A11A00010000000000000007 /* WorkoutFlowTests.swift in Sources */, A11A0001000000000000002B /* CardioRecordingTests.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A11A00470000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A11A0001000000000000002C, A11A0001000000000000002D,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -198,6 +287,7 @@
 			target = A11A00050000000000000001 /* YeonsikIosProof */;
 			targetProxy = A11A00110000000000000001 /* PBXContainerItemProxy */;
 		};
+		A11A004A0000000000000001 = {isa = PBXTargetDependency; target = A11A00050000000000000001; targetProxy = A11A00110000000000000001; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -207,6 +297,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = iosApp/HealthKit.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -214,7 +305,7 @@
 				FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Yeonsik Fitness";
+				INFOPLIST_KEY_CFBundleDisplayName = "TERON";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 0.1.0;
@@ -222,6 +313,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				ENABLE_TESTABILITY = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -232,6 +324,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = iosApp/HealthKit.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -239,7 +332,7 @@
 				FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Yeonsik Fitness";
+				INFOPLIST_KEY_CFBundleDisplayName = "TERON";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 0.1.0;
@@ -282,12 +375,15 @@
 			};
 			name = Release;
 		};
+		A11A00490000000000000001 = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YeonsikIosProof.app/YeonsikIosProof"; FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"); GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.yeonsik.fitness.iosproof.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";}; name = Debug; };
+		A11A00490000000000000002 = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YeonsikIosProof.app/YeonsikIosProof"; FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"); GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.yeonsik.fitness.iosproof.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";}; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
 		A11A00060000000000000001 /* Build configuration list for PBXNativeTarget "YeonsikIosProof" */ = {isa = XCConfigurationList; buildConfigurations = (A11A00090000000000000003 /* Debug */, A11A00090000000000000004 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A11A00060000000000000002 /* Build configuration list for PBXProject "iosApp" */ = {isa = XCConfigurationList; buildConfigurations = (A11A00090000000000000001 /* Debug */, A11A00090000000000000002 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A11A00060000000000000003 /* Build configuration list for PBXNativeTarget "YeonsikIosProofUITests" */ = {isa = XCConfigurationList; buildConfigurations = (A11A00090000000000000005 /* Debug */, A11A00090000000000000006 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A11A00460000000000000001 = {isa = XCConfigurationList; buildConfigurations = (A11A00490000000000000001, A11A00490000000000000002,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = A11A00080000000000000001 /* Project object */;

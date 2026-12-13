@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -192,6 +193,78 @@ class WorkoutSetRecordingUiTest {
         compose.onNode(weight).assertTextEquals("27.5")
     }
 
+    @Test fun ordinarySetUnitAndDraftCancellationPreserveTheSavedInput() {
+        val precise = 95.12345
+        val kg = MassUnit.LB.toKg(precise)
+        val fixture = show(detail(listOf(set("set-1", 1, 45).copy(
+            weightKg = kg, inputLoadValue = precise, inputLoadUnit = MassUnit.LB))))
+        val weightLb = hasContentDescription("중량(lb)") and hasSetTextAction()
+        val reps = hasContentDescription("횟수") and hasSetTextAction()
+        val menu = compose.onNodeWithContentDescription("1세트 설정")
+        compose.onNode(reps).performScrollTo().replaceValue("8")
+        compose.onNodeWithContentDescription("1세트 완료").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(precise, fixture.saved.single().inputLoadValue!!, 0.0)
+            assertEquals(kg, fixture.saved.single().weightKg!!, 0.0)
+        }
+        menu.performScrollTo().performClick()
+        compose.onNodeWithTag("set-unit-kg").performScrollTo().performClick()
+        compose.onNode(hasContentDescription("중량(kg)") and hasSetTextAction()).replaceValue("50")
+        menu.performScrollTo().performClick()
+        compose.onNodeWithTag("set-discard-draft").performScrollTo().performClick()
+        compose.onNode(weightLb).assertTextContains("95.1")
+        compose.onNode(reps).assertTextContains("8")
+        compose.runOnIdle { assertEquals(1, fixture.saved.size) }
+    }
+
+    @Test fun reopenedOrdinarySetsHaveNoActiveEditorOrTouchFeedback() {
+        show(detail(listOf(set("set-1", 1, 45).copy(isCompleted = true),
+            set("set-2", 2, 45).copy(inputLoadUnit = MassUnit.LB, inputLoadValue = 100.0, weightKg = 45.359237))))
+        compose.onNodeWithTag("workout-set-record-box").performScrollTo()
+        compose.onNodeWithContentDescription("1세트 완료").assertIsOn()
+        compose.onNodeWithContentDescription("2세트 완료").assertIsOff()
+        compose.onNode(hasContentDescription("중량(lb)") and hasSetTextAction()).assertIsNotFocused()
+        compose.onNodeWithTag("workout-set-remove-set-1").assertIsNotEnabled()
+        screenshot("ordinary-set-at-rest.png")
+    }
+
+    @Test fun timedSetRecordsSecondsWithoutWeightOrRir() {
+        val exercise = occurrence.copy(exerciseId = "abs_bodyweight_plank", name = "플랭크", recordType = "time")
+        val row = set("plank", 1, null).copy(weightKg = 0.0, actualReps = 0, rir = null,
+            loadState = LoadState.BODYWEIGHT, inputLoadValue = null, inputLoadUnit = null)
+        val fixture = show(WorkoutExerciseDetail("record", exercise, listOf(exercise), listOf(row)))
+        compose.onNode(hasContentDescription("시간(초)") and hasSetTextAction()).performScrollTo().replaceValue("45")
+        compose.onNode(hasContentDescription("RIR") and hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("1세트 완료").performScrollTo().performClick()
+        compose.runOnIdle {
+            val saved = fixture.saved.single()
+            assertEquals(45, saved.durationSeconds)
+            assertNull(saved.weightKg)
+            assertNull(saved.reps)
+            assertNull(saved.rir)
+            assertEquals(LoadState.BODYWEIGHT, saved.loadState)
+        }
+    }
+
+    @Test fun assistedSetRetainsEnteredPoundsAndSeparateCanonicalAssistance() {
+        val exercise = occurrence.copy(exerciseId = "back_machine_assisted_pull_up", name = "어시스트 풀업", recordType = "assisted_weight_reps")
+        val row = set("assisted", 1, null).copy(weightKg = 0.0, actualReps = 0, rir = null,
+            loadState = LoadState.ASSISTED, inputLoadValue = null, inputLoadUnit = MassUnit.LB)
+        val fixture = show(WorkoutExerciseDetail("record", exercise, listOf(exercise), listOf(row)))
+        compose.onNode(hasContentDescription("보조(lb)") and hasSetTextAction()).performScrollTo().replaceValue("35")
+        compose.onNode(hasContentDescription("횟수") and hasSetTextAction()).performScrollTo().replaceValue("8")
+        compose.onNodeWithContentDescription("1세트 완료").performScrollTo().performClick()
+        compose.runOnIdle {
+            val saved = fixture.saved.single()
+            assertNull(saved.weightKg)
+            assertEquals(15.87573295, requireNotNull(saved.assistedWeightKg), 1e-9)
+            assertEquals(35.0, requireNotNull(saved.inputLoadValue), 0.0)
+            assertEquals(MassUnit.LB, saved.inputLoadUnit)
+            assertEquals(8, saved.reps)
+            assertEquals(LoadState.ASSISTED, saved.loadState)
+        }
+    }
+
     @Test fun inlineRemovalKeepsFirstSetAndExistingMenuUsesTheSameProtection() {
         val fixture = show(detail(listOf(set("set-1", 1, 45), set("set-2", 2, 60))))
         compose.onNodeWithTag("workout-set-record-box").performScrollTo()
@@ -325,8 +398,9 @@ class WorkoutSetRecordingUiTest {
         }
         val incline = occurrenceFor("chest_smith_incline_bench_press")
         val flat = occurrenceFor("chest_smith_flat_bench_press")
-        val fixture = show(detail().copy(activeExercise = incline, exercises = listOf(incline)))
+        val fixture = show(detail().copy(activeExercise = incline, exercises = listOf(incline)), readOnly = true)
         compose.mainClock.advanceTimeBy(32)
+        compose.onNodeWithTag("exercise-detail-image").assertHeightIsEqualTo(152.dp)
         compose.onNodeWithText("운동 이미지 없음").assertExists()
         compose.onAllNodesWithTag("workout-exercise-frame-0", useUnmergedTree = true).assertCountEquals(0)
         compose.runOnIdle {
@@ -344,6 +418,7 @@ class WorkoutSetRecordingUiTest {
         compose.onNodeWithText("운동 이미지 없음").assertDoesNotExist()
         waitForImageFrame(0)
         compose.onNodeWithContentDescription("${flat.name} 운동 이미지").assertExists()
+        compose.onNodeWithTag("exercise-detail-image").assertHeightIsEqualTo(152.dp)
     }
 
     @Test fun sessionCardsShowMissingImageForInclineAndExactImageForFlat() {
@@ -370,6 +445,64 @@ class WorkoutSetRecordingUiTest {
         compose.onNodeWithText("운동 이미지 없음").assertExists()
         compose.onNodeWithContentDescription("${exercises[0].name} 운동 이미지").assertDoesNotExist()
         compose.onNodeWithContentDescription("${exercises[1].name} 운동 이미지").assertExists()
+    }
+
+    @Test fun completedSessionShowsCompactMetricsBetweenWatchAndExerciseCards() {
+        val exercise = WorkoutSessionExercise(
+            "recorded-exercise", "manual", 0, "테스트 운동 종목", "등", "",
+            "weight_reps", "중량 · 반복", null, 1, 1,
+            completedSets = listOf(set("recorded-set", 1, null).copy(isCompleted = true))
+        )
+        val session = WorkoutSessionSnapshot(
+            "record", "테스트 세션", "completed", "2001-05-15T10:04:56", 1800, 1234.5, 1,
+            listOf(exercise), emptyList()
+        )
+        val fontScale = mutableStateOf(1f)
+        compose.setContent {
+            FitnessComposeTheme(false) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale.value)) {
+                    Column(Modifier.width(310.dp).verticalScroll(rememberScrollState())) {
+                        WorkoutSessionScreen(
+                            WorkoutSessionUiState.Ready("owner", session), "owner", MassUnit.LB,
+                            recordWatch = { Text("테스트 밴드 기록") },
+                            onExercise = {}
+                        )
+                    }
+                }
+            }
+        }
+        val grid = compose.onNodeWithTag("workout-session-metrics")
+        val inGrid = hasAnyAncestor(hasTestTag("workout-session-metrics"))
+        val labels = listOf("운동 시각", "운동 종목", "진행 세트", "총 볼륨")
+        val values = listOf("2001-05-15:10:04", "1개", "1세트", "1,234.5 kg")
+        val cards = labels.zip(values).map { (label, value) ->
+            compose.onNode(hasText(label) and hasText(value) and inGrid).assertIsDisplayed()
+        }
+        val bounds = cards.map { it.fetchSemanticsNode().boundsInRoot }
+        val (time, exercises, sets, volume) = bounds
+        val maxCardHeight = with(compose.density) { 80.dp.toPx() }
+        assertTrue(bounds.all { it.height < maxCardHeight })
+        assertEquals(time.height, exercises.height, 1f)
+        assertEquals(sets.height, volume.height, 1f)
+        assertEquals(time.top, exercises.top, 1f)
+        assertEquals(sets.top, volume.top, 1f)
+        assertEquals(time.left, sets.left, 1f)
+        assertEquals(exercises.left, volume.left, 1f)
+        assertTrue(time.right < exercises.left && time.bottom < sets.top)
+        val watch = compose.onNodeWithText("테스트 밴드 기록").fetchSemanticsNode().boundsInRoot
+        val exerciseCard = compose.onNodeWithTag("workout-session-exercise-${exercise.id}")
+        assertTrue(watch.bottom <= grid.fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(grid.fetchSemanticsNode().boundsInRoot.bottom <= exerciseCard.fetchSemanticsNode().boundsInRoot.top)
+
+        compose.runOnIdle { fontScale.value = 2f }
+        for (value in values) {
+            val layout = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasText(value) and inGrid, useUnmergedTree = true).performScrollTo()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
+            val text = layout.single()
+            assertFalse("Clipped metric $value at ${text.size} (${text.layoutInput.constraints})",
+                text.hasVisualOverflow)
+        }
     }
 
     @Test fun everySetControlFitsOneRowAndCompletionPersistsWithoutSeparateSaveButtons() {

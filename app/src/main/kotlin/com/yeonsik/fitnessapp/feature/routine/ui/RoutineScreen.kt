@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart
 import com.yeonsik.fitness.shared.feature.routine.model.RoutineExerciseInstance
+import com.yeonsik.fitness.shared.feature.routine.ui.RoutineRenameDialog
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitnessapp.core.ui.*
 import com.yeonsik.fitnessapp.data.FitnessRecordContract
@@ -46,7 +47,8 @@ internal fun RoutineDetailScreen(
     historyState: RoutineExerciseHistoryUiState? = null,
     unit: MassUnit = MassUnit.KG,
     starting: Boolean = false,
-    inProgressSessionId: String? = null
+    inProgressSessionId: String? = null,
+    routineState: RoutineEntryUiState = RoutineEntryUiState.Idle
 ) {
     val ready = (home as? HomeUiState.Ready)?.takeIf { it.snapshot.ownerId == ownerId }
     if (ready == null) {
@@ -56,7 +58,8 @@ internal fun RoutineDetailScreen(
         return
     }
     val routineId = selectedRoutineId ?: ready.snapshot.activeRoutineId
-    val routine = ready.snapshot.routines.firstOrNull { it.id == routineId }
+    val savedRoutines = (routineState as? RoutineEntryUiState.Ready)?.takeIf { it.ownerId == ownerId }
+    val routine = (savedRoutines?.routines ?: ready.snapshot.routines).firstOrNull { it.id == routineId }
     val exercises = stableRoutineExercises(ready.snapshot.routineExercises[routineId].orEmpty())
     val closeHistory by rememberUpdatedState(actions::closeExerciseHistory)
     DisposableEffect(ownerId, routineId) { onDispose { closeHistory() } }
@@ -118,7 +121,6 @@ private fun RoutineManagementMenu(routineId: String, name: String, actions: Rout
     var expanded by remember { mutableStateOf(false) }
     var rename by rememberSaveable(routineId) { mutableStateOf(false) }
     var deleting by rememberSaveable(routineId) { mutableStateOf(false) }
-    var draft by rememberSaveable(routineId, name) { mutableStateOf(name) }
     Box {
         TextButton(onClick = { expanded = true }, enabled = enabled) { Text("더보기") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -128,11 +130,10 @@ private fun RoutineManagementMenu(routineId: String, name: String, actions: Rout
                 onClick = { expanded = false; deleting = true })
         }
     }
-    if (rename) AlertDialog(onDismissRequest = { rename = false }, title = { Text("루틴 이름 변경") },
-        text = { FitnessTextField(draft, { draft = it }, label = { Text("루틴 이름") }) },
-        confirmButton = { TextButton(onClick = { actions.rename(routineId, draft.trim()); rename = false },
-            enabled = draft.isNotBlank()) { Text("이름 저장") } },
-        dismissButton = { TextButton(onClick = { rename = false }) { Text("취소") } })
+    if (rename) RoutineRenameDialog(routineId, name, onDismiss = { rename = false }, onSave = { updated ->
+        actions.rename(routineId, updated)
+        rename = false
+    })
     if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text("루틴을 삭제할까요?") },
         text = { Text("$name 루틴을 삭제합니다. 이미 저장된 운동 기록은 유지됩니다.") },
         confirmButton = { TextButton(onClick = { deleting = false; actions.delete(routineId); actions.back() }) {

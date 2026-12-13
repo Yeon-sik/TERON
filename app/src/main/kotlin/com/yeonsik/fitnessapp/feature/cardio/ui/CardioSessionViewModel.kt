@@ -464,13 +464,13 @@ class CardioSessionViewModel @JvmOverloads constructor(
         val current = mutableHeartRateEditorState.value as? CardioHeartRateEditorUiState.Ready
             ?: return
         if (current.ownerId != scope.ownerId) return
-        val trimmed = value.trim()
-        val bpm = if (trimmed.isEmpty()) null else trimmed.toIntOrNull()
-        if (trimmed.isNotEmpty() && (bpm == null || !CardioMetrics.isValidAverageHeartRate(bpm))) {
+        val bpm = try {
+            CardioManualDistanceInput.parseHeartRate(value)
+        } catch (error: IllegalArgumentException) {
             savedStateHandle[KEY_HEART_RATE_INPUT] = value
             mutableHeartRateEditorState.value = current.copy(
                 input = value,
-                errorMessage = "평균 심박수는 0보다 큰 정수로 입력하세요."
+                errorMessage = error.message
             )
             return
         }

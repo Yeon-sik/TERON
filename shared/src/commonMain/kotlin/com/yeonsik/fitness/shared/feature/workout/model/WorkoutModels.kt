@@ -78,6 +78,8 @@ data class WorkoutSet @kotlin.jvm.JvmOverloads constructor(
     @JvmField val comparisonVolumeKg: Double? = null
 )
 
+const val EXERCISE_HISTORY_LIMIT = 10
+
 data class WorkoutExerciseDetail(
     val recordId: String,
     val activeExercise: WorkoutExercise,
@@ -89,7 +91,7 @@ data class WorkoutExerciseDetail(
     val allowedLoadStates: Map<String, List<LoadState>> = emptyMap(),
     val volumeFormula: String = "",
     val volumeBySetId: Map<String, Double> = emptyMap(),
-    /** The selected record plus up to four earlier completed records, oldest first. */
+    /** Up to [EXERCISE_HISTORY_LIMIT] sessions, oldest first, including the selected record if it has completed sets. */
     val recentHistories: List<WorkoutExerciseHistory> = emptyList(),
     val personalBests: WorkoutExercisePersonalBests? = null,
     val currentRecordDate: String = "",
@@ -119,7 +121,9 @@ data class WorkoutSessionSnapshot(
     val completedAt: String? = null,
     val routineTotals: WorkoutRoutineTotals? = null,
     /** Private local session note; not part of the legacy shared payload. */
-    val conditionNote: String = ""
+    val conditionNote: String = "",
+    /** Start date and time recorded by the source, or the record date for a date-only entry. */
+    val recordedStartAt: String = startedAt
 )
 
 data class WorkoutRoutineComparison(

@@ -68,6 +68,12 @@ mkdir -p "$core_results" "$core_reports"
 failed=()
 for class in "${classes[@]}"; do
   echo "::group::$class"
+  # A cold-boot Pixel Launcher ANR can keep its system dialog above every test activity.
+  focus=$("$adb" -s "$serial" shell dumpsys window displays | sed -n '/mCurrentFocus=/p')
+  if [[ $focus == *" Application Not Responding: com.google.android.apps.nexuslauncher}"* ]]; then
+    echo "Stopping the unresponsive emulator launcher before $class ($focus)."
+    "$adb" -s "$serial" shell am force-stop --user current com.google.android.apps.nexuslauncher
+  fi
   "$adb" -s "$serial" logcat -c || true
   # Never let a class that produced no results inherit the previous class's reports.
   rm -rf "${results:?}/connected" app/build/reports/androidTests/connected
@@ -84,6 +90,12 @@ for class in "${classes[@]}"; do
   fi
   # The emulator log holds synthetic test data only; keep it for crash diagnosis.
   "$adb" -s "$serial" logcat -d > "$core_results/$class/logcat.txt" 2>&1 || true
+  if [[ "$class" == *.OrdinaryWorkoutParityTest && $status -eq 0 ]]; then
+    mkdir -p build/parity
+    "$adb" -s "$serial" logcat -d -v raw -s 'WorkoutParity:I' '*:S' |
+      sed -n 's/^FITNESS_PARITY //p' > build/parity/android.json
+    test -s build/parity/android.json
+  fi
   echo "::endgroup::"
   if (( status != 0 )); then
     failed+=("$class")
@@ -99,3 +111,4 @@ if (( ${#failed[@]} > 0 )); then
   exit 1
 fi
 echo "All ${#classes[@]} core instrumentation classes passed."
+python3 scripts/cloud/test-catalog-append-android.py

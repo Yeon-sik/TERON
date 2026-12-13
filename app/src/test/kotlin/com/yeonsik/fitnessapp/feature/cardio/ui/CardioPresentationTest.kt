@@ -1,5 +1,8 @@
 package com.yeonsik.fitnessapp.feature.cardio.ui
 
+import com.yeonsik.fitness.shared.feature.cardio.ui.cardioGpsStatusPresentation
+import com.yeonsik.fitness.shared.feature.cardio.ui.cardioMeasurementExplanation
+import com.yeonsik.fitness.shared.feature.cardio.ui.cardioSessionStatusPresentation
 import com.yeonsik.fitnessapp.core.ui.FitnessSemanticStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

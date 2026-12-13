@@ -12,6 +12,7 @@ import com.yeonsik.fitness.shared.feature.workout.application.CompleteWorkout
 import com.yeonsik.fitnessapp.feature.workout.application.WorkoutSessionApplicationService
 import com.yeonsik.fitness.shared.feature.workout.api.WorkoutRepositoryApi
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutSessionSnapshot
+import com.yeonsik.fitness.shared.feature.workout.model.WorkoutStructureEdits
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutSetCountProposal
 import com.yeonsik.fitness.shared.feature.routine.model.RoutineExerciseInstance
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -606,7 +607,7 @@ class WorkoutSessionViewModel @JvmOverloads constructor(
 
     fun startRestTimer(ownerId: String, restSeconds: Int?) {
         if (restSeconds == 0) { stopRestTimer(); return }
-        val seconds = restSeconds?.takeIf { it > 0 } ?: DEFAULT_REST_SECONDS
+        val seconds = WorkoutStructureEdits.restDuration(restSeconds)
         val endsAtMillis = System.currentTimeMillis() + seconds * 1000L
         savedStateHandle[KEY_REST_OWNER_ID] = ownerId
         savedStateHandle[KEY_REST_ENDS_AT] = endsAtMillis
@@ -766,6 +767,6 @@ class WorkoutSessionViewModel @JvmOverloads constructor(
         const val KEY_DELETE_RECORD_ID = "workout_delete.record_id"
         const val KEY_DELETE_CANCEL_WORKOUT = "workout_delete.cancel_workout"
         const val KEY_MANUAL_PAST_OWNER_ID = "workout_manual_past.owner_id"
-        const val DEFAULT_REST_SECONDS = 90
+        const val DEFAULT_REST_SECONDS = WorkoutStructureEdits.DEFAULT_REST_SECONDS
     }
 }

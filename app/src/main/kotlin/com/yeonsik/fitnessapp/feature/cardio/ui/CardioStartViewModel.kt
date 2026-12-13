@@ -13,32 +13,7 @@ import com.yeonsik.fitness.shared.feature.cardio.model.CardioEnvironment
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Pure selection/search policy, shared by the screen holder and its plain content. */
-internal data class CardioStartUiState(
-    val ownerId: String = "",
-    val query: String = "",
-    val selectedActivity: CardioActivityType? = null,
-    val environment: CardioEnvironment? = null,
-    val lastStartedAt: Map<String, Long> = emptyMap(),
-    val loading: Boolean = true,
-    val notice: String? = null
-) {
-    val activities: List<CardioActivityType> get() = CardioActivityType.entries
-        .filter { type -> query.trim().let { search ->
-            search.isEmpty() || (listOf(type.labelKo, type.id) + type.searchAliases)
-                .any { it.contains(search, ignoreCase = true) }
-        } }
-        .sortedWith(compareByDescending<CardioActivityType> { lastStartedAt[it.id] ?: Long.MIN_VALUE }
-            .thenBy { it.labelKo })
-
-    val canStart: Boolean get() = !loading && selectedActivity != null && environment != null
-        && selectedActivity.supportsEnvironment(environment)
-
-    fun select(type: CardioActivityType): CardioStartUiState = copy(
-        selectedActivity = type,
-        environment = if (type.supportsOutdoorGps) null else CardioEnvironment.INDOOR
-    )
-}
+internal typealias CardioStartUiState = com.yeonsik.fitness.shared.feature.cardio.ui.CardioStartUiState
 
 /** Owns only a start draft and the account-scoped recent-use read; session writes live elsewhere. */
 class CardioStartViewModel @JvmOverloads constructor(

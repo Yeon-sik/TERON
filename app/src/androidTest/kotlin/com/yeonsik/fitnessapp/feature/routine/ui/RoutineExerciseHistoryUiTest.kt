@@ -22,6 +22,53 @@ class RoutineExerciseHistoryUiTest {
     private val exercise = RoutineExerciseInstance("routine-item", "exercise-id", "기록 테스트 운동",
         "chest", "가슴", "barbell", "weight_reps", 1, null)
 
+    @Test fun renameDiscardsCancelledInputAndSavesTheTrimmedNameToTheSameRoutine() {
+        val name = mutableStateOf("ParityBench")
+        val writes = mutableListOf<Pair<String, String>>()
+        val actions = Proxy.newProxyInstance(RoutineDetailActions::class.java.classLoader,
+            arrayOf(RoutineDetailActions::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "Routine rename callbacks"
+                "rename" -> {
+                    val arguments = requireNotNull(args)
+                    val id = arguments[0] as String
+                    val updated = arguments[1] as String
+                    writes.add(id to updated)
+                    name.value = updated
+                    null
+                }
+                else -> null
+            }
+        } as RoutineDetailActions
+        compose.setContent {
+            val home = HomeSnapshot("owner", "2026-11-30", emptyList(), "routine",
+                listOf(RoutineSummary("routine", "ParityBench", 1)), mapOf("routine" to listOf(exercise)),
+                emptyMap(), null, emptyMap(), emptyMap(), emptyMap(), null, null, emptyList(), emptyList())
+            val saved = RoutineEntryUiState.Ready("owner", "routine", listOf(RoutineSummary("routine", name.value, 1)))
+            FitnessComposeTheme(false) {
+                RoutineDetailScreen(HomeUiState.Ready(home), "owner", "routine", actions, routineState = saved)
+            }
+        }
+        fun openRename() {
+            compose.onNodeWithText("더보기").performClick()
+            compose.onNodeWithText("이름 변경").performClick()
+        }
+        openRename()
+        val input = compose.onNodeWithTag("routine-rename-input")
+        input.performTextReplacement("   ")
+        compose.onNodeWithTag("routine-rename-save").assertIsNotEnabled()
+        input.performTextReplacement("Discard")
+        compose.onNodeWithTag("routine-rename-cancel").performClick()
+        compose.runOnIdle { assertEquals(emptyList<Pair<String, String>>(), writes) }
+        openRename()
+        input.assertTextContains("ParityBench").performTextReplacement("  ParityBench Edited  ")
+        compose.onNodeWithTag("routine-rename-save").performClick()
+        compose.onNodeWithText("ParityBench Edited").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf("routine" to "ParityBench Edited"), writes) }
+    }
+
     @Test fun tappingTheRoutineExerciseOpensItsReadOnlyHistoryAndBackClosesIt() {
         val history = mutableStateOf<RoutineExerciseHistoryUiState?>(null)
         var clicked: RoutineExerciseInstance? = null

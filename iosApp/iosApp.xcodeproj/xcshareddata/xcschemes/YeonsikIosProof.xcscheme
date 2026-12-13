@@ -29,6 +29,11 @@
       shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>
          <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "A11A00450000000000000001"
+               BuildableName = "YeonsikIosProofTests.xctest" BlueprintName = "YeonsikIosProofTests"
+               ReferencedContainer = "container:iosApp.xcodeproj"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A11A00050000000000000002"

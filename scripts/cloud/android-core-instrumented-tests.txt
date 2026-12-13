@@ -12,6 +12,9 @@ com.yeonsik.fitnessapp.core.database.DiningProposalMigrationTest
 com.yeonsik.fitnessapp.core.database.ManualExerciseLinkMigrationTest
 com.yeonsik.fitnessapp.core.database.PriceTraceBrandMigrationTest
 com.yeonsik.fitnessapp.core.database.WorkoutSetupNoteMigrationTest
+com.yeonsik.fitnessapp.core.database.WearableWorkoutMigrationTest
+com.yeonsik.fitnessapp.feature.dailyworkout.DailyWorkoutSuggestionUiTest
+com.yeonsik.fitnessapp.feature.workout.data.WorkoutSetStructureStorageTest
 
 # Owner isolation, Meal snapshots, LoadState, units and workout identity
 com.yeonsik.fitnessapp.data.BodyMetricsRepositoryFacadeTest
@@ -19,6 +22,10 @@ com.yeonsik.fitnessapp.feature.body.ui.BodyMetricsEditorFlowTest
 com.yeonsik.fitnessapp.feature.meal.data.MealRecordRepositoryTest
 com.yeonsik.fitnessapp.data.FitnessRepositoryLoadStateTest
 com.yeonsik.fitnessapp.data.WorkoutRoomReadCorrectnessTest
+com.yeonsik.fitnessapp.feature.workout.data.RoutineExerciseHistoryTest
+com.yeonsik.fitnessapp.feature.routine.ui.RoutineExerciseHistoryUiTest
+com.yeonsik.fitnessapp.routine.RoutineRepositoryWriteOperationTest
+com.yeonsik.fitnessapp.feature.workout.data.OrdinaryWorkoutParityTest
 
 # Backup restore, transfer v1/v2, local-preserving sync and Summary v2 tombstones
 com.yeonsik.fitnessapp.data.LocalDataBackupServiceTest
@@ -30,6 +37,8 @@ com.yeonsik.fitnessapp.data.FitnessRepositorySummaryProjectionV2Test
 com.yeonsik.fitnessapp.integration.personalos.FitnessSummaryPublisherIncrementalTest
 
 # Set input drafts, workout completion/cancel, account scope and recreation
+com.yeonsik.fitnessapp.app.navigation.BottomNavigationDragUiTest
+com.yeonsik.fitnessapp.feature.workout.ui.WorkoutDetailLayoutUiTest
 com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSetRecordingUiTest
 com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSessionViewModelTest
 com.yeonsik.fitnessapp.ui.RecordingNavigationRecreationTest

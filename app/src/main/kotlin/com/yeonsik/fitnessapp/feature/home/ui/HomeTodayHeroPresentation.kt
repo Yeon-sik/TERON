@@ -8,30 +8,6 @@ import com.yeonsik.fitnessapp.feature.home.model.HomeSnapshot
 import java.time.LocalDate
 import kotlin.math.abs
 
-internal enum class HomeHeroDetailTone { DEFAULT, INCREASE, DECREASE }
-
-internal data class HomeHeroDomainStatus(
-    val key: String,
-    val label: String,
-    val value: String,
-    val detail: String?,
-    val recorded: Boolean,
-    val accessibilityValue: String,
-    val progress: Float = if (recorded) 1f else 0f,
-    val completionDescription: String = if (recorded) "기록 완료" else "미기록",
-    val mealCount: Int? = null,
-    val additionalDetail: String? = null,
-    val detailTone: HomeHeroDetailTone = HomeHeroDetailTone.DEFAULT
-)
-
-internal data class HomeTodayHeroStatus(
-    val domains: List<HomeHeroDomainStatus>,
-    val showContinue: Boolean
-) {
-    val completedDomainCount: Int get() = domains.count { it.recorded }
-    val progress: Float get() = domains.map { it.progress }.average().toFloat()
-}
-
 /** Formats only the Home projection; raw Workout summaries stay at the feature read boundary. */
 internal fun homeTodayHeroStatus(
     snapshot: HomeSnapshot,

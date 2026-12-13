@@ -4,13 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -19,13 +16,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.yeonsik.fitness.shared.core.account.AccountScope
 import com.yeonsik.fitness.shared.core.ui.FitnessComposeTokens
 import com.yeonsik.fitness.shared.feature.body.application.BodyMetricsApplicationService
@@ -42,7 +38,8 @@ fun BodyMetricsEditorDialog(
     unit: MassUnit,
     formatInput: (Double, MassUnit) -> String,
     onRecordsChanged: () -> Unit,
-    notify: (String) -> Unit
+    notify: (String) -> Unit,
+    onCancel: () -> Unit = {}
 ) {
     val state by controller.state.collectAsState()
     LaunchedEffect(state, account) {
@@ -63,7 +60,10 @@ fun BodyMetricsEditorDialog(
         formatInput = formatInput,
         onSave = { date, weightKg -> controller.save(ready, date, weightKg) },
         onDelete = { controller.delete(ready) },
-        onDismiss = { controller.dismiss(ready) },
+        onDismiss = {
+            controller.dismiss(ready)
+            onCancel()
+        },
         notify = notify
     )
 }
@@ -82,19 +82,19 @@ private fun BodyMetricsEditorContent(
 ) {
     var date by rememberSaveable(requestId) { mutableStateOf(editor.date) }
     var showDatePicker by rememberSaveable(requestId) { mutableStateOf(false) }
-    var weight by rememberSaveable(requestId) {
-        mutableStateOf(if (editor.exists()) formatInput(editor.weightKg, unit) else "")
+    val unitId = rememberSaveable(requestId) { unit.id }
+    val editUnit = MassUnit.orDefault(MassUnit.parse(unitId))
+    val originalText = remember(requestId, editor, editUnit) {
+        if (editor.exists()) formatInput(editor.weightKg, editUnit) else ""
     }
+    var weight by rememberSaveable(requestId) { mutableStateOf(originalText) }
     var weightSaveAttempted by rememberSaveable(requestId) { mutableStateOf(false) }
-    val parsedWeight = weight.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+    val weightKg = bodyWeightKilograms(weight, editUnit, originalText, editor.weightKg.takeIf { editor.exists() })
     val weightErrorMessage = bodyMetricsWeightErrorMessage(weight, weightSaveAttempted)
 
-    AlertDialog(
+    BodyEditorSurface(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = !showDatePicker,
-            dismissOnClickOutside = !showDatePicker
-        ),
+        dismissible = !showDatePicker,
         title = { Text(if (editor.exists()) "체중 수정" else "체중 기록") },
         text = {
             if (!showDatePicker) BodyDialogBackGesture(onDismiss)
@@ -106,15 +106,12 @@ private fun BodyMetricsEditorContent(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth().testTag("weight-date")
                 ) { Text("날짜 선택  ·  $date") }
-                OutlinedTextField(
+                BodyWeightInput(
                     value = weight,
                     onValueChange = { weight = it },
-                    label = { Text("체중 ${unit.symbol()}") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    isError = weightErrorMessage != null,
-                    supportingText = { weightErrorMessage?.let { Text(it) } },
-                    modifier = Modifier.fillMaxWidth().testTag("weight-input")
+                    label = "체중 ${editUnit.symbol()}",
+                    error = weightErrorMessage,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
@@ -123,10 +120,10 @@ private fun BodyMetricsEditorContent(
                 val selectedDate = runCatching { LocalDate.parse(date) }.getOrNull()
                 if (selectedDate == null) {
                     notify("달력에서 날짜를 선택하세요.")
-                } else if (parsedWeight == null) {
+                } else if (weightKg == null) {
                     weightSaveAttempted = true
                 } else {
-                    onSave(selectedDate.toString(), unit.toKg(parsedWeight))
+                    onSave(selectedDate.toString(), weightKg)
                 }
             }, modifier = Modifier.testTag("weight-save")) { Text("저장") }
         },
@@ -176,6 +173,27 @@ private fun BodyMetricsEditorContent(
 
 @Composable
 internal expect fun BodyDialogBackGesture(onBack: () -> Unit)
+
+@Composable
+internal expect fun BodyEditorSurface(
+    onDismissRequest: () -> Unit,
+    dismissible: Boolean,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit
+)
+
+@Composable
+internal expect fun BodyWeightInput(
+    value: String, onValueChange: (String) -> Unit, label: String, error: String?, modifier: Modifier
+)
+
+internal fun bodyWeightKilograms(input: String, unit: MassUnit, originalText: String, originalKg: Double?): Double? {
+    val text = input.trim()
+    if (originalKg != null && text == originalText) return originalKg
+    return text.toDoubleOrNull()?.takeIf { it.isFinite() }?.let(unit::toKg)
+}
 
 internal fun bodyMetricsWeightErrorMessage(value: String, saveAttempted: Boolean): String? {
     val input = value.trim()

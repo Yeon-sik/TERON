@@ -10,6 +10,8 @@ data class RoutineSummary(
     @JvmField val exerciseCount: Int
 )
 
+fun normalizedRoutineName(name: String): String? = name.trim().takeIf { it.isNotEmpty() }
+
 data class RoutineExerciseInstance(
     @JvmField val id: String,
     @JvmField val exerciseId: String,

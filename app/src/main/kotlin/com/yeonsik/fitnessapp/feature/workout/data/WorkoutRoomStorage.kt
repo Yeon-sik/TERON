@@ -12,7 +12,8 @@ import com.yeonsik.fitnessapp.core.database.WorkoutSetsRoomEntity
 import com.yeonsik.fitnessapp.core.database.WorkoutSetupNoteRoomEntity
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutInputBasis
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutNotes
-import com.yeonsik.fitness.shared.feature.workout.model.WORKOUT_NOTE_MAX_LENGTH
+import com.yeonsik.fitness.shared.feature.workout.model.WorkoutStructureEdits
+import com.yeonsik.fitness.shared.feature.workout.model.WorkoutStructureMember
 import com.yeonsik.fitnessapp.data.FitnessRecordContract
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitnessapp.exercise.ExerciseFamilyCatalog
@@ -34,6 +35,7 @@ import com.yeonsik.fitness.shared.feature.workout.model.WorkoutWeekProgress
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExercisePerformancePoint
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutReadSessionSummary
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutSetType
+import com.yeonsik.fitness.shared.feature.workout.model.OrdinarySetRules
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseGroupType
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutProgressSession
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutProgressSet
@@ -72,7 +74,8 @@ class WorkoutRoomStorage(
         val status: String,
         val durationSeconds: Int,
         val workoutType: String,
-        val routineId: String? = null
+        val routineId: String? = null,
+        val recordedStartAt: String = startedAt
     )
 
     data class ExerciseRow(
@@ -609,10 +612,11 @@ class WorkoutRoomStorage(
     fun sessionInfo(scope: AccountScope, recordId: String): SessionInfo? {
         val record = workoutDao.visibleRecord(recordId, scope.ownerId) ?: return null
         val metadata = record.metadata
+        val startedAt = metadataValue(metadata, "started_at").trim()
         return SessionInfo(
                 record.exerciseName,
                 record.date,
-                metadataValue(metadata, "started_at"),
+                startedAt,
                 metadataValue(metadata, "ended_at"),
                 metadataValue(metadata, "status"),
                 resolvedDurationSeconds(
@@ -621,7 +625,13 @@ class WorkoutRoomStorage(
                     metadata
                 ),
                 record.workoutType,
-                metadataValue(metadata, "routine_id").trim().takeIf { it.isNotEmpty() }
+                metadataValue(metadata, "routine_id").trim().takeIf { it.isNotEmpty() },
+                recordedStartAt = WorkoutReadSemantics.recordedStartAt(
+                    date = record.date,
+                    startedAt = startedAt,
+                    fleek = metadataValue(metadata, "fleek_source_key").isNotBlank(),
+                    reportedTime = metadataValue(metadata, "fleek_has_reported_start_time").toBooleanStrictOrNull()
+                )
             )
     }
 
@@ -983,23 +993,14 @@ class WorkoutRoomStorage(
     private fun progressOrderTime(startedAt: String, date: String, createdAt: String): String =
         runCatching { OffsetDateTime.parse(startedAt).toInstant().toString() }.getOrNull()
             ?: runCatching { LocalDateTime.parse(startedAt).toString() }.getOrNull()
-            ?: runCatching {
-                LocalDate.parse(date).atTime(LocalTime.parse(startedAt,
-                    DateTimeFormatter.ofPattern("H:mm[:ss]"))).toString()
-            }.getOrNull() ?: createdAt
+            ?: WorkoutReadSemantics.legacyLocalStart(date, startedAt)?.toString()
+            ?: createdAt
 
     fun recentSessionVolumes(scope: AccountScope, currentRecordId: String, limit: Int): List<VolumePoint> {
         if (limit <= 0) return emptyList()
-        val points = mutableListOf<VolumePoint>()
-        for (record in workoutDao.recentRecordsExcept(scope.ownerId, currentRecordId, limit)) {
-                if (!WorkoutReadSemantics.isCompleted(record.sourceApp, record.metadata)) continue
-                points += VolumePoint(
-                    record.date,
-                    record.exerciseName,
-                    metrics(scope, record.id).totalVolumeKg
-                )
+        return workoutDao.previousCompletedRecords(scope.ownerId, currentRecordId, limit).asReversed().map { record ->
+            VolumePoint(record.date, record.exerciseName, metrics(scope, record.id).totalVolumeKg)
         }
-        return points.asReversed()
     }
 
     fun recentExerciseVolumes(
@@ -1251,11 +1252,10 @@ class WorkoutRoomStorage(
     }
 
     fun updateSetupNote(scope: AccountScope, recordId: String, exerciseId: String, note: String): Boolean {
-        if (note.length > WORKOUT_NOTE_MAX_LENGTH) return false
+        val value = WorkoutStructureEdits.validNote(note) ?: return false
         return transactionRunner.call {
             val record = editableStructureRecord(scope, recordId) ?: return@call false
             val exercise = exercises(scope, recordId).firstOrNull { it.id == exerciseId } ?: return@call false
-            val value = note.trim()
             setupKey(exercise)?.let { key ->
                 workoutDao.saveSetupNote(WorkoutSetupNoteRoomEntity(scope.ownerId, key, value, now()))
             }
@@ -1267,11 +1267,11 @@ class WorkoutRoomStorage(
     }
 
     fun updateConditionNote(scope: AccountScope, recordId: String, note: String): Boolean {
-        if (note.length > WORKOUT_NOTE_MAX_LENGTH) return false
+        val value = WorkoutStructureEdits.validNote(note) ?: return false
         return transactionRunner.call {
             val record = editableStructureRecord(scope, recordId) ?: return@call false
             val structure = WorkoutStructureMetadata(record.metadata)
-            structure.conditionNote = note.trim()
+            structure.conditionNote = value
             workoutDao.updateRecord(record.copy(metadata = structure.encoded(), updatedAt = now())) > 0
         }
     }
@@ -1392,30 +1392,25 @@ class WorkoutRoomStorage(
                           type: WorkoutExerciseGroupType): Boolean = transactionRunner.call {
         val record = editableStructureRecord(scope, recordId) ?: return@call false
         val exercises = workoutDao.visibleExercises(recordId, scope.ownerId)
-        if (exercises.none { it.id == exerciseId }) return@call false
         val structure = WorkoutStructureMetadata(record.metadata)
-        val oldGroup = structure.supersets.optString(exerciseId)
-        if (partnerExerciseId == null) {
-            structure.supersets.remove(exerciseId)
-            val remaining = exercises.filter { it.id != exerciseId && structure.supersets.optString(it.id) == oldGroup }
-            if (oldGroup.isNotBlank() && remaining.size < 2) {
-                remaining.forEach { structure.supersets.remove(it.id) }
-                structure.groupTypes.remove(oldGroup)
-            }
-        } else {
-            if (partnerExerciseId == exerciseId || exercises.none { it.id == partnerExerciseId }) return@call false
-            val partnerGroup = structure.supersets.optString(partnerExerciseId)
-            val group = partnerGroup.ifBlank { oldGroup.ifBlank { UUID.randomUUID().toString() } }
-            exercises.filter { it.id == exerciseId || it.id == partnerExerciseId ||
-                (oldGroup.isNotBlank() && structure.supersets.optString(it.id) == oldGroup) ||
-                (partnerGroup.isNotBlank() && structure.supersets.optString(it.id) == partnerGroup) }
-                .forEach { structure.supersets.put(it.id, group) }
-            structure.groupTypes.put(group, type.id)
-            if (oldGroup.isNotBlank() && oldGroup != group) structure.groupTypes.remove(oldGroup)
-            // Untouched linked movements need one editable set before automatic round navigation.
-            listOf(exerciseId, partnerExerciseId).forEach { ensureInitialSet(scope, recordId, it) }
+        val before = exercises.map { row ->
+            val group = structure.supersets.optString(row.id).takeIf { it.isNotBlank() }
+            WorkoutStructureMember(row.id, "", group, group?.let { structure.groupType(it).id }, emptyList())
         }
-        workoutDao.updateRecord(record.copy(metadata = structure.encoded(), updatedAt = now())) > 0
+        val after = WorkoutStructureEdits.link(before, exerciseId, partnerExerciseId, type, UUID.randomUUID().toString())
+            ?: return@call false
+        before.zip(after).filter { (old, new) -> old != new }.forEach { (_, member) ->
+            if (member.groupId == null) structure.supersets.remove(member.id) else {
+                structure.supersets.put(member.id, member.groupId)
+                structure.groupTypes.put(member.groupId, member.groupTypeId)
+            }
+        }
+        val removedGroups = before.mapNotNull { it.groupId }.toSet() - after.mapNotNull { it.groupId }.toSet()
+        removedGroups.forEach(structure.groupTypes::remove)
+        check(workoutDao.updateRecord(record.copy(metadata = structure.encoded(), updatedAt = now())) == 1)
+        // Initializing from history also updates metadata. Read the committed group mapping in that path.
+        if (partnerExerciseId != null) listOf(exerciseId, partnerExerciseId).forEach { ensureInitialSet(scope, recordId, it) }
+        true
     }
 
     private fun editableStructureRecord(scope: AccountScope, recordId: String): WorkoutRecordsRoomEntity? =
@@ -1455,7 +1450,7 @@ class WorkoutRoomStorage(
         if (workoutDao.ownsExercise(row.workoutExerciseId, recordId, scope.ownerId) == null) return@call false
         val visibleSets = workoutDao.visibleSets(row.workoutExerciseId, scope.ownerId)
         // Keep the first set as the stable entry point, including sparse imported records.
-        if (row.setIndex <= 1 || visibleSets.size <= 1 || visibleSets.minByOrNull { it.setIndex }?.id == setId) return@call false
+        if (!OrdinarySetRules.canRemove(visibleSets.size, row.setIndex, visibleSets.minByOrNull { it.setIndex }?.id == setId)) return@call false
         val structure = WorkoutStructureMetadata(record.metadata)
         val children = visibleSets.filter {
             structure.sets.optJSONObject(it.id)?.optString("parent_set_id") == setId

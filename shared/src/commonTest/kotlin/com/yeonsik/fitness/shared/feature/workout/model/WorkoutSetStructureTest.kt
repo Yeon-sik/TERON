@@ -3,6 +3,7 @@ package com.yeonsik.fitness.shared.feature.workout.model
 import com.yeonsik.fitness.shared.feature.exercise.model.LoadState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class WorkoutSetStructureTest {
     private fun set(id: String, index: Int, completed: Boolean = true) = WorkoutSet(id, index,
@@ -98,5 +99,53 @@ class WorkoutSetStructureTest {
         assertEquals(WorkoutSetAdvance("b", false), workoutSetAdvance(detail.copy(
             sets = listOf(root.copy(isCompleted = true), drop)), "drop"))
         assertEquals(WorkoutSetAdvance(), workoutSetAdvance(detail.copy(sets = listOf(root.copy(setType = WorkoutSetType.WARMUP))), "root"))
+    }
+
+    @Test fun editingAndRemovingDropRootsDoesNotRenumberOrRemoveOtherRecords() {
+        fun row(id: String) = WorkoutStructureRow(id, null, null, true)
+        val inputs = listOf(row("first"), row("root"), row("last"))
+        val firstDrop = WorkoutStructureEdits.addDrop(inputs, "root", "one")!!
+        val twoDrops = WorkoutStructureEdits.addDrop(firstDrop, "one", "two")!!
+        assertEquals(listOf("first", "root", "one", "two", "last"), twoDrops.map { it.id })
+        assertEquals(listOf("root", "root"), twoDrops.slice(2..3).map { it.parentId })
+        val warmup = WorkoutStructureEdits.changeType(twoDrops, "root", WorkoutSetType.WARMUP)!!
+        assertEquals(WorkoutSetType.WARMUP, warmup[1].type)
+        assertEquals(listOf(WorkoutSetType.NORMAL, WorkoutSetType.NORMAL), warmup.slice(2..3).map { it.type })
+        assertNull(WorkoutStructureEdits.addDrop(warmup, "root", "no"))
+        val removed = WorkoutStructureEdits.remove(twoDrops, "root")!!
+        assertEquals(listOf("first", "one", "two", "last"), removed.map { it.id })
+        assertNull(removed[1].parentId)
+        assertEquals("one", removed[2].parentId)
+        assertEquals(false, removed[2].completed)
+        assertNull(WorkoutStructureEdits.remove(removed, "first"))
+        assertNull(WorkoutStructureEdits.remove(removed, "missing"))
+    }
+
+    @Test fun groupMergingAndUnlinkingPreserveOtherExercisesAndCompletedSets() {
+        val original = listOf("a", "b", "c", "d", "e").map {
+            WorkoutStructureMember(it, it, null, null, listOf(WorkoutStructureRow(it + "1", null, null, true)))
+        }
+        val s = WorkoutExerciseGroupType.SUPERSET
+        val c = WorkoutExerciseGroupType.COMPOUND
+        val ab = WorkoutStructureEdits.link(original, "a", "b", s, "ab")!!
+        val twoGroups = WorkoutStructureEdits.link(ab, "c", "d", c, "cd")!!
+        val merged = WorkoutStructureEdits.link(twoGroups, "a", "c", s, "unused")!!
+        assertEquals(listOf("cd", "cd", "cd", "cd", null), merged.map { it.groupId })
+        assertEquals(setOf("superset"), merged.take(4).map { it.groupTypeId }.toSet())
+        val keepThree = WorkoutStructureEdits.link(merged, "a", null, s, "unused")!!
+        val keepTwo = WorkoutStructureEdits.link(keepThree, "b", null, s, "unused")!!
+        val dissolved = WorkoutStructureEdits.link(keepTwo, "c", null, s, "unused")!!
+        assertEquals(original, dissolved)
+        assertNull(WorkoutStructureEdits.link(original, "a", "a", s, "bad"))
+        assertNull(WorkoutStructureEdits.link(original, "a", "unknown", s, "bad"))
+    }
+
+    @Test fun restAndNotesUseTheAndroidBoundsIncludingDisablingRestAndClearingANote() {
+        assertEquals(90, WorkoutStructureEdits.restDuration(null))
+        assertEquals(0, WorkoutStructureEdits.restDuration(0))
+        assertEquals("", WorkoutStructureEdits.validNote("  "))
+        assertEquals("시트 4", WorkoutStructureEdits.validNote("  시트 4  "))
+        assertEquals(1000, WorkoutStructureEdits.validNote("가".repeat(1000))?.length)
+        assertNull(WorkoutStructureEdits.validNote("가".repeat(1001)))
     }
 }

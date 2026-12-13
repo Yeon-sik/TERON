@@ -6,6 +6,7 @@ import com.yeonsik.fitnessapp.sync.LegacyFitnessSyncStore;
 import com.yeonsik.fitnessapp.sync.LegacySyncCursor;
 import com.yeonsik.fitnessapp.sync.LegacySyncRow;
 import com.yeonsik.fitnessapp.sync.RoomLegacyFitnessSyncStore;
+import com.yeonsik.fitness.shared.feature.memo.MemoProtocol;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -22,7 +23,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,19 +37,11 @@ public final class LegacyFitnessSyncAdapter {
     private static final String ANDROID_DEVICE_ID = "android-local";
     private static final int PAGE_SIZE = 500;
     private static final int RPC_BATCH_SIZE = 500;
-    private static final int RPC_CONTRACT_VERSION = 1;
+    private static final int RPC_CONTRACT_VERSION = MemoProtocol.VERSION;
     private static final int MAX_RPC_CALLS = 1000;
     private static final String PULL_DIRECTION = "pull";
     private static final String PUSH_DIRECTION = "push";
-    static final List<String> TABLES = Arrays.asList(
-            "devices",
-            "workout_records",
-            "workout_exercises",
-            "workout_sets",
-            // The shared Personal OS project currently owns the legacy meal summary only.
-            "meal_records",
-            "weight_records"
-    );
+    static final List<String> TABLES = MemoProtocol.INSTANCE.getTables();
 
     private final LegacyFitnessSyncStore store;
 
@@ -161,18 +153,16 @@ public final class LegacyFitnessSyncAdapter {
             JSONObject changes,
             Map<String, LegacySyncCursor> pullCursors
     ) throws Exception {
-        String endpoint = joinUrl(config.supabaseUrl, "/rest/v1/rpc/sync_fitness_data_v1");
+        String endpoint = joinUrl(config.supabaseUrl, "/rest/v1/rpc/" + MemoProtocol.FUNCTION);
         HttpURLConnection connection = openConnection(endpoint, "POST", config);
         connection.setRequestProperty("Content-Type", "application/json");
         connection.setRequestProperty("Accept", "application/json");
         connection.setDoOutput(true);
 
-        JSONObject request = new JSONObject();
-        request.put("p_changes", changes);
-        request.put("p_cursors", cursorsToJson(pullCursors));
-        request.put("p_limit", RPC_BATCH_SIZE);
+        String request = MemoProtocol.INSTANCE.request(
+                changes.toString(), cursorsToJson(pullCursors).toString(), RPC_BATCH_SIZE);
         try (OutputStream output = connection.getOutputStream()) {
-            output.write(request.toString().getBytes(StandardCharsets.UTF_8));
+            output.write(request.getBytes(StandardCharsets.UTF_8));
         }
 
         int statusCode = connection.getResponseCode();

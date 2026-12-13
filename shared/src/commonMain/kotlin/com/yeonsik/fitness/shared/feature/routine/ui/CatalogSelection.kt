@@ -1,0 +1,58 @@
+package com.yeonsik.fitness.shared.feature.routine.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.yeonsik.fitnessapp.core.ui.FitnessOutlinedButton
+import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
+
+data class CatalogChoice(val id: String, val name: String, val displayName: String, val englishName: String)
+
+fun canQueueCatalogChoice(id: String, pendingIds: List<String>): Boolean =
+    id.isNotBlank() && id !in pendingIds
+
+@Composable
+fun CatalogSelectionButton(title: String, actionLabel: String, enabled: Boolean, selected: Boolean,
+                          modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FitnessOutlinedButton(onClick = onClick, enabled = enabled, selected = selected,
+        modifier = modifier.semantics {
+            contentDescription = "$title $actionLabel"
+            if (!enabled) disabled()
+        }) { Text(actionLabel) }
+}
+
+@Composable
+fun CatalogPendingSelection(
+    pending: List<CatalogChoice>, saving: Boolean, remove: (String) -> Unit, confirm: () -> Unit
+) {
+    if (pending.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(FitnessSpacing.small).testTag("exercise-picker-pending"),
+        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)) {
+        Text("추가할 운동 · ${pending.size}개", style = MaterialTheme.typography.titleSmall)
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 140.dp)) {
+            items(pending, key = { it.id }) { choice ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(choice.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { remove(choice.id) }, enabled = !saving,
+                        modifier = Modifier.testTag("catalog-pending-remove-${choice.id}")
+                            .semantics { contentDescription = "${choice.name} 목록에서 빼기" }) {
+                        Text("빼기")
+                    }
+                }
+            }
+        }
+        FitnessOutlinedButton(onClick = confirm, modifier = Modifier.fillMaxWidth()
+            .testTag("exercise-picker-confirm"), enabled = !saving) {
+            Text(if (saving) "추가 중…" else "${pending.size}개 종목 추가")
+        }
+    }
+}

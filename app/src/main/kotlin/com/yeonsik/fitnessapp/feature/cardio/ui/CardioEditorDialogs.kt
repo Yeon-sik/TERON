@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import com.yeonsik.fitnessapp.cardio.CardioMetrics
-import com.yeonsik.fitnessapp.core.ui.AppSpacing
+import com.yeonsik.fitness.shared.feature.cardio.ui.CardioMeasurementDialog
 
 interface CardioHeartRateEditorActions {
     fun updateDistanceInput(value: String)
@@ -35,54 +35,14 @@ fun CardioHeartRateEditorDialog(
     } else {
         "평균 심박수 수정"
     }
-    AlertDialog(
-        onDismissRequest = actions::dismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
-            ) {
-                Text(
-                    (ready.session.recordedDistanceMeters?.let { "${CardioMetrics.formatDistanceKilometers(it)}km · " } ?: "") +
-                        CardioMetrics.formatElapsed(
-                            ready.session.elapsedSeconds(System.currentTimeMillis())
-                        )
-                )
-                if (ready.finishAfterSave && ready.session.canInputManualDistance) {
-                    OutlinedTextField(
-                        value = ready.distanceInput,
-                        onValueChange = actions::updateDistanceInput,
-                        label = { Text("기구 거리 km (선택)") },
-                        isError = ready.distanceErrorMessage != null,
-                        supportingText = ready.distanceErrorMessage?.let { message -> { Text(message) } },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
-                    Text("기구에 표시된 거리를 입력하세요. 비워두면 미측정으로 저장합니다.")
-                }
-                OutlinedTextField(
-                    value = ready.input,
-                    onValueChange = actions::updateInput,
-                    label = { Text("평균 심박수 bpm (선택)") },
-                    supportingText = ready.errorMessage?.let { message ->
-                        { Text(message) }
-                    },
-                    isError = ready.errorMessage != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("시계·밴드 등에서 확인한 평균값을 직접 입력하세요. 측정값이 없으면 비워둘 수 있습니다.")
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { actions.save(ready.input) }) {
-                Text(if (ready.finishAfterSave) "운동 완료" else "저장")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = actions::dismiss) { Text("취소") }
-        }
+    CardioMeasurementDialog(
+        title = title, description = (ready.session.recordedDistanceMeters?.let {
+            "${CardioMetrics.formatDistanceKilometers(it)}km · "
+        } ?: "") + CardioMetrics.formatElapsed(ready.session.elapsedSeconds(System.currentTimeMillis())),
+        finishing = ready.finishAfterSave, canEnterDistance = ready.session.canInputManualDistance,
+        distance = ready.distanceInput, distanceError = ready.distanceErrorMessage, bpm = ready.input,
+        bpmError = ready.errorMessage, onDistanceChange = actions::updateDistanceInput,
+        onBpmChange = actions::updateInput, onSave = { actions.save(ready.input) }, onDismiss = actions::dismiss
     )
 }
 

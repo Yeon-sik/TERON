@@ -1,0 +1,126 @@
+import Foundation
+import XCTest
+import YeonsikShared
+@testable import YeonsikIosProof
+
+final class WorkoutStructureStoreTests: XCTestCase {
+    @MainActor
+    private func openStore(in directory: URL) async throws -> WorkoutStore {
+        let repository = WorkoutFileRepository(url: directory.appendingPathComponent("workouts.json"))
+        let store = WorkoutStore(repository: repository, cardio: CardioTracker(databaseDirectory: directory))
+        await store.load()
+        _ = try XCTUnwrap(store.data, store.loadError ?? "Could not reopen the workout file")
+        return store
+    }
+
+    @MainActor
+    func testDropRoundAdvancesAfterChildAndRestoresTimerNotesAndHistory() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try await openStore(in: directory)
+        let routine = WorkoutRoutine(name: "Compound", exercises: [RoutineExercise(name: "Machine Decline Chest Press"),
+                                                                   RoutineExercise(name: "Partner")])
+        try await store.saveRoutine(routine)
+        try await store.startWorkout(routineID: routine.id)
+        let workout = try XCTUnwrap(store.data?.inProgress)
+        let first = try XCTUnwrap(workout.exercises.first)
+        let partner = try XCTUnwrap(workout.exercises.dropFirst().first)
+        let root = try XCTUnwrap(first.sets.first)
+        let partnerSet = try XCTUnwrap(partner.sets.first)
+        XCTAssertNotNil(first.catalog)
+        try await store.addSet(workoutID: workout.id, exerciseID: first.id)
+        try await store.updateSetType(.warmup, id: root.id, workoutID: workout.id, exerciseID: first.id)
+        XCTAssertEqual(store.data?.inProgress?.exercises.first?.sets.first?.setTypeID, "warmup")
+        try await store.updateSetType(.drop, id: root.id, workoutID: workout.id, exerciseID: first.id)
+        try await store.addDropSet(root.id, workoutID: workout.id, exerciseID: first.id)
+        try await store.linkGroup(workout.id, exerciseID: first.id, partnerID: partner.id, type: .compound)
+        try await store.saveNote("Seat 4", workoutID: workout.id, exerciseID: first.id)
+        try await store.saveNote("Training day", workoutID: workout.id, exerciseID: nil)
+        let child = try XCTUnwrap(store.data?.inProgress?.exercises.first?.sets.first { $0.dropParentSetID == root.id })
+
+        func complete(_ set: LoggedSet, in exercise: LoggedExercise) async throws {
+            try await store.saveSet(LoggedSet(id: set.id, unit: .kg, reps: 8, completed: true),
+                                    workoutID: workout.id, exerciseID: exercise.id)
+        }
+        try await complete(root, in: first)
+        XCTAssertNil(store.latestSetAdvance)
+        XCTAssertNil(store.data?.inProgress?.restEndsAt)
+        try await complete(child, in: first)
+        XCTAssertEqual(store.latestSetAdvance?.fromExerciseID, first.id)
+        XCTAssertEqual(store.latestSetAdvance?.toExerciseID, partner.id)
+        XCTAssertNil(store.data?.inProgress?.restEndsAt)
+        try await store.setRestSeconds(600, workoutID: workout.id, exerciseID: partner.id)
+        let before = Date()
+        try await complete(partnerSet, in: partner)
+        XCTAssertEqual(store.latestSetAdvance?.fromExerciseID, partner.id)
+        XCTAssertEqual(store.latestSetAdvance?.toExerciseID, first.id)
+        let deadline = try XCTUnwrap(store.data?.inProgress?.restEndsAt)
+        XCTAssertGreaterThanOrEqual(deadline, before.addingTimeInterval(600))
+        XCTAssertLessThanOrEqual(deadline, Date().addingTimeInterval(600))
+
+        let reopened = try await openStore(in: directory)
+        let active = try XCTUnwrap(reopened.data?.inProgress)
+        XCTAssertEqual(active.id, workout.id)
+        XCTAssertNil(reopened.latestSetAdvance)
+        XCTAssertEqual(active.restEndsAt, deadline)
+        XCTAssertEqual(active.exercises.map(\.groupTypeID), ["compound", "compound"])
+        let group = try XCTUnwrap(active.exercises.first?.groupID)
+        XCTAssertTrue(active.exercises.allSatisfy { $0.groupID == group })
+        XCTAssertEqual(active.exercises.last?.restSeconds, 600)
+        XCTAssertEqual(active.exercises.first?.sets.filter(\.isCompleted).map(\.id), [root.id, child.id])
+        XCTAssertEqual(active.exercises.last?.sets.filter(\.isCompleted).map(\.id), [partnerSet.id])
+        try await reopened.stopRest(workoutID: active.id, deadline: deadline)
+        try await reopened.finishWorkout(id: active.id)
+        try await reopened.startWorkout(routineID: routine.id)
+        let next = try XCTUnwrap(reopened.data?.inProgress)
+        let nextFirst = try XCTUnwrap(next.exercises.first)
+        let nextRoot = try XCTUnwrap(nextFirst.sets.first)
+        XCTAssertEqual(nextFirst.setupNote, "Seat 4")
+        XCTAssertNil(next.sessionNote)
+        XCTAssertNil(next.restEndsAt)
+        XCTAssertNotEqual(nextRoot.id, root.id)
+        XCTAssertEqual(nextFirst.sets.dropFirst().first?.dropParentSetID, nextRoot.id)
+        XCTAssertTrue(nextFirst.sets.allSatisfy { !$0.isCompleted })
+        try await reopened.saveNote("Seat 7", workoutID: next.id, exerciseID: nextFirst.id)
+        let history = try XCTUnwrap(reopened.data?.history.first { $0.id == workout.id })
+        XCTAssertEqual(history.sessionNote, "Training day")
+        XCTAssertEqual(history.exercises.first?.setupNote, "Seat 4")
+        XCTAssertNil(history.restEndsAt)
+    }
+
+    @MainActor
+    func testPastManualStrengthReopensWithChosenPeriodAndExerciseMetadata() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try await openStore(in: directory)
+        let day = "2024-10-03"
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: day + "T18:00:00+09:00"))
+        let end = start.addingTimeInterval(3600)
+        try await store.startWorkout(routineID: nil, startedAt: start, plannedEnd: end, recordedDay: day)
+        let id = try XCTUnwrap(store.data?.inProgress?.id)
+        let manual = RoutineExercise(name: "Manual legs", manualRecordType: "reps_only",
+                                     manualBodyPartID: "legs", manualEquipmentID: "kettlebell")
+        try await store.addExercises([manual], to: id)
+        let exercise = try XCTUnwrap(store.data?.inProgress?.exercises.first)
+        let set = try XCTUnwrap(exercise.sets.first)
+        try await store.saveSet(LoggedSet(id: set.id, unit: .kg, reps: 12, completed: true), workoutID: id, exerciseID: exercise.id)
+        XCTAssertNil(store.latestSetAdvance)
+        XCTAssertNil(store.data?.inProgress?.restEndsAt)
+
+        let reopened = try await openStore(in: directory)
+        XCTAssertEqual(reopened.data?.inProgress?.exercises.first?.sets.first?.id, set.id)
+        try await reopened.finishWorkout(id: id)
+        let finished = try await openStore(in: directory)
+        let workout = try XCTUnwrap(finished.data?.history.first { $0.id == id })
+        XCTAssertEqual(workout.manualDay, day)
+        XCTAssertEqual(workout.startedAt, start)
+        XCTAssertEqual(workout.completedAt, end)
+        let recorded = try XCTUnwrap(workout.exercises.first)
+        XCTAssertEqual(recorded.name, manual.name)
+        XCTAssertEqual(recorded.manualBodyPartID, "legs")
+        XCTAssertEqual(recorded.manualEquipmentID, "kettlebell")
+        XCTAssertEqual(recorded.recordTypeID, "reps_only")
+        XCTAssertEqual(recorded.sets.first?.reps, 12)
+        XCTAssertEqual(recorded.sets.first?.isCompleted, true)
+    }
+}

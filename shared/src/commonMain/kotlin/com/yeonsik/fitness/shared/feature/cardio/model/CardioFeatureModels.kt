@@ -194,6 +194,12 @@ class CardioRouteProjection private constructor(
         private var displayPointCount = 0
         private var nextSampleOrdinal = 0
 
+        /** An explicit pause or process restart also breaks the drawn line, even within the time gap. */
+        fun startSegment() {
+            currentSegment = null
+            hasPrevious = false
+        }
+
         fun add(capturedAtMillis: Long, latitude: Double, longitude: Double): Builder {
             if (hasPrevious && capturedAtMillis - previousCapturedAtMillis > SEGMENT_GAP_MILLIS) {
                 currentSegment = null

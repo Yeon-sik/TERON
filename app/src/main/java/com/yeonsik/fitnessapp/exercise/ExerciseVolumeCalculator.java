@@ -3,6 +3,7 @@ package com.yeonsik.fitnessapp.exercise;
 import com.yeonsik.fitness.shared.feature.exercise.model.*;
 
 import com.yeonsik.fitnessapp.data.FitnessRecordContract;
+import com.yeonsik.fitness.shared.feature.workout.model.StrengthSetRules;
 
 import java.util.Locale;
 
@@ -27,43 +28,8 @@ public final class ExerciseVolumeCalculator {
             String laterality,
             int implementMultiplier
     ) {
-        String normalizedType = FitnessRecordContract.normalizeRecordType(recordType);
-        // Replacing a pull-up preset keeps each set's explicit resistance state.
-        // An assisted preset must not erase the volume of a preserved added-weight set.
-        boolean preservedAddedWeight = FitnessRecordContract.ASSISTED_WEIGHT_REPS.equals(normalizedType)
-                && loadState == LoadState.ADDED_WEIGHT;
-        if (!FitnessRecordContract.WEIGHT_REPS.equals(normalizedType)
-                && !FitnessRecordContract.BODYWEIGHT_ADDED_WEIGHT_REPS.equals(normalizedType)
-                && !preservedAddedWeight) {
-            return 0d;
-        }
-
-        LoadState effectiveLoadState = loadState;
-        if (effectiveLoadState == null) {
-            effectiveLoadState = FitnessRecordContract.BODYWEIGHT_ADDED_WEIGHT_REPS.equals(normalizedType)
-                    && addedWeightKg > 0d
-                    ? LoadState.ADDED_WEIGHT
-                    : FitnessRecordContract.WEIGHT_REPS.equals(normalizedType)
-                    ? LoadState.EXTERNAL_LOAD
-                    : LoadState.BODYWEIGHT;
-        }
-
-        double enteredWeight;
-        if (effectiveLoadState == LoadState.EXTERNAL_LOAD) {
-            enteredWeight = weightKg;
-        } else if (effectiveLoadState == LoadState.ADDED_WEIGHT) {
-            enteredWeight = addedWeightKg;
-        } else {
-            // Assistance, bands, and bodyweight deliberately do not become fake kg volume.
-            return 0d;
-        }
-        if (!Double.isFinite(enteredWeight) || enteredWeight < 0d || reps <= 0) {
-            return 0d;
-        }
-
-        int sideMultiplier = sideMultiplier(laterality);
-        int normalizedImplementMultiplier = normalizeImplementMultiplier(implementMultiplier);
-        return enteredWeight * reps * sideMultiplier * normalizedImplementMultiplier;
+        return StrengthSetRules.INSTANCE.volume(FitnessRecordContract.normalizeRecordType(recordType),
+                loadState, weightKg, addedWeightKg, reps, laterality, implementMultiplier);
     }
 
     public static int sideMultiplier(String laterality) {

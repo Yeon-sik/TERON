@@ -2,6 +2,7 @@ package com.yeonsik.fitnessapp.feature.exercise.ui
 
 import android.os.Handler
 import android.os.Looper
+import com.yeonsik.fitness.shared.feature.routine.ui.canQueueCatalogChoice
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
@@ -479,7 +480,7 @@ class ExercisePickerViewModel @JvmOverloads constructor(
                 .firstOrNull { it.identityId() == preset.identityId() } ?: return
             val identity = WorkoutExerciseSelectionIdentity.from(
                 ExerciseMasterAdapter.toWorkoutExerciseReplacement(canonical))
-            if (identity in unavailableExercises || pendingPresets.any { it.identityId() == canonical.identityId() }) return
+            if (identity in unavailableExercises || !canQueueCatalogChoice(canonical.identityId(), pendingPresets.map { it.identityId() })) return
             pendingPresets = pendingPresets + canonical
             selectedPresetId = null
             selectionError = null

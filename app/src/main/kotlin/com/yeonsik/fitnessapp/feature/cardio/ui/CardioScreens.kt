@@ -1,17 +1,12 @@
 package com.yeonsik.fitnessapp.feature.cardio.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import com.yeonsik.fitness.shared.feature.cardio.ui.*
 import com.yeonsik.fitnessapp.BuildConfig
-import com.yeonsik.fitness.shared.feature.cardio.model.CardioActivityType
 import com.yeonsik.fitnessapp.cardio.CardioMetrics
 import com.yeonsik.fitnessapp.core.ui.*
 import com.yeonsik.fitness.shared.feature.cardio.model.CardioSessionSnapshot
@@ -37,32 +32,9 @@ internal fun CardioSessionScreen(
     }
     val session = ready.session
     val elapsedSeconds = session.elapsedSeconds(System.currentTimeMillis())
-    val sessionStatus = cardioSessionStatusPresentation(session.status)
-    val gpsStatus = cardioGpsStatusPresentation(session.gpsStatus)
-    FitnessStatusBadge(
-        status = sessionStatus.status,
-        label = sessionStatus.label,
-        modifier = Modifier.fillMaxWidth()
-    )
-    CardioSessionFacts(session, elapsedSeconds)
-    if (session.usesGps) {
-        FitnessStatusBadge(gpsStatus.status, gpsStatus.label, Modifier.fillMaxWidth())
-    }
-    FitnessStatusMessage(
-        status = FitnessSemanticStatus.INFO, title = "측정 안내",
-        message = cardioMeasurementExplanation(session, elapsedSeconds)
-    )
-    if (session.status == CardioSessionSnapshot.STATUS_TRACKING) {
-        FitnessButton(onClick = actions::pause, Modifier.fillMaxWidth()) { Text("일시정지") }
-    } else if (session.status == CardioSessionSnapshot.STATUS_PAUSED) {
-        FitnessButton(onClick = actions::resume, Modifier.fillMaxWidth()) { Text("계속") }
-    }
-    if (session.status != CardioSessionSnapshot.STATUS_COMPLETED) {
-        FitnessOutlinedButton(onClick = actions::editAverageHeartRate, Modifier.fillMaxWidth()) {
-            Text("평균 심박수")
-        }
-        FitnessButton(onClick = actions::finish, Modifier.fillMaxWidth()) { Text("완료") }
-    }
+    CardioLiveContent(session, elapsedSeconds)
+    CardioRecordingActions(session.status, onPause = actions::pause, onResume = actions::resume,
+        onHeartRate = actions::editAverageHeartRate, onFinish = actions::finish)
 }
 
 @Composable
@@ -85,30 +57,15 @@ internal fun CardioSummaryScreen(
     val elapsedSeconds = session.elapsedSeconds(System.currentTimeMillis())
     val sessionStatus = cardioSessionStatusPresentation(session.status)
     val gpsStatus = cardioGpsStatusPresentation(session.gpsStatus)
-    Text(session.activityLabel, fontWeight = FontWeight.Bold)
-    FitnessStatusBadge(
-        status = sessionStatus.status,
-        label = "${sessionStatus.label} · ${if (session.usesGps) gpsStatus.label else session.environment.labelKo}",
-        modifier = Modifier.fillMaxWidth()
-    )
-    CardioSessionFacts(session, elapsedSeconds)
-    if (CardioMetrics.hasAverageHeartRate(session.averageHeartRateBpm)) {
-        FitnessStatusMessage(
-            status = FitnessSemanticStatus.SUCCESS,
-            title = "평균 심박수 ${CardioMetrics.formatAverageHeartRate(session.averageHeartRateBpm)} bpm",
-            message = "기록에 저장된 평균 심박수입니다."
-        )
-    } else {
-        FitnessStatusMessage(
-            status = FitnessSemanticStatus.UNKNOWN,
-            title = "평균 심박수 미기록",
-            message = "심박수 원본이 없어 평균값을 표시하지 않습니다."
-        )
-    }
-    FitnessStatusMessage(
-        status = if (session.acceptedPointCount > 0) FitnessSemanticStatus.INFO else FitnessSemanticStatus.UNKNOWN,
-        title = "측정 안내",
-        message = cardioMeasurementExplanation(session, elapsedSeconds)
+    val location = if (session.usesGps) gpsStatus.label else session.environment.labelKo
+    CardioSummaryContent(
+        title = session.activityLabel,
+        status = sessionStatus.copy(label = "${sessionStatus.label} · $location"),
+        facts = session.facts(elapsedSeconds),
+        heartRateLabel = session.averageHeartRateBpm?.takeIf { CardioMetrics.hasAverageHeartRate(it) }
+            ?.let { CardioMetrics.formatAverageHeartRate(it) },
+        explanation = cardioMeasurementExplanation(session, elapsedSeconds),
+        hasRoutePoints = session.acceptedPointCount > 0
     )
     val route = (routeState as? CardioRouteUiState.Ready)
         ?.takeIf { it.ownerId == ownerId && it.recordId == session.recordId }
@@ -143,30 +100,5 @@ internal fun CardioSummaryScreen(
                 CardioRouteMap(route)
             }
         }
-    }
-}
-
-
-/** Common record facts adapt to available values rather than assuming every activity collects GPS. */
-@Composable
-private fun CardioSessionFacts(session: CardioSessionSnapshot, elapsedSeconds: Int) {
-    FitnessFactRow(
-        first = { FitnessFactCard("시간", CardioMetrics.formatElapsed(elapsedSeconds), "운동 시간") },
-        second = { FitnessFactCard("평균 심박수",
-            if (CardioMetrics.hasAverageHeartRate(session.averageHeartRateBpm))
-                "${CardioMetrics.formatAverageHeartRate(session.averageHeartRateBpm)} bpm" else "미측정",
-            "직접 입력 · 선택") }
-    )
-    if (session.usesGps || session.canInputManualDistance) {
-        val distance = session.recordedDistanceMeters
-        val source = if (session.usesGps) "GPS 기준" else "기구 표시값 · 직접 입력"
-        FitnessFactRow(
-            first = { FitnessFactCard("거리",
-                if (distance != null && (!session.usesGps || session.acceptedPointCount > 0))
-                    "${CardioMetrics.formatDistanceKilometers(distance)} km" else "미측정", source) },
-            second = { FitnessFactCard("평균 페이스",
-                cardioPaceDisplay(elapsedSeconds, distance ?: 0.0), source) }
-        )
-        FitnessFactCard("평균 속도", cardioSpeedDisplay(elapsedSeconds, distance ?: 0.0), source)
     }
 }
