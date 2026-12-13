@@ -15,6 +15,7 @@ public final class SupabaseConfig {
     public final String accessToken;
     public final String refreshToken;
     public final String sourceLabel;
+    final long sessionRevision;
 
     public SupabaseConfig(
             String supabaseUrl,
@@ -25,6 +26,14 @@ public final class SupabaseConfig {
             String refreshToken,
             String sourceLabel
     ) {
+        this(supabaseUrl, supabaseAnonKey, userId, email, accessToken, refreshToken, sourceLabel, 0L);
+    }
+
+    SupabaseConfig(
+            String supabaseUrl, String supabaseAnonKey, String userId, String email,
+            String accessToken, String refreshToken, String sourceLabel, long sessionRevision
+    ) {
+        this.sessionRevision = sessionRevision;
         this.supabaseUrl = normalize(supabaseUrl);
         this.supabaseAnonKey = normalize(supabaseAnonKey);
         this.userId = normalize(userId);
@@ -74,7 +83,8 @@ public final class SupabaseConfig {
                 "",
                 "",
                 "",
-                sourceLabel
+                sourceLabel,
+                sessionRevision
         );
     }
 

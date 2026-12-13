@@ -348,12 +348,12 @@ class SettingsViewModel @JvmOverloads constructor(
         }
     }
 
-    fun previewBackup(recordOwnerId: String, nutritionOwnerId: String, input: InputStream) {
+    fun previewBackup(recordOwnerId: String, nutritionOwnerId: String, sourceUri: String, input: InputStream) {
         beginTransfer("백업 파일을 확인하는 중입니다.")
         executor.execute {
             try {
                 val preview = input.use {
-                    localDataTransferApplicationService.previewBackup(recordOwnerId, nutritionOwnerId, it)
+                    localDataTransferApplicationService.previewBackup(recordOwnerId, nutritionOwnerId, sourceUri, it)
                 }
                 mutableState.postValue(
                     currentState().copy(
@@ -368,12 +368,18 @@ class SettingsViewModel @JvmOverloads constructor(
         }
     }
 
-    fun restoreBackup(recordOwnerId: String, nutritionOwnerId: String, input: InputStream) {
+    fun restoreBackup(
+        recordOwnerId: String, nutritionOwnerId: String, input: InputStream,
+        preview: LocalDataTransferApplicationService.BackupPreview
+    ) {
         beginTransfer("백업을 복원하는 중입니다.")
         executor.execute {
             try {
                 val result = input.use {
-                    localDataTransferApplicationService.restoreBackup(recordOwnerId, nutritionOwnerId, it)
+                    localDataTransferApplicationService.restoreBackup(recordOwnerId, nutritionOwnerId, it, preview) {
+                        sharedConfigStore.load().effectiveUserId() == recordOwnerId &&
+                            nutritionConfigStore.load().effectiveUserId() == nutritionOwnerId
+                    }
                 }
                 completeTransfer("${result.importedRows}개 복원 · ${result.skippedRows}개 중복 건너뜀")
             } catch (error: Exception) {

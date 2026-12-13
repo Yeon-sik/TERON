@@ -66,7 +66,7 @@ internal fun WorkoutHistoryCards(
         }
     }
     val numberStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
-    val labelStyle = MaterialTheme.typography.labelSmall
+    val labelStyle = MaterialTheme.typography.labelMedium
     val dateStyle = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -133,7 +133,7 @@ private fun WorkoutHistorySetCard(
     val (history, sets, rows) = preview
     var expanded by rememberSaveable(history.recordId, exerciseName) { mutableStateOf(false) }
     val date = preview.date
-    val labelStyle = MaterialTheme.typography.labelSmall
+    val labelStyle = MaterialTheme.typography.labelMedium
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(modifier) {
         Column(Modifier.fillMaxWidth().padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -169,7 +169,7 @@ private fun WorkoutHistorySetCard(
             }
             if (sets.size > PREVIEW_LIMIT) {
                 Text("더보기", Modifier.clickable(role = Role.Button) { expanded = true }.padding(vertical = 3.dp),
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -193,7 +193,7 @@ private fun WorkoutHistorySetCard(
 
 @Composable
 private fun FullSetTableHeader(rows: WorkoutSetTableRows) {
-    val style = MaterialTheme.typography.labelSmall
+    val style = MaterialTheme.typography.labelMedium
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
         Text("세트", Modifier.weight(0.75f), style = style)
         Text(rows.upperLabel, Modifier.weight(1.6f), style = style, textAlign = TextAlign.End)

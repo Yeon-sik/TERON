@@ -10,9 +10,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import com.yeonsik.fitness.shared.feature.exercise.model.LoadState
 import com.yeonsik.fitness.shared.feature.workout.model.*
 import com.yeonsik.fitness.shared.feature.workout.ui.WorkoutDisplayNumbers
@@ -121,28 +122,54 @@ fun WorkoutExerciseSetTable(
         Text("완료 세트 없음", modifier, style = MaterialTheme.typography.bodySmall)
         return
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
-        Text(
-            "${completedSets.size}세트",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        workoutHistorySetBatches(completedSets).forEachIndexed { batchIndex, batch ->
-            if (batchIndex > 0) {
+    val rows = remember(completedSets, recordType, unit) {
+        workoutSetTableRows(recordType, completedSets, unit)
+    }
+    val labelStyle = MaterialTheme.typography.labelMedium
+    val numberStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    // Keep both rows aligned. Fit fewer sets when the font, unit or load description grows.
+    val (labelWidth, cellWidth) = remember(rows, labelStyle, numberStyle, density, measurer) {
+        val labelPixels = listOf("유형", rows.upperLabel, rows.lowerLabel).maxOf {
+            measurer.measure(it, labelStyle, softWrap = false).size.width
+        }
+        val valuePixels = (rows.upperValues + rows.lowerValues).map { it.visibleValue }.distinct().maxOf {
+            measurer.measure(it, numberStyle, softWrap = false).size.width
+        }
+        with(density) {
+            (labelPixels.toDp() + FitnessSpacing.small) to
+                (valuePixels.toDp() + FitnessSpacing.small).coerceAtLeast(36.dp)
+        }
+    }
+    BoxWithConstraints(modifier) {
+        val availableColumns = ((maxWidth - labelWidth) / cellWidth).toInt()
+        val columns = availableColumns.coerceIn(1, minOf(completedSets.size, WORKOUT_HISTORY_SET_COLUMNS))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
+            Text(
+                "${completedSets.size}세트",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            workoutHistorySetBatches(completedSets, columns).forEachIndexed { batchIndex, batch ->
+                if (batchIndex > 0) {
+                    HorizontalDivider(Modifier.padding(vertical = FitnessSpacing.micro),
+                        color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                val start = batchIndex * columns
+                val end = start + batch.size
+                if (batch.any { it.setType != WorkoutSetType.NORMAL }) {
+                    WorkoutExerciseSetTableRow("유형", batch.map {
+                        val marker = it.setType.marker.ifBlank { it.setIndex.toString() }
+                        WorkoutSetTableCell(marker, "${it.setIndex}세트, ${it.setType.label}")
+                    }, labelWidth, columns)
+                }
+                WorkoutExerciseSetTableRow(rows.upperLabel, rows.upperValues.subList(start, end),
+                    labelWidth, columns, if (recordType.trim().lowercase() == "time")
+                        MaterialTheme.colorScheme.onSurface else workoutWeightTextColor(MaterialTheme.colorScheme.surface))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                WorkoutExerciseSetTableRow(rows.lowerLabel, rows.lowerValues.subList(start, end), labelWidth, columns)
             }
-            val rows = workoutSetTableRows(recordType, batch, unit)
-            if (batch.any { it.setType != WorkoutSetType.NORMAL }) {
-                WorkoutExerciseSetTableRow("유형", batch.map {
-                    val marker = it.setType.marker.ifBlank { it.setIndex.toString() }
-                    WorkoutSetTableCell(marker, "${it.setIndex}세트, ${it.setType.label}")
-                })
-            }
-            WorkoutExerciseSetTableRow(rows.upperLabel, rows.upperValues,
-                if (recordType.trim().lowercase() == "time")
-                    MaterialTheme.colorScheme.onSurface else workoutWeightTextColor(MaterialTheme.colorScheme.surface))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            WorkoutExerciseSetTableRow(rows.lowerLabel, rows.lowerValues)
         }
     }
 }
@@ -151,37 +178,27 @@ fun WorkoutExerciseSetTable(
 private fun WorkoutExerciseSetTableRow(
     label: String,
     values: List<WorkoutSetTableCell>,
+    labelWidth: Dp,
+    columns: Int,
     valueColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            modifier = Modifier.width(50.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = valueColor,
-            maxLines = 1
-        )
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(labelWidth), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         values.forEach { cell ->
             Text(
                 cell.visibleValue,
                 modifier = Modifier.weight(1f).semantics {
                     contentDescription = cell.spokenValue
                 },
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = valueColor,
-                textAlign = TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                textAlign = TextAlign.Center
             )
         }
-        repeat((WORKOUT_HISTORY_SET_COLUMNS - values.size).coerceAtLeast(0)) {
-            Spacer(Modifier.weight(1f))
-        }
+        repeat(columns - values.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 fun workoutWeightTextColor(surface: Color): Color =
-    if (surface.luminance() > 0.5f) Color(0xFF9A6700) else Color(0xFFFACC15)
+    if (surface.luminance() > 0.5f) Color(0xFF805500) else Color(0xFFFACC15)

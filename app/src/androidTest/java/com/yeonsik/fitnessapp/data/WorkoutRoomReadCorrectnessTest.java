@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.yeonsik.fitness.shared.core.account.AccountScope;
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.core.database.RoomTransactionRunner;
 import com.yeonsik.fitnessapp.exercise.ExerciseFamilyCatalog;
@@ -52,11 +53,9 @@ public final class WorkoutRoomReadCorrectnessTest {
     @Test
     public void completedSessionIncludesPerExerciseVolumeAndLatestMatchingHistory() throws Exception {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = null;
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            helper.getWritableDatabase();
             room = FitnessRoomTestDatabase.open(context);
             WorkoutRoomStorage storage = new WorkoutRoomStorage(
                     room, context, new RoomTransactionRunner(room)
@@ -95,7 +94,6 @@ public final class WorkoutRoomReadCorrectnessTest {
             if (room != null) {
                 room.close();
             }
-            helper.close();
             executor.shutdownNow();
             executor.awaitTermination(5, TimeUnit.SECONDS);
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
@@ -105,34 +103,31 @@ public final class WorkoutRoomReadCorrectnessTest {
     @Test
     public void productionRoomReadsPreserveOwnershipCompletionDeletionAndStableIdentity() throws Exception {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = null;
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            helper.getWritableDatabase();
             room = FitnessRoomTestDatabase.open(context);
             final FitnessRoomDatabase initialRoom = room;
             Fixture fixture = runDb(executor, () -> createFixture(initialRoom, context));
 
-            room.close();
-            room = null;
-
+            FitnessDatabaseConnection fixtureDb = FitnessDatabaseConnection.fromRoom(room);
             ContentValues alias = new ContentValues();
             alias.put("exercise_id", "chest_machine_chest_fly");
             alias.putNull("family_id");
             alias.putNull("preset_id");
             alias.putNull("canonical_variant_key");
             alias.putNull("visual_variant_key");
-            helper.getWritableDatabase().update(
+            fixtureDb.update(
                     "workout_exercises", alias, "id = ?", new String[]{fixture.aliasExerciseId}
             );
 
             ContentValues otherScope = new ContentValues();
             otherScope.put("scope", "nutrition");
-            helper.getWritableDatabase().update(
+            fixtureDb.update(
                     "workout_records", otherScope, "id = ?", new String[]{fixture.otherScopeRecordId}
             );
 
+            room.close();
             room = FitnessRoomTestDatabase.open(context);
             final FitnessRoomDatabase readRoom = room;
             WorkoutRepositoryImplementation repository =
@@ -190,7 +185,6 @@ public final class WorkoutRoomReadCorrectnessTest {
             if (room != null) {
                 room.close();
             }
-            helper.close();
             executor.shutdownNow();
             executor.awaitTermination(5, TimeUnit.SECONDS);
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
@@ -200,11 +194,9 @@ public final class WorkoutRoomReadCorrectnessTest {
     @Test
     public void deletingAnInProgressWorkoutRemovesItsExercisesAndSetsWithinItsOwner() throws Exception {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = null;
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            helper.getWritableDatabase();
             room = FitnessRoomTestDatabase.open(context);
             WorkoutRoomStorage storage = new WorkoutRoomStorage(
                     room, context, new RoomTransactionRunner(room)
@@ -233,7 +225,6 @@ public final class WorkoutRoomReadCorrectnessTest {
             assertNotNull(runDb(executor, () -> repository.loadSession(otherOwner, otherDraft.recordId)));
         } finally {
             if (room != null) room.close();
-            helper.close();
             executor.shutdownNow();
             executor.awaitTermination(5, TimeUnit.SECONDS);
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);

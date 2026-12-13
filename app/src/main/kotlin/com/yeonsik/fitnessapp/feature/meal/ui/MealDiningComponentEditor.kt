@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.yeonsik.fitnessapp.core.ui.AppTextButton
 import com.yeonsik.fitnessapp.core.ui.AppTextField
 import com.yeonsik.fitnessapp.data.*
 
@@ -20,7 +21,7 @@ internal fun MealDiningComponentEditor(menu: MealDiningDraftItem, state: MealUiS
             var expanded by rememberSaveable(item.id) { mutableStateOf(item.name.isBlank()) }
             fun change(next: MealDiningComponentDraft) = actions.updateDiningMenu(menu.copy(components =
                 menu.components.map { if (it.id == item.id) next.reconcileIdentity(item) else it }))
-            TextButton({ expanded = !expanded }, enabled = enabled,
+            AppTextButton({ expanded = !expanded }, enabled = enabled,
                 modifier = Modifier.testTag("meal-component-edit-${item.id}")) {
                 Text("${item.name.ifBlank { "새 구성품" }} · ${CompositionGroupType.labelOf(item.groupType)} · " +
                     "${DiningOutProvisionType.labelOf(item.provisionType)} · ${item.quantity}개 · ${item.consumedPercent}%")
@@ -46,20 +47,20 @@ internal fun MealDiningComponentEditor(menu: MealDiningDraftItem, state: MealUiS
                         label, unit, Modifier.fillMaxWidth().testTag("meal-component-$key-${item.id}"), enabled, required = false)
                 }
                 item.error()?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                TextButton({ actions.updateDiningMenu(menu.copy(components = menu.components.filterNot { it.id == item.id })) },
+                AppTextButton({ actions.updateDiningMenu(menu.copy(components = menu.components.filterNot { it.id == item.id })) },
                     enabled = enabled, modifier = Modifier.testTag("meal-component-remove-${item.id}")) { Text("구성 빼기") }
             }
         } }
-        TextButton({ actions.updateDiningMenu(menu.copy(components = menu.components + MealDiningComponentDraft())) },
+        AppTextButton({ actions.updateDiningMenu(menu.copy(components = menu.components + MealDiningComponentDraft())) },
             enabled = enabled, modifier = Modifier.testTag("meal-component-add-${menu.id}")) { Text("구성 추가") }
-        TextButton({ choicesOpen = !choicesOpen; if (choicesOpen) actions.loadDiningComponentChoices(menu.id) },
+        AppTextButton({ choicesOpen = !choicesOpen; if (choicesOpen) actions.loadDiningComponentChoices(menu.id) },
             enabled = enabled, modifier = Modifier.testTag("meal-component-saved-${menu.id}")) { Text("저장된 구성에서 선택") }
         if (choicesOpen) {
             if (state.componentChoicesLoading) Text("저장된 구성 불러오는 중")
             state.componentChoicesError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (!state.componentChoicesLoading && state.componentChoices.isEmpty()) Text("저장된 구성이 없습니다.")
             state.componentChoices.forEachIndexed { index, component ->
-                TextButton({ actions.updateDiningMenu(menu.copy(components = menu.components + MealDiningComponentDraft.from(component))) },
+                AppTextButton({ actions.updateDiningMenu(menu.copy(components = menu.components + MealDiningComponentDraft.from(component))) },
                     enabled = enabled, modifier = Modifier.testTag("meal-component-choice-${menu.id}-$index")) {
                     Text("${component.name} · ${CompositionGroupType.labelOf(component.groupType)}")
                 }
@@ -73,7 +74,8 @@ private fun ComponentChoice(label: String, value: String, options: List<Pair<Str
     enabled: Boolean, onChange: (String) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Box {
-        OutlinedButton({ expanded = true }, enabled = enabled) { Text("$label · ${options.firstOrNull { it.first == value }?.second.orEmpty()}") }
+        OutlinedButton({ expanded = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+            enabled = enabled) { Text("$label · ${options.firstOrNull { it.first == value }?.second.orEmpty()}") }
         DropdownMenu(expanded, { expanded = false }) {
             options.forEach { (key, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { onChange(key); expanded = false }) }
         }

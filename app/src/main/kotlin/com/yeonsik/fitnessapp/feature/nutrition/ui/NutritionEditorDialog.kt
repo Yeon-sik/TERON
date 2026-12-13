@@ -62,7 +62,7 @@ internal fun NutritionEditorDialog(
                 }
             })
         ) {
-            if (state.mode != NutritionEditorMode.LIBRARY) TextButton(actions::showLibrary, enabled = !state.saving) { Text("내 식단 목록") }
+            if (state.mode != NutritionEditorMode.LIBRARY) AppTextButton(actions::showLibrary, enabled = !state.saving) { Text("내 식단 목록") }
             state.notice?.let { Text(it, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -130,7 +130,7 @@ private fun NutritionLibraryContent(state: NutritionEditorState, actions: Nutrit
         NutritionFormSection(template.name, Modifier.fillMaxWidth(), "식품 ${members.size}개 · ${members.joinToString(" · ") { it.name }}") {
             NutritionTotalPreview(totals)
             AppButton({ onUseComposition(template.id) }, Modifier.fillMaxWidth(), enabled = !state.loading) { Text("끼니에 불러오기") }
-            TextButton({ actions.editComposition(template.id) }, enabled = !state.loading) { Text("구성 수정") }
+            AppTextButton({ actions.editComposition(template.id) }, enabled = !state.loading) { Text("구성 수정") }
         }
     }
     state.recipes.forEach { recipe ->
@@ -242,7 +242,7 @@ private fun FoodRegistrationContent(state: NutritionEditorState, actions: Nutrit
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         NutritionFieldGrid(listOf(FoodEntryField.CALORIES, FoodEntryField.PROTEIN),
             state::field, actions::updateField, enabled = !state.saving, submitted = state.submitted)
-        TextButton({ additional = !additional }, enabled = !state.saving) {
+        AppTextButton({ additional = !additional }, enabled = !state.saving) {
             Text(if (additional) "추가 영양정보 접기" else "나트륨·당류·포화지방·트랜스지방 입력 (선택)")
         }
         val showAdditional = additional || state.submitted

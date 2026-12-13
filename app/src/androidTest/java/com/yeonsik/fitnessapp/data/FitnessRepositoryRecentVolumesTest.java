@@ -1,5 +1,9 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
+import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
+
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -26,9 +30,9 @@ public final class FitnessRepositoryRecentVolumesTest {
     @Test
     public void filtersInProgressRowsBeforeLimitAndKeepsPersonalOsCompletedRows() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             repository.createSession(
                     "2026-09-02", "Completed A", "strength", "", "",
                     "2026-09-02T10:00:00Z"
@@ -39,7 +43,7 @@ public final class FitnessRepositoryRecentVolumesTest {
             );
             ContentValues personalOs = new ContentValues();
             personalOs.put("source_app", "os");
-            helper.getWritableDatabase().update(
+            FitnessDatabaseConnection.fromRoom(room).update(
                     "workout_records",
                     personalOs,
                     "id = ?",
@@ -66,7 +70,7 @@ public final class FitnessRepositoryRecentVolumesTest {
             assertEquals(2, compatibilityRows.size());
             assertEquals("2026-09-03", compatibilityRows.get(1).date);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }

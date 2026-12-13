@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitnessapp.feature.nutrition.data.NutritionCatalogRepository;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
@@ -40,9 +42,10 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             List<MealCompositionItem> items = Arrays.asList(
                     MealCompositionItem.from(food("food-1", "닭가슴살", 165, 31, 0, 3.6), 100),
                     MealCompositionItem.from(food("food-2", "현미밥", 110, 2.6, 23, 0.9), 100)
@@ -74,18 +77,18 @@ public final class FitnessRepositoryMealTimeTest {
             );
             assertTrue(entry.timeEditable);
 
-            JSONObject before = metadata(helper.getWritableDatabase(), recordId);
+            JSONObject before = metadata(database, recordId);
             assertTrue(before.getString("eaten_at").startsWith(date + "T07:05"));
             assertEquals(2, before.getInt("item_count"));
 
             assertTrue(repository.updateMealTime(recordId, "18:40"));
             FitnessRepository.MealEntry updated = repository.mealEntriesForDate(date).get(0);
             assertEquals("18:40", updated.mealTime);
-            JSONObject after = metadata(helper.getWritableDatabase(), recordId);
+            JSONObject after = metadata(database, recordId);
             assertTrue(after.getString("eaten_at").startsWith(date + "T18:40"));
             assertEquals(2, after.getInt("item_count"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -96,9 +99,10 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTime(
                     date,
@@ -116,22 +120,22 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals("19:20 · 외식 · 영양 미입력", entry.previewSubtitle());
             assertEquals(recordId, repository.recentDiningOutEntries(10).get(0).id);
             assertEquals(0, entry.compositionCount);
-            assertEquals("dining_out", scalar(helper.getReadableDatabase(),
+            assertEquals("dining_out", scalar(database,
                     "SELECT meal_kind FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals("강남식당", scalar(helper.getReadableDatabase(),
+            assertEquals("강남식당", scalar(database,
                     "SELECT store_name FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals("제육볶음", scalar(helper.getReadableDatabase(),
+            assertEquals("제육볶음", scalar(database,
                     "SELECT menu_name FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals("0", scalar(helper.getReadableDatabase(),
+            assertEquals("0", scalar(database,
                     "SELECT COUNT(*) FROM meal_record_items WHERE meal_record_id = '" + recordId + "'"));
-            assertEquals("dining_out", metadata(helper.getReadableDatabase(), recordId)
+            assertEquals("dining_out", metadata(database, recordId)
                     .getString("meal_kind"));
-            assertEquals("강남식당", metadata(helper.getReadableDatabase(), recordId)
+            assertEquals("강남식당", metadata(database, recordId)
                     .getString("store_name"));
-            assertEquals("제육볶음", metadata(helper.getReadableDatabase(), recordId)
+            assertEquals("제육볶음", metadata(database, recordId)
                     .getString("menu_name"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -143,9 +147,10 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTimeWithBranchAndOptionNutrition(
                     date,
@@ -162,15 +167,15 @@ public final class FitnessRepositoryMealTimeTest {
 
             FitnessRepository.MealEntry entry = repository.mealEntriesForDate(date).get(0);
             assertEquals("강남식당 · 테스트 지점 · 제육볶음", entry.previewTitle);
-            assertEquals("테스트 지점", scalar(helper.getReadableDatabase(),
+            assertEquals("테스트 지점", scalar(database,
                     "SELECT branch_name FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals("테스트 지점", metadata(helper.getReadableDatabase(), recordId)
+            assertEquals("테스트 지점", metadata(database, recordId)
                     .getString("branch_name"));
-            assertEquals("1", scalar(helper.getReadableDatabase(),
+            assertEquals("1", scalar(database,
                     "SELECT COUNT(*) FROM meal_records WHERE id = '" + recordId
                             + "' AND restaurant_id IS NULL AND restaurant_location_id IS NULL"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -182,9 +187,10 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTimeWithBranchAndOptionNutrition(
                     date,
@@ -202,12 +208,12 @@ public final class FitnessRepositoryMealTimeTest {
             FitnessRepository.MealEntry entry = repository.mealEntriesForDate(date).get(0);
             assertEquals("고향 엄마손 생바지락 칼국수 · 영등포점 · 얼큰 바지락 칼국수",
                     entry.previewTitle);
-            assertEquals("영등포점", scalar(helper.getReadableDatabase(),
+            assertEquals("영등포점", scalar(database,
                     "SELECT branch_name FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals("영등포점", metadata(helper.getReadableDatabase(), recordId)
+            assertEquals("영등포점", metadata(database, recordId)
                     .getString("branch_name"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -218,9 +224,10 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTime(
                     date,
@@ -242,14 +249,14 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals("19:20 · 외식 · 영양 추정", entry.previewSubtitle());
             assertEquals(620d, repository.mealNutritionForDate(date).calories, 0.001d);
 
-            JSONObject metadata = metadata(helper.getReadableDatabase(), recordId);
+            JSONObject metadata = metadata(database, recordId);
             assertEquals("estimated", metadata.getString("nutrition_status"));
             assertEquals("manual_estimate", metadata.getString("nutrition_source"));
             assertTrue(metadata.getBoolean("estimated"));
-            assertEquals("0", scalar(helper.getReadableDatabase(),
+            assertEquals("0", scalar(database,
                     "SELECT COUNT(*) FROM meal_record_items WHERE meal_record_id = '" + recordId + "'"));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -260,9 +267,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTimeWithOptions(
                     date,
@@ -283,11 +290,11 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals(2, options.size());
             assertEquals("면 추가", options.get(0).foodName);
             assertEquals("고기 추가", options.get(1).foodName);
-            assertEquals("2", metadata(helper.getReadableDatabase(), recordId)
+            assertEquals("2", metadata(FitnessDatabaseConnection.fromRoom(room), recordId)
                     .getString("option_count"));
             assertEquals(620d, repository.mealNutritionForDate(date).calories, 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -298,9 +305,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
             DiningOutOption option = DiningOutOption.withProfile(
                     "고기 추가",
@@ -327,7 +334,7 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals(800d, repository.mealNutritionTotalsForDate(date)
                     .total(NutritionProfile.CALORIES_KCAL).knownSum(), 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -338,9 +345,10 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             DiningOutIdentity identity = DiningOutIdentity.fromPriceTrace(
                     "11111111-1111-4111-8111-111111111111",
@@ -364,17 +372,17 @@ public final class FitnessRepositoryMealTimeTest {
                     Arrays.asList("면 추가")
             );
 
-            assertEquals("강남점", scalar(helper.getReadableDatabase(),
+            assertEquals("강남점", scalar(database,
                     "SELECT branch_name FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals(identity.restaurantId, scalar(helper.getReadableDatabase(),
+            assertEquals(identity.restaurantId, scalar(database,
                     "SELECT restaurant_id FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals(identity.restaurantLocationId, scalar(helper.getReadableDatabase(),
+            assertEquals(identity.restaurantLocationId, scalar(database,
                     "SELECT restaurant_location_id FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals(identity.restaurantMenuId, scalar(helper.getReadableDatabase(),
+            assertEquals(identity.restaurantMenuId, scalar(database,
                     "SELECT restaurant_menu_id FROM meal_records WHERE id = '" + recordId + "'"));
-            assertEquals(identity.catalogProductId, scalar(helper.getReadableDatabase(),
+            assertEquals(identity.catalogProductId, scalar(database,
                     "SELECT catalog_product_id FROM meal_records WHERE id = '" + recordId + "'"));
-            JSONObject savedMetadata = metadata(helper.getReadableDatabase(), recordId);
+            JSONObject savedMetadata = metadata(database, recordId);
             assertEquals(DiningOutIdentity.CONTRACT_VERSION,
                     savedMetadata.getString("identity_contract"));
             assertEquals(identity.restaurantLocationId,
@@ -402,7 +410,7 @@ public final class FitnessRepositoryMealTimeTest {
             legacyMetadata.put("identity_namespace", "public-receipt");
             ContentValues legacyValues = new ContentValues();
             legacyValues.put("metadata", legacyMetadata.toString());
-            assertEquals(1, helper.getWritableDatabase().update(
+            assertEquals(1, database.update(
                     "meal_records",
                     legacyValues,
                     "id = ?",
@@ -416,7 +424,7 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals("gangnam-code", legacyRestored.sourceLocationCode);
             assertEquals(recordId, repository.recentDiningOutEntries(10).get(0).id);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -427,10 +435,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
                     room,
                     context,
@@ -457,7 +464,7 @@ public final class FitnessRepositoryMealTimeTest {
                     MealCompositionItem.from(savedMenu, savedMenu.basisAmount)
             );
 
-            SQLiteDatabase database = helper.getReadableDatabase();
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             assertEquals("1", scalar(database,
                     "SELECT COUNT(*) FROM nutrition_foods WHERE id = '" + savedMenu.id + "'"));
             assertEquals("강남식당", scalar(database,
@@ -483,7 +490,6 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals(1, repository.mealEntriesForDate(date).get(0).compositionCount);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -494,10 +500,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
                     room,
                     context,
@@ -530,7 +535,7 @@ public final class FitnessRepositoryMealTimeTest {
                     MealCompositionItem.from(savedMenu, savedMenu.basisAmount)
             );
 
-            SQLiteDatabase database = helper.getReadableDatabase();
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             assertEquals(620d, Double.parseDouble(scalar(database,
                     "SELECT calories_kcal FROM nutrition_foods WHERE id = '" + savedMenu.id + "'")),
                     0.001d);
@@ -562,7 +567,6 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals(8d, totals.total(NutritionProfile.SATURATED_FAT_GRAMS).knownSum(), 0.001d);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -574,9 +578,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
 
             assertThrows(
@@ -598,7 +602,7 @@ public final class FitnessRepositoryMealTimeTest {
             );
             assertEquals(0, repository.mealEntriesForDate(date).size());
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -609,9 +613,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addMealAtTime(
                     date,
@@ -625,7 +629,7 @@ public final class FitnessRepositoryMealTimeTest {
 
             ContentValues values = new ContentValues();
             values.put("device_id", "personal-os");
-            helper.getWritableDatabase().update(
+            FitnessDatabaseConnection.fromRoom(room).update(
                     "meal_records",
                     values,
                     "id = ?",
@@ -637,7 +641,7 @@ public final class FitnessRepositoryMealTimeTest {
             assertEquals("08:00", entry.mealTime);
             assertFalse(entry.timeEditable);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -648,10 +652,9 @@ public final class FitnessRepositoryMealTimeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             List<MealCompositionItem> ingredients = Arrays.asList(
                     MealCompositionItem.from(food("rice", "Rice", 130, 2.4, 28, 0.3), 200),
                     MealCompositionItem.from(food("egg", "Egg", 143, 13, 0.7, 9.5), 150)
@@ -680,7 +683,7 @@ public final class FitnessRepositoryMealTimeTest {
                     Collections.singletonList(menu)
             );
 
-            SQLiteDatabase database = helper.getReadableDatabase();
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             assertEquals("1", scalar(database,
                     "SELECT COUNT(*) FROM meal_record_items WHERE meal_record_id = '" +
                             recordId + "'"));
@@ -703,7 +706,6 @@ public final class FitnessRepositoryMealTimeTest {
             ).get(0).previewTitle);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -732,7 +734,7 @@ public final class FitnessRepositoryMealTimeTest {
         );
     }
 
-    private static JSONObject metadata(SQLiteDatabase database, String recordId) throws Exception {
+    private static JSONObject metadata(FitnessDatabaseConnection database, String recordId) throws Exception {
         try (Cursor cursor = database.rawQuery(
                 "SELECT metadata FROM meal_records WHERE id = ?",
                 new String[]{recordId}
@@ -742,7 +744,7 @@ public final class FitnessRepositoryMealTimeTest {
         }
     }
 
-    private static String scalar(SQLiteDatabase database, String sql) {
+    private static String scalar(FitnessDatabaseConnection database, String sql) {
         try (Cursor cursor = database.rawQuery(sql, null)) {
             assertTrue(cursor.moveToFirst());
             return cursor.getString(0);

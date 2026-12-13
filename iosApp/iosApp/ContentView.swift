@@ -456,8 +456,8 @@ private struct RoutineView: View {
                                 .frame(width: 70, height: 64)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(row.displayName).font(.headline)
-                                Text(row.fitnessMetadata).font(.caption).foregroundStyle(Color.fitnessMuted)
-                                Text("\(index + 1)번째 종목 · 기록 보기").font(.caption).foregroundStyle(Color.fitnessMuted)
+                                Text(row.fitnessMetadata).font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                                Text("\(index + 1)번째 종목 · 기록 보기").font(.subheadline).foregroundStyle(Color.fitnessMuted)
                             }
                         }
                         .padding(.vertical, 6)
@@ -1120,13 +1120,13 @@ private struct RecordCalendar: View {
                 marker(weightColor)
                 Text("체중")
             }
-            .font(.caption)
+            .font(.subheadline)
             // Measure every week together. A lazy grid inside the self-sizing List row
             // repeatedly invalidates UICollectionView's visible-cell layout on iOS 26.
             VStack(spacing: 4) {
                 HStack(spacing: 2) {
                     ForEach(["월", "화", "수", "목", "금", "토", "일"], id: \.self) { label in
-                        Text(label).foregroundStyle(Color.fitnessMuted).font(.caption)
+                        Text(label).foregroundStyle(Color.fitnessMuted).font(.footnote.weight(.medium))
                             .frame(maxWidth: .infinity, minHeight: 32)
                     }
                 }
@@ -1253,7 +1253,7 @@ private struct WorkoutHistoryView: View {
             }
             if records.isEmpty && !remoteDay.contains(where: \.isWorkout) {
                 Text(filterDate ? "선택한 날의 운동 기록이 없습니다." : "완료한 운동이 여기에 표시됩니다.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.fitnessMuted)
             }
             ForEach(records) { entry in
                 historyLink(entry)
@@ -1378,7 +1378,7 @@ private struct WorkoutHistoryView: View {
         NavigationStack {
             List {
                 Section(key) {
-                    if records.isEmpty && !remote.contains(where: \.isWorkout) { Text("운동 기록이 없습니다.").foregroundStyle(.secondary) }
+                    if records.isEmpty && !remote.contains(where: \.isWorkout) { Text("운동 기록이 없습니다.").foregroundStyle(Color.fitnessMuted) }
                     ForEach(records) { entry in
                         historyLink(entry)
                             .swipeActions {
@@ -1437,7 +1437,7 @@ private struct WorkoutHistoryView: View {
     private func rowLabel(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            Text(detail).font(.subheadline).foregroundStyle(Color.fitnessMuted)
         }
     }
 
@@ -1457,12 +1457,18 @@ struct WorkoutHistoryDetail: View {
                     LabeledContent("완료 시간", value: end.formatted()).font(.subheadline)
                 }
                 if let memo = workout.importSource?.memo {
-                    Text("운동 메모").font(.caption).foregroundStyle(Color.fitnessMuted)
-                    Text(memo)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("운동 메모").font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                        Text(memo)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 if let condition = workout.sessionNote, !condition.isEmpty {
-                    Text("당일 컨디션").font(.caption).foregroundStyle(Color.fitnessMuted)
-                    Text(condition)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("당일 컨디션").font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                        Text(condition)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 Text("운동 종목").font(.title3.bold()).padding(.top, 14)
                 ForEach(workout.exercises.filter {
@@ -1576,13 +1582,15 @@ private struct SessionProgress: View {
                 .font(.subheadline.bold()).foregroundStyle(Color.fitnessAction)
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.fitnessAction.opacity(0.16), in: RoundedRectangle(cornerRadius: 15))
-            HStack {
-                Text("세션 세트 진행").font(.subheadline.bold())
-                Spacer()
-                Text(total == 0 ? "세트 없음" : "\(workout.setCount)/\(total)").font(.caption)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("세션 세트 진행").font(.subheadline.bold())
+                    Spacer()
+                    Text(total == 0 ? "세트 없음" : "\(workout.setCount)/\(total)").font(.subheadline)
+                }
+                ProgressView(value: Double(workout.setCount), total: Double(max(total, 1)))
+                    .tint(Color.fitnessAction)
             }
-            ProgressView(value: Double(workout.setCount), total: Double(max(total, 1)))
-                .tint(Color.fitnessAction)
         }
     }
 }
@@ -1597,9 +1605,9 @@ private struct SessionExerciseHeading: View {
                 .frame(width: 70, height: 64)
             VStack(alignment: .leading, spacing: 5) {
                 Text(exercise.name).font(.headline)
-                Text(exercise.presentation.fitnessMetadata).font(.caption).foregroundStyle(Color.fitnessMuted)
+                Text(exercise.presentation.fitnessMetadata).font(.subheadline).foregroundStyle(Color.fitnessMuted)
                 Text(exercise.sets.isEmpty ? "세트 없음" : "세트 \(done)/\(exercise.sets.count)")
-                    .font(.caption).foregroundStyle(Color.fitnessMuted)
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
                 ProgressView(value: Double(done), total: Double(max(exercise.sets.count, 1)))
                     .tint(done > 0 && done == exercise.sets.count ? Color.green : Color.fitnessAction)
             }
@@ -1617,10 +1625,10 @@ private struct SessionExerciseRow: View {
                 ForEach(Array(exercise.sets.enumerated()).filter { $0.element.isCompleted }, id: \.element.id) { index, set in
                     LabeledContent("\(index + 1)세트",
                         value: exercise.measurement(for: set))
-                        .font(.caption.monospacedDigit())
+                        .font(.subheadline.monospacedDigit())
                 }
             } else {
-                Text("완료 세트 없음").font(.caption).foregroundStyle(Color.fitnessMuted)
+                Text("완료 세트 없음").font(.subheadline).foregroundStyle(Color.fitnessMuted)
             }
         }
         .padding(.vertical, 8)
@@ -1659,7 +1667,7 @@ private struct SessionFacts: View {
 
     private func fact(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(Color.fitnessMuted)
+            Text(title).font(.subheadline).foregroundStyle(Color.fitnessMuted)
             Text(value).font(.headline.monospacedDigit())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1700,7 +1708,7 @@ private struct SetRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             let marker = set.setTypeID == "warmup" ? " · 워밍업" : set.setTypeID == "drop" ? " · 드롭세트" : ""
-            Text("세트 \(number)\(marker)").font(.subheadline).foregroundStyle(.secondary)
+            Text("세트 \(number)\(marker)").font(.subheadline).foregroundStyle(Color.fitnessMuted)
             Text(exercise.measurement(for: set)).monospacedDigit()
             if let target = set.targetReps, target != set.reps.map(Int.init) {
                 Text("목표 \(target)회").font(.subheadline)
@@ -1711,8 +1719,8 @@ private struct SetRow: View {
             if let memo = set.memo, !memo.isEmpty { Text(memo).font(.subheadline) }
             if let estimate = set.estimatedOneRepMaxKg(recordType: exercise.recordTypeID, state: exercise.loadState(for: set)) {
                 Text("추정 1RM \(estimate.formatted(.number.precision(.fractionLength(1)))) kg")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.fitnessMuted)
             }
         }
     }

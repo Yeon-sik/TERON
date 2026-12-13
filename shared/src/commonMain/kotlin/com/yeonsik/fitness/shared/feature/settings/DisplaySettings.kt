@@ -38,17 +38,21 @@ fun DisplaySettings(
     onUnitSelected: (MassUnit) -> Unit,
     onThemeSelected: (String) -> Unit
 ) {
-    Text("표시", Modifier.padding(top = 24.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-    SettingsChoiceGroup(
-        "무게 단위", MassUnit.entries.map { it.id to it.labelKo }, unit.id,
-        { key -> onUnitSelected(DisplayPreferences.massUnit(key)) }, Modifier.fillMaxWidth()
-    )
-    Text("선택한 단위로 표시하고 입력합니다. 기존 기록은 유지됩니다.",
-        fontSize = 14.sp, lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    SettingsChoiceGroup(
-        "테마", DisplayTheme.entries.map { it.id to it.label }, themeId,
-        onThemeSelected, Modifier.fillMaxWidth()
-    )
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("표시", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SettingsChoiceGroup(
+                "무게 단위", MassUnit.entries.map { it.id to it.labelKo }, unit.id,
+                { key -> onUnitSelected(DisplayPreferences.massUnit(key)) }, Modifier.fillMaxWidth()
+            )
+            Text("선택한 단위로 표시하고 입력합니다. 기존 기록은 유지됩니다.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SettingsChoiceGroup(
+            "테마", DisplayTheme.entries.map { it.id to it.label }, themeId,
+            onThemeSelected, Modifier.fillMaxWidth()
+        )
+    }
 }
 
 /** Selection semantics and adaptive layout are scoped to Settings, not every app button. */
@@ -61,8 +65,7 @@ private fun SettingsChoiceGroup(
     modifier: Modifier = Modifier
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.semantics { heading() }, fontSize = 16.sp, lineHeight = 24.sp,
-            fontWeight = FontWeight.SemiBold)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
             val stacked = fontScale > 1.2f || maxWidth.value / choices.size < 112f * fontScale

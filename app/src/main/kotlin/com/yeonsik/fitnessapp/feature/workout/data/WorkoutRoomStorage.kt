@@ -1418,20 +1418,20 @@ class WorkoutRoomStorage(
             metadataValue(it.metadata, "status") == "in_progress"
         }
 
-    fun addSet(scope: AccountScope, recordId: String, exerciseId: String, setIndex: Int, input: WorkoutSetInput): Boolean {
+    fun addSet(scope: AccountScope, recordId: String, exerciseId: String, setIndex: Int, input: WorkoutSetInput): Boolean = transactionRunner.call {
         requireOwnedExercise(scope, recordId, exerciseId)
-        val exercise = exerciseById(scope, exerciseId) ?: return false
+        val exercise = exerciseById(scope, exerciseId) ?: return@call false
         val state = input.loadState ?: defaultLoadState(exercise.recordType, input)
         val now = now()
         workoutDao.insertSet(inputEntity(
             UUID.randomUUID().toString(), scope.ownerId, exerciseId, maxOf(1, setIndex), exercise, input, state, now
         ))
         refreshRecordTotal(scope, recordId)
-        return true
+        true
     }
 
-    fun updateSet(scope: AccountScope, recordId: String, setId: String, input: WorkoutSetInput): Boolean {
-        val exercise = exerciseForSet(scope, setId) ?: return false
+    fun updateSet(scope: AccountScope, recordId: String, setId: String, input: WorkoutSetInput): Boolean = transactionRunner.call {
+        val exercise = exerciseForSet(scope, setId) ?: return@call false
         val state = input.loadState ?: defaultLoadState(exercise.recordType, input)
         val updated = workoutDao.updateSet(
             setId, scope.ownerId, recordId, input.reps, input.reps,
@@ -1441,7 +1441,7 @@ class WorkoutRoomStorage(
             volumeForInput(exercise, input, state), input.rir, now()
         )
         if (updated > 0) refreshRecordTotal(scope, recordId)
-        return updated > 0
+        updated > 0
     }
 
     fun deleteSet(scope: AccountScope, recordId: String, setId: String): Boolean = transactionRunner.call {
@@ -1471,12 +1471,14 @@ class WorkoutRoomStorage(
         updated > 0
     }
 
-    fun deleteExercise(scope: AccountScope, recordId: String, exerciseId: String): Boolean {
+    fun deleteExercise(scope: AccountScope, recordId: String, exerciseId: String): Boolean = transactionRunner.call {
         val timestamp = now()
+        if (workoutDao.tombstoneExercise(exerciseId, recordId, scope.ownerId, timestamp, timestamp) == 0) {
+            return@call false
+        }
         workoutDao.tombstoneSetsForExercise(exerciseId, scope.ownerId, timestamp, timestamp)
-        val updated = workoutDao.tombstoneExercise(exerciseId, recordId, scope.ownerId, timestamp, timestamp)
-        if (updated > 0) refreshRecordTotal(scope, recordId)
-        return updated > 0
+        refreshRecordTotal(scope, recordId)
+        true
     }
 
     fun addExercise(scope: AccountScope, recordId: String,
@@ -1619,7 +1621,9 @@ class WorkoutRoomStorage(
     }
 
     private fun refreshRecordTotal(scope: AccountScope, recordId: String) {
-        workoutDao.updateRecordTotal(recordId, scope.ownerId, metrics(scope, recordId).totalVolumeKg, now())
+        check(workoutDao.updateRecordTotal(recordId, scope.ownerId, metrics(scope, recordId).totalVolumeKg, now()) == 1) {
+            "Workout total could not be saved."
+        }
     }
 
     private fun categoryFor(scope: AccountScope, recordId: String): String {

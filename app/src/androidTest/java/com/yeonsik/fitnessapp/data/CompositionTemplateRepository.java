@@ -20,14 +20,6 @@ public final class CompositionTemplateRepository {
     private final FitnessDatabaseConnection database;
     private String userId;
 
-    public CompositionTemplateRepository(FitnessDatabaseHelper dbHelper, String userId) {
-        if (dbHelper == null) {
-            throw new IllegalArgumentException("Database helper is required.");
-        }
-        this.database = FitnessDatabaseConnection.fromLegacy(dbHelper);
-        this.userId = normalizeUserId(userId);
-    }
-
     public CompositionTemplateRepository(FitnessDatabaseConnection database, String userId) {
         this.database = database;
         this.userId = normalizeUserId(userId);

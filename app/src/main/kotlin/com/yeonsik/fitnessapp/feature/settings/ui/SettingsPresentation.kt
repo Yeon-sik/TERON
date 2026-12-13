@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yeonsik.fitnessapp.BuildConfig
@@ -45,47 +44,53 @@ internal fun SettingsStatusCard(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text("계정", fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-                Text(accountLabel, fontSize = 14.sp, lineHeight = 24.sp)
-            }
-            if (config.isConfigured && config.email.isNotBlank()) {
-                SettingsSupportingText(config.email)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("계정", style = MaterialTheme.typography.titleMedium)
+                    Text(accountLabel, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (config.isConfigured && config.email.isNotBlank()) {
+                    SettingsSupportingText(config.email)
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text("동기화", fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    SettingsUiPolicy.syncStatusLabel(syncLabel),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    fontSize = 14.sp, lineHeight = 24.sp,
-                    color = if (semanticStatusForSync(syncLabel) == FitnessSemanticStatus.ERROR)
-                        MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("동기화", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        SettingsUiPolicy.syncStatusLabel(syncLabel),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (semanticStatusForSync(syncLabel) == FitnessSemanticStatus.ERROR)
+                            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                SettingsSupportingText(syncDetailForDisplay(state))
             }
-            SettingsSupportingText(syncDetailForDisplay(state))
-            AppButton(onClick = onSync, enabled = syncEnabled, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    when {
-                        state.isManualSyncing -> "동기화 중"
-                        syncLabel == "sync failed" || syncLabel == "partial" -> "다시 동기화"
-                        else -> "지금 동기화"
-                    },
-                    fontSize = 16.sp, lineHeight = 24.sp
-                )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppButton(onClick = onSync, enabled = syncEnabled, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        when {
+                            state.isManualSyncing -> "동기화 중"
+                            syncLabel == "sync failed" || syncLabel == "partial" -> "다시 동기화"
+                            else -> "지금 동기화"
+                        },
+                        fontSize = 16.sp, lineHeight = 24.sp
+                    )
+                }
+                if (state.isAccountOperationInProgress && !state.isManualSyncing) {
+                    SettingsSupportingText("계정 처리가 끝나면 동기화할 수 있습니다.")
+                }
+                SettingsSupportingText("기록은 기기에 먼저 저장됩니다.")
             }
-            if (state.isAccountOperationInProgress && !state.isManualSyncing) {
-                SettingsSupportingText("계정 처리가 끝나면 동기화할 수 있습니다.")
-            }
-            SettingsSupportingText("기록은 기기에 먼저 저장됩니다.")
         }
     }
 }
@@ -105,29 +110,29 @@ internal fun semanticStatusForSync(label: String): FitnessSemanticStatus =
 
 @Composable
 internal fun SettingsPrivacyCard() {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("개인정보·보안", style = MaterialTheme.typography.titleMedium)
-            SettingsSupportingText("내 계정의 기록을 관리합니다. 동기화는 직접 실행할 수 있습니다.")
-            SettingsSupportingText("비밀번호는 입력 중에도 가려서 표시합니다.")
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("개인정보·보안", style = MaterialTheme.typography.titleMedium)
+        SettingsSupportingText("내 계정의 기록을 관리합니다. 동기화는 직접 실행할 수 있습니다.")
+        SettingsSupportingText("비밀번호는 입력 중에도 가려서 표시합니다.")
+    }
 }
 
 @Composable
 internal fun SettingsAppInfoCard() {
-        Column(
-            Modifier.padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("앱 정보", style = MaterialTheme.typography.titleMedium)
-            Text("FitnessApp", style = MaterialTheme.typography.bodyMedium)
-            SettingsSupportingText("버전 · " + BuildConfig.VERSION_NAME)
-            SettingsSupportingText("운동·체중·식단 기록을 로컬 우선으로 관리하는 앱입니다.")
-        }
+    Column(
+        Modifier.padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("앱 정보", style = MaterialTheme.typography.titleMedium)
+        Text("FitnessApp", style = MaterialTheme.typography.bodyMedium)
+        SettingsSupportingText("버전 · " + BuildConfig.VERSION_NAME)
+        SettingsSupportingText("운동·체중·식단 기록을 로컬 우선으로 관리하는 앱입니다.")
+    }
 }
 
 @Composable
 internal fun SettingsSupportingText(text: String) {
-    Text(text, fontSize = 14.sp, lineHeight = 22.sp,
+    Text(text, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

@@ -272,6 +272,7 @@ internal fun FitnessTabBar(
                     .offset(x = indicatorOffset)
                     .width(indicatorWidth)
                     .fillMaxHeight()
+                    .testTag("$tag-indicator")
                     .bottomNavigationGlassSelection(layer, useBackdropGlass)
             )
             Row(Modifier.fillMaxSize().selectableGroup()) {

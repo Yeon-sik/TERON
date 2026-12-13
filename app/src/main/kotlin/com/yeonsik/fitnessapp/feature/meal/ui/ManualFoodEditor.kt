@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.meal.ui
 
+import com.yeonsik.fitnessapp.core.ui.AppTextButton
 import com.yeonsik.fitnessapp.core.ui.FitnessNutrientSubgroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -53,9 +54,11 @@ internal fun ManualFoodEditor(
     val textOptions = KeyboardOptions(imeAction = ImeAction.Next)
     val numberOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-        Text("새 ${draft.registrationKind.label} 등록", style = MaterialTheme.typography.titleMedium)
-        Text("재료는 조리 전·후 상태를 포함해 등록하고, 제품은 포장지의 1개 용량을 지정합니다.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("새 ${draft.registrationKind.label} 등록", style = MaterialTheme.typography.titleMedium)
+            Text("재료는 조리 전·후 상태를 포함해 등록하고, 제품은 포장지의 1개 용량을 지정합니다.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
             NutritionRegistrationKind.entries.forEach { kind ->
                 AppOutlinedButton({ onChange(draft.copy(registrationKind = kind)) }, Modifier.weight(1f),
@@ -68,29 +71,29 @@ internal fun ManualFoodEditor(
             label = { Text("브랜드 (선택)") }, enabled = !saving, keyboardOptions = textOptions, keyboardActions = next)
         if (draft.registrationKind == NutritionRegistrationKind.PRODUCT) {
             draft.priceTraceBrand?.let {
-                Text("PriceTrace 연결됨 · ${it.canonicalName}", style = MaterialTheme.typography.bodySmall,
+                Text("PriceTrace 연결됨 · ${it.canonicalName}", style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("meal-manual-brand-selected"))
             }
             brandSearch?.let { search ->
                 if (search.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 search.error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onRetryBrands, enabled = !saving) { Text("브랜드 다시 검색") }
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    AppTextButton(onRetryBrands, enabled = !saving) { Text("브랜드 다시 검색") }
                 }
                 if (search.searched && !search.loading && search.error == null && search.rows.isEmpty()) {
-                    Text("검색 결과가 없습니다. 입력한 브랜드로 등록할 수 있습니다.", style = MaterialTheme.typography.bodySmall)
+                    Text("검색 결과가 없습니다. 입력한 브랜드로 등록할 수 있습니다.", style = MaterialTheme.typography.bodyMedium)
                 }
                 Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())
                     .testTag("meal-manual-brand-results"), verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
                     search.rows.forEach { row ->
-                        AppOutlinedButton({ onSelectBrand(row) }, Modifier.fillMaxWidth(), enabled = !saving && !search.loading) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(row.selection.canonicalName, style = MaterialTheme.typography.titleSmall)
+                        AppOutlinedButton({ focus.clearFocus(); onSelectBrand(row) }, Modifier.fillMaxWidth(), enabled = !saving && !search.loading) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(row.selection.canonicalName, style = MaterialTheme.typography.titleMedium)
                                 PriceTraceBrandMatchContext(row)
                             }
                         }
                     }
-                    if (search.hasMore) TextButton(onMoreBrands, enabled = !saving && !search.loading) { Text("브랜드 더 보기") }
+                    if (search.hasMore) AppTextButton(onMoreBrands, enabled = !saving && !search.loading) { Text("브랜드 더 보기") }
                 }
             }
         }
@@ -116,7 +119,7 @@ internal fun ManualFoodEditor(
                 Modifier.fillMaxWidth(), label = { Text("제품 1개 용량 · ${mealQuantityUnitLabel(draft.basisUnit)}") },
                 enabled = !saving, keyboardOptions = numberOptions, keyboardActions = next)
             Text("영양 기준량과 같은 단위로 입력하세요. 한 개 먹기 또는 직접 g·ml 입력이 가능해집니다.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("${draft.basisAmount.ifBlank { "?" }} ${mealQuantityUnitLabel(draft.basisUnit)} 기준 영양정보",
             style = MaterialTheme.typography.bodyMedium)

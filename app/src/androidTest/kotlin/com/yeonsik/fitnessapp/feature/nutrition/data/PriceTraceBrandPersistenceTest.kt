@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.nutrition.data
 
+import com.yeonsik.fitnessapp.test.useLegacyBackupTableSet
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -104,7 +105,7 @@ class PriceTraceBrandPersistenceTest {
             assertEquals(selected, NutritionCatalogRepository(restored, "owner").findFoodById(food.id)!!.priceTraceBrand)
             listOf("pricetrace_brand_id", "pricetrace_brand_name_snapshot", "pricetrace_parent_brand_id_snapshot",
                 "pricetrace_parent_brand_name_snapshot").forEach(row::remove)
-            backup.put("databaseVersion", 56)
+            backup.useLegacyBackupTableSet(56)
             LocalDataBackupService(legacy, context, "records-owner", "owner").restoreBackup(ByteArrayInputStream(backup.toString().toByteArray()))
             assertNull(NutritionCatalogRepository(legacy, "owner").findFoodById(food.id)!!.priceTraceBrand)
         } } }

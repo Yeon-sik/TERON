@@ -61,6 +61,7 @@ class OrbLoadingStatusTest {
         val normalHeight = compose.onNodeWithTag("rolling-status-slot")
             .fetchSemanticsNode().boundsInRoot.height
         compose.runOnIdle { fontScale = 2f }
+        compose.mainClock.advanceTimeByFrame()
         val largeHeight = compose.onNodeWithTag("rolling-status-slot")
             .fetchSemanticsNode().boundsInRoot.height
         assertTrue(largeHeight > normalHeight)

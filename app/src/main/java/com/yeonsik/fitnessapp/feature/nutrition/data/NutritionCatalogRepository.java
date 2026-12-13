@@ -79,8 +79,6 @@ public final class NutritionCatalogRepository implements
     );
 
     private static final int VERIFIED_FOOD_SEARCH_LIMIT_MAX = 50;
-    private static final String VERIFIED_FOOD_ID_PREFIX =
-            VerifiedFoodCatalogSeed.FOOD_ID_PREFIX + "%";
     private static final String VERIFIED_FOOD_SOURCE_REFERENCE_PREFIX =
             VerifiedFoodCatalogSeed.SOURCE_REFERENCE_PREFIX + "%";
     private static final String DINING_OUT_MENU_SOURCE_TYPE = "manual_estimate";
@@ -470,54 +468,29 @@ public final class NutritionCatalogRepository implements
     public List<NutritionFood> searchVerifiedFoods(String query, int limit) {
         int safeLimit = Math.max(1, Math.min(limit, VERIFIED_FOOD_SEARCH_LIMIT_MAX));
         String term = query == null ? "" : query.trim();
-        String like = "%" + term + "%";
-        Set<String> curatedIds = VerifiedFoodCatalogSeed.curatedFoodIds();
-        StringBuilder curatedPlaceholders = new StringBuilder();
-        for (int index = 0; index < curatedIds.size(); index++) {
-            if (index > 0) {
-                curatedPlaceholders.append(", ");
-            }
-            curatedPlaceholders.append('?');
-        }
-        List<String> arguments = new ArrayList<>();
-        arguments.add(NutritionFood.KIND_INGREDIENT);
-        arguments.add(VERIFIED_FOOD_ID_PREFIX);
-        arguments.add(VerifiedFoodCatalogSeed.SOURCE_TYPE);
-        arguments.add(VERIFIED_FOOD_SOURCE_REFERENCE_PREFIX);
-        arguments.add(VerifiedFoodCatalogSeed.RICE_SOURCE_TYPE);
-        arguments.add(VerifiedFoodCatalogSeed.RICE_SOURCE_REFERENCE);
-        arguments.addAll(curatedIds);
-        arguments.add(like);
-        arguments.add(like);
-        List<NutritionFood> candidates = new ArrayList<>();
+        List<NutritionFoodsRoomEntity> candidates = new ArrayList<>();
         String verifiedTerm = term.toLowerCase(Locale.ROOT);
         for (NutritionFoodsRoomEntity entity : nutritionDao.verifiedFoods(
                 NutritionFood.KIND_INGREDIENT,
-                VERIFIED_FOOD_ID_PREFIX,
+                new ArrayList<>(VerifiedFoodCatalogSeed.curatedFoodIds()),
                 VerifiedFoodCatalogSeed.SOURCE_TYPE,
                 VERIFIED_FOOD_SOURCE_REFERENCE_PREFIX,
                 VerifiedFoodCatalogSeed.RICE_SOURCE_TYPE,
                 VerifiedFoodCatalogSeed.RICE_SOURCE_REFERENCE
         )) {
-            if (!curatedIds.contains(entity.getId())) {
-                continue;
-            }
             String name = entity.getName() == null ? "" : entity.getName().toLowerCase(Locale.ROOT);
             String brand = entity.getBrand() == null ? "" : entity.getBrand().toLowerCase(Locale.ROOT);
             if (name.contains(verifiedTerm) || brand.contains(verifiedTerm)) {
-                candidates.add(buildFood(
-                        entity,
-                        loadMicronutrientsRoom(singleton(entity.getId())).get(entity.getId())
-                ));
-            }
-            if (candidates.size() >= safeLimit) {
-                break;
+                candidates.add(entity);
             }
         }
         List<NutritionFood> verified = new ArrayList<>();
-        for (NutritionFood candidate : candidates) {
+        for (NutritionFood candidate : buildFoods(candidates)) {
             if (VerifiedFoodCatalogSeed.isVerifiedSeedFood(candidate)) {
                 verified.add(candidate);
+                if (verified.size() >= safeLimit) {
+                    break;
+                }
             }
         }
         return verified;
@@ -866,13 +839,12 @@ public final class NutritionCatalogRepository implements
             if (leftRestaurantId != null && rightRestaurantId != null) {
                 return leftRestaurantId.equals(rightRestaurantId);
             }
-            if (leftRestaurantId != null || rightRestaurantId != null) {
-                return leftRestaurantName != null
-                        && leftRestaurantName.equalsIgnoreCase(rightRestaurantName);
+            if (leftRestaurantName == null || rightRestaurantName == null) {
+                return leftRestaurantId == null && rightRestaurantId == null
+                        && leftRestaurantName == null && rightRestaurantName == null;
             }
-            return leftRestaurantName == null
-                    ? rightRestaurantName == null
-                    : leftRestaurantName.equalsIgnoreCase(rightRestaurantName);
+            return normalizeDiningOutComponentName(leftRestaurantName)
+                    .equals(normalizeDiningOutComponentName(rightRestaurantName));
         } catch (JSONException error) {
             return false;
         }

@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.room.Room;
 
 import com.yeonsik.fitnessapp.core.database.FitnessDatabaseContract;
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomMigrations;
 import com.yeonsik.fitnessapp.data.FitnessDatabaseHelper;
@@ -44,7 +45,6 @@ public final class SupabaseSyncManagerLocalPreservationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = Room.databaseBuilder(
                         context,
                         FitnessRoomDatabase.class,
@@ -53,7 +53,8 @@ public final class SupabaseSyncManagerLocalPreservationTest {
                 .addMigrations(FitnessRoomMigrations.all(context))
                 .build();
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTimeWithBranchAndNutritionAndOptionNutrition(
                     date,
@@ -74,7 +75,7 @@ public final class SupabaseSyncManagerLocalPreservationTest {
 
             ContentValues localMealFields = new ContentValues();
             localMealFields.put("fulfillment_mode", "takeout");
-            helper.getWritableDatabase().update(
+            database.update(
                     "meal_records", localMealFields, "id = ?", new String[]{recordId}
             );
 
@@ -93,7 +94,6 @@ public final class SupabaseSyncManagerLocalPreservationTest {
             );
 
             assertEquals(1, applied);
-            SQLiteDatabase database = helper.getReadableDatabase();
             assertEquals("takeout", scalar(database,
                     "SELECT fulfillment_mode FROM meal_records WHERE id = '" + recordId + "'"));
             assertEquals("로컬 지점", scalar(database,
@@ -104,7 +104,6 @@ public final class SupabaseSyncManagerLocalPreservationTest {
                     "SELECT meal_kind FROM meal_records WHERE id = '" + recordId + "'"));
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -115,7 +114,6 @@ public final class SupabaseSyncManagerLocalPreservationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = Room.databaseBuilder(
                         context,
                         FitnessRoomDatabase.class,
@@ -124,7 +122,8 @@ public final class SupabaseSyncManagerLocalPreservationTest {
                 .addMigrations(FitnessRoomMigrations.all(context))
                 .build();
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = repository.addDiningOutMealAtTimeWithOptionNutrition(
                     date,
@@ -147,20 +146,19 @@ public final class SupabaseSyncManagerLocalPreservationTest {
             );
 
             assertEquals(0, applied);
-            assertEquals(recordId, scalar(helper.getReadableDatabase(),
+            assertEquals(recordId, scalar(database,
                     "SELECT id FROM meal_records WHERE id = '" + recordId
                             + "' AND deleted_at IS NULL"));
-            assertTrue(scalar(helper.getReadableDatabase(),
+            assertTrue(scalar(database,
                     "SELECT COUNT(*) FROM meal_records WHERE user_id = '" + USER_ID + "'")
                     .equals("1"));
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
 
-    private static String scalar(SQLiteDatabase database, String sql) {
+    private static String scalar(FitnessDatabaseConnection database, String sql) {
         try (Cursor cursor = database.rawQuery(sql, null)) {
             if (!cursor.moveToFirst()) {
                 return null;

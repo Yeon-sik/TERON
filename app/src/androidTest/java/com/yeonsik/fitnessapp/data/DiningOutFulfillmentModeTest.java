@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitnessapp.feature.nutrition.data.NutritionCatalogRepository;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
@@ -73,7 +75,6 @@ public final class DiningOutFulfillmentModeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -88,7 +89,7 @@ public final class DiningOutFulfillmentModeTest {
                     null,
                     null
             );
-            FitnessRepository records = new FitnessRepository(helper, USER_ID);
+            FitnessRepository records = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
             String recordId = records.addDiningOutMealAtTimeWithMenusAndConsumption(
                     date,
@@ -114,7 +115,7 @@ public final class DiningOutFulfillmentModeTest {
                     entries.get(0).fulfillmentMode
             );
             assertEquals("12:00 · 외식 · 배달 · 영양 추정", entries.get(0).previewSubtitle());
-            try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+            try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                     "SELECT fulfillment_mode FROM meal_records WHERE id = ?",
                     new String[]{recordId}
             )) {
@@ -126,7 +127,6 @@ public final class DiningOutFulfillmentModeTest {
             }
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -137,7 +137,6 @@ public final class DiningOutFulfillmentModeTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -152,7 +151,7 @@ public final class DiningOutFulfillmentModeTest {
                     null,
                     null
             );
-            FitnessRepository records = new FitnessRepository(helper, USER_ID);
+            FitnessRepository records = new FitnessRepository(room, context, USER_ID);
             String date = LocalDate.now().minusDays(1).toString();
             List<MealMenuSelection> selections = Collections.singletonList(
                     MealMenuSelection.diningOut(
@@ -204,7 +203,6 @@ public final class DiningOutFulfillmentModeTest {
             assertNull(entries.get(2).fulfillmentMode);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }

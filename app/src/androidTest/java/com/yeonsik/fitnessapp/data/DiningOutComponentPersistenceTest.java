@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitnessapp.feature.nutrition.data.NutritionCatalogRepository;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
@@ -38,7 +40,6 @@ public final class DiningOutComponentPersistenceTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -94,7 +95,6 @@ public final class DiningOutComponentPersistenceTest {
             );
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -105,7 +105,6 @@ public final class DiningOutComponentPersistenceTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -154,7 +153,7 @@ public final class DiningOutComponentPersistenceTest {
             DiningOutComponent actualSelection = futureSelection.withProvisionType(
                     DiningOutProvisionType.REVIEW_EVENT.value()
             );
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.addDiningOutMealAtTimeWithMenusAndConsumption(
                     LocalDate.now().minusDays(1).toString(),
                     "12:00",
@@ -176,12 +175,11 @@ public final class DiningOutComponentPersistenceTest {
             ).get(0);
             assertEquals(DiningOutProvisionType.REVIEW_EVENT.value(), entry.provisionType);
             assertEquals(240d, entry.profile.value(NutritionProfile.SODIUM_MG), 0.001d);
-            assertEquals(0, count(helper.getReadableDatabase(),
+            assertEquals(0, count(FitnessDatabaseConnection.fromRoom(room),
                     "SELECT COUNT(*) FROM dining_out_menu_component_links " +
                             "WHERE group_type = 'review_event'"));
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -213,7 +211,7 @@ public final class DiningOutComponentPersistenceTest {
                             "android-local"
                     });
 
-            helper.onUpgrade(database, FitnessDatabaseHelper.DATABASE_VERSION - 1,
+            helper.onUpgrade(database, 38,
                     FitnessDatabaseHelper.DATABASE_VERSION);
 
             try (Cursor cursor = database.rawQuery(
@@ -231,7 +229,7 @@ public final class DiningOutComponentPersistenceTest {
         }
     }
 
-    private static int count(SQLiteDatabase database, String sql) {
+    private static int count(FitnessDatabaseConnection database, String sql) {
         try (Cursor cursor = database.rawQuery(sql, null)) {
             if (!cursor.moveToFirst()) {
                 throw new AssertionError("Expected one row for: " + sql);

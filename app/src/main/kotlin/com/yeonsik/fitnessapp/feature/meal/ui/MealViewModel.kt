@@ -414,7 +414,11 @@ class MealViewModel @JvmOverloads constructor(
             executor.execute {
                 val restored = runCatching {
                     val selected = selectedId.takeIf(String::isNotBlank)?.let(nutritionCatalog::findFoodById)
-                    val ids = portionIds.ifEmpty { listOfNotNull(selectedId.takeIf { it.isNotBlank() }) }
+                    // A selected dining menu already lives in the dining draft. Only legacy
+                    // single-food drafts need the selection as a fallback portion on re-entry.
+                    val ids = portionIds.ifEmpty {
+                        listOfNotNull(selectedId.takeIf { it.isNotBlank() && selected?.isDiningOutMenu() != true })
+                    }
                     val items = ids.mapIndexed { index, id ->
                         val food = nutritionCatalog.findFoodById(id)
                             ?: throw IllegalStateException("초안의 식품을 찾지 못했습니다. 식품을 다시 추가하세요.")
@@ -1084,15 +1088,14 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
         val requestedOwner = ownerId
         val requestedNutritionOwner = nutritionCatalog.currentOwnerId()
         val sameNutritionOwner = current.nutritionOwnerId == requestedNutritionOwner
-        val selectedId = if (sameNutritionOwner) current.selectedFoodId else null
+        if (!sameNutritionOwner) savedStateHandle.remove<String>(KEY_PUBLICATION_FOOD)
         val keepOutcome = sameNutritionOwner && current.failure in
             listOf(NutritionPublicationFailure.PUBLISH, NutritionPublicationFailure.VERIFY, NutritionPublicationFailure.SYNC)
         savedStateHandle[KEY_PUBLICATION_OWNER] = requestedOwner
         savedStateHandle[KEY_PUBLICATION_NUTRITION_OWNER] = requestedNutritionOwner
-        val restoredId = savedStateHandle.get<String>(KEY_PUBLICATION_FOOD).takeIf { sameNutritionOwner }
         mutableNutritionPublicationState.value = (if (sameNutritionOwner) current else NutritionPublicationUiState()).copy(
             ownerId = requestedOwner, nutritionOwnerId = requestedNutritionOwner, open = true,
-            loading = true, selectedFoodId = selectedId ?: restoredId,
+            loading = true,
             error = current.error.takeIf { keepOutcome }, failure = current.failure.takeIf { keepOutcome }
         )
         executor.execute {
@@ -1104,32 +1107,25 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
                 val privateIds = menus.filter { it.ownerId != null
                     && nutritionCatalog.isPrivateDiningOutMenu(it.id, it.ownerId) }
                     .map { it.id }.toSet()
-                if (request == nutritionPublicationRequestVersion && ownerId == requestedOwner) {
-                    mutableNutritionPublicationState.postValue(
-                        nutritionPublicationReady().copy(
-                            ownerId = requestedOwner,
-                            open = true,
-                            menus = menus,
-                            proposals = proposals,
-                            privateFoodIds = privateIds,
-                            remoteAvailable = menus.any { it.ownerId != null && diningProposals?.available(it.ownerId) == true },
-                            selectedFoodId = current.selectedFoodId
-                                ?.takeIf { id -> menus.any { it.id == id } },
-                            loading = false,
-                            error = null
-                        )
+                val available = menus.any { it.ownerId != null && diningProposals?.available(it.ownerId) == true }
+                applyPublicationResult(request, requestedOwner, requestedNutritionOwner) { state ->
+                    val selected = state.selectedFoodId?.takeIf { id -> menus.any { it.id == id } }
+                    savedStateHandle[KEY_PUBLICATION_FOOD] = selected
+                    state.copy(
+                        menus = menus,
+                        proposals = proposals,
+                        privateFoodIds = privateIds,
+                        remoteAvailable = available,
+                        selectedFoodId = selected,
+                        loading = false,
+                        lastTarget = state.lastTarget?.takeIf { it.foodId == selected },
+                        verifiedTarget = state.verifiedTarget?.takeIf { it.foodId == selected }
                     )
                 }
             } catch (error: Exception) {
-                if (request == nutritionPublicationRequestVersion && ownerId == requestedOwner) {
-                    mutableNutritionPublicationState.postValue(
-                        nutritionPublicationReady().copy(
-                            ownerId = requestedOwner,
-                            open = true,
-                            loading = false,
-                            error = error.message ?: "Nutrition 외식 메뉴를 불러오지 못했습니다."
-                        )
-                    )
+                applyPublicationResult(request, requestedOwner, requestedNutritionOwner) { state ->
+                    state.copy(loading = false, failure = NutritionPublicationFailure.LOAD,
+                        error = nutritionPublicationError(error, "외식 메뉴를 불러오지 못했어요. 다시 시도해 주세요."))
                 }
             }
         }
@@ -1154,9 +1150,12 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
 
     fun selectNutritionPublicationMenu(foodId: String) {
         val state = nutritionPublicationReady()
+        if (!state.open || state.busy || state.nutritionOwnerId != nutritionCatalog.currentOwnerId()) return
         val food = state.menus.firstOrNull { it.id == foodId } ?: return
+        savedStateHandle[KEY_PUBLICATION_FOOD] = food.id
         mutableNutritionPublicationState.value = state.copy(
             selectedFoodId = food.id,
+            failure = null,
             error = null,
             notice = null
         )
@@ -1433,6 +1432,7 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
             update { it.copy(error = "식당·지점·메뉴 식별정보를 확인하고 다시 선택하세요.") }
             return
         }
+        if (!acceptsDiningRestaurant(restaurantId)) return
         ++requestVersion
         ++catalogRequestVersion
         val targetChanged = ready().draft.let {
@@ -1831,17 +1831,31 @@ fun chooseDiningOut() = chooseCategory(MealCatalogCategory.DINING_OUT)
     }
 
 fun saveFood(scope: AccountScope, onSaved: (Boolean) -> Unit) = save(scope, onSaved)
+
+    // Only actual menu rows constrain the next selection. A cleared last row releases its store.
+    private fun acceptsDiningRestaurant(restaurantId: String): Boolean {
+        if (restaurantId.isBlank() || diningMealMenus(ready()).none {
+                it.draft.restaurantId.isNotBlank() && it.draft.restaurantId != restaurantId
+            }) return true
+        update { it.copy(error = "다른 식당의 메뉴는 별도 식단에 기록하세요.") }
+        return false
+    }
+
     fun useDiningOutFood(food: NutritionFood) {
         if (ready().saving) return
         if (ready().selectedFood?.id == food.id && hasCurrentDiningMenu(ready())) return
-        if (!keepPendingDiningMenu()) return
-        cancelSearch()
         val source = food.sourceReference?.let { sourceReference ->
             runCatching { JSONObject(sourceReference) }.getOrNull()
         }
-        val store = food.brand?.takeIf { it.isNotBlank() }
+        val restaurantId = sourceValue(source, "restaurant_id")
+        if (!acceptsDiningRestaurant(restaurantId) || !keepPendingDiningMenu()) return
+        cancelSearch()
+        // A legacy menu can supply its name and nutrition, never the preceding menu's identifiers.
+        val existingStore = if (restaurantId.isBlank()) ready().diningMenus
+            .firstOrNull { it.draft.restaurantId.isNotBlank() }?.draft else null
+        val store = existingStore?.store ?: food.brand?.takeIf { it.isNotBlank() }
             ?: sourceValue(source, "restaurant_name")
-        val branch = sourceValue(source, "branch_name")
+        val branch = existingStore?.branch ?: sourceValue(source, "branch_name")
         savedStateHandle[KEY_STORE] = store
         savedStateHandle[KEY_BRANCH] = branch
         savedStateHandle[KEY_MENU] = food.name
@@ -1853,7 +1867,7 @@ fun saveFood(scope: AccountScope, onSaved: (Boolean) -> Unit) = save(scope, onSa
         savedStateHandle[KEY_SUGARS] = food.profile.value(NutritionFoodProfileKeys.SUGARS)?.let(::number).orEmpty()
         savedStateHandle[KEY_SATURATED_FAT] = food.profile.value(NutritionFoodProfileKeys.SATURATED_FAT)?.let(::number).orEmpty()
         savedStateHandle[KEY_TRANS_FAT] = food.profile.transFatGrams()?.let(::number).orEmpty()
-        savedStateHandle[KEY_RESTAURANT_ID] = sourceValue(source, "restaurant_id")
+        savedStateHandle[KEY_RESTAURANT_ID] = restaurantId
         savedStateHandle[KEY_RESTAURANT_LOCATION_ID] = sourceValue(source, "restaurant_location_id")
         savedStateHandle[KEY_RESTAURANT_MENU_ID] = sourceValue(source, "restaurant_menu_id")
         savedStateHandle[KEY_CATALOG_PRODUCT_ID] = sourceValue(source, "catalog_product_id")

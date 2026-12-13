@@ -10,7 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.yeonsik.fitness.shared.core.account.AccountScope;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
-import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabaseProvider;
+import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
 import com.yeonsik.fitness.shared.feature.body.model.BodyProfile;
 import com.yeonsik.fitnessapp.development.DevelopmentGoal;
 import com.yeonsik.fitnessapp.development.DevelopmentReport;
@@ -41,11 +41,10 @@ public final class DevelopmentRepositoryTest {
         Context context = new IsolatedDatabaseContext(ApplicationProvider.getApplicationContext());
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
 
-        FitnessDatabaseHelper helper = null;
+        FitnessRoomDatabase roomDatabase = null;
         try {
-            helper = new FitnessDatabaseHelper(context);
-            FitnessRepository fitness = new FitnessRepository(helper, USER_ID);
-            FitnessRoomDatabase roomDatabase = FitnessRoomDatabaseProvider.get(context);
+            roomDatabase = FitnessRoomTestDatabase.open(context);
+            FitnessRepository fitness = new FitnessRepository(roomDatabase, context, USER_ID);
             DevelopmentRepository development = new DevelopmentRepository(roomDatabase, USER_ID);
             BodyMetricsRepository bodyMetrics = new BodyMetricsRepository(roomDatabase, USER_ID);
 
@@ -108,8 +107,8 @@ public final class DevelopmentRepositoryTest {
             assertNotNull(report.latestWeightKg);
             assertEquals(80.5, report.latestWeightKg, 0.001);
         } finally {
-            if (helper != null) {
-                helper.close();
+            if (roomDatabase != null) {
+                roomDatabase.close();
             }
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }

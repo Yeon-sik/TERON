@@ -57,7 +57,7 @@ internal fun MealCatalogSearch(actions: MealScreenActions, editor: MealUiState.R
                     else if (dining) "아직 저장한 외식 메뉴가 없어요. 아래에서 식당과 메뉴를 직접 입력하세요."
                     else "식품을 검색하거나 자주 먹는 식품을 등록해 보세요.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!dining) TextButton(actions::openNutritionEditor, enabled = enabled) { Text("식품 등록 · 관리") }
+                if (!dining) AppTextButton(actions::openNutritionEditor, enabled = enabled) { Text("식품 등록 · 관리") }
             }
             else -> {
                 Text("${if (editor.query.isBlank()) noun else "$noun 검색 결과"} ${editor.searchResults.size}개 · 목록 안에서 스크롤",
@@ -71,7 +71,7 @@ internal fun MealCatalogSearch(actions: MealScreenActions, editor: MealUiState.R
                     onRemoveFood = if (dining) null else { food -> actions.removeFood(food.id) })
             }
         }
-        if (editor.query.isNotBlank()) TextButton({ actions.searchFood(""); focus.clearFocus() }, enabled = enabled) { Text("검색 지우기") }
+        if (editor.query.isNotBlank()) AppTextButton({ actions.searchFood(""); focus.clearFocus() }, enabled = enabled) { Text("검색 지우기") }
     }
 }
 
@@ -95,8 +95,11 @@ private fun MealFoodPortionDialog(food: NutritionFood, enabled: Boolean,
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("먹은 개수나 양을 정한 뒤 식단에 담으세요.")
-                Text("영양정보 기준 · ${food.basisLabel()}", style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("먹은 개수나 양을 정한 뒤 식단에 담으세요.")
+                    Text("영양정보 기준 · ${food.basisLabel()}", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (portion.availableModes().size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     portion.availableModes().forEach { next ->
                         FilterChip(selected = mode == next, enabled = enabled, onClick = {
@@ -113,10 +116,10 @@ private fun MealFoodPortionDialog(food: NutritionFood, enabled: Boolean,
             }
         },
         confirmButton = {
-            TextButton({ onAdd(portion) }, enabled = enabled && portion.amount != null,
+            AppTextButton({ onAdd(portion) }, enabled = enabled && portion.amount != null,
                 modifier = Modifier.testTag("meal-add-confirm")) { Text("식단에 담기") }
         },
-        dismissButton = { TextButton(onDismiss, modifier = Modifier.testTag("meal-add-cancel")) { Text("취소") } }
+        dismissButton = { AppTextButton(onDismiss, modifier = Modifier.testTag("meal-add-cancel")) { Text("취소") } }
     )
 }
 
@@ -138,7 +141,7 @@ internal fun PriceTraceDiningOutPicker(
             state.loading -> MealCatalogProgress("식당·메뉴 검색 중")
             state.error != null -> {
                 MealCatalogFeedback(state.error)
-                if (state.query.isNotBlank()) TextButton(actions::searchDiningTargets, enabled = enabled) { Text("메뉴 검색 다시 시도") }
+                if (state.query.isNotBlank()) AppTextButton(actions::searchDiningTargets, enabled = enabled) { Text("메뉴 검색 다시 시도") }
             }
             state.searched && state.rows.isEmpty() ->
                 Text("검색 결과가 없습니다. 다른 식당·메뉴 이름을 검색하거나 아래에서 직접 입력하세요.", style = MaterialTheme.typography.bodyMedium)
@@ -165,11 +168,11 @@ internal fun PriceTraceDiningOutPicker(
                         }
                     }
                 }
-                TextButton(actions::cancelDiningBranchSelection, enabled = enabled) { Text("지점 선택 취소") }
+                AppTextButton(actions::cancelDiningBranchSelection, enabled = enabled) { Text("지점 선택 취소") }
             }
         }
         Text("검색 없이도 아래에서 직접 입력할 수 있습니다. 1인분 영양정보는 확인해 입력하세요.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

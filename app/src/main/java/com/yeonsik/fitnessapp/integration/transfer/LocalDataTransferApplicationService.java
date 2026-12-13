@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.function.BooleanSupplier;
 
 /**
  * Application boundary for user-initiated local data movement.
@@ -59,26 +60,30 @@ public final class LocalDataTransferApplicationService {
     ) throws IOException {
         LocalDataBackupService service = backupService(recordOwnerId, nutritionOwnerId);
         LocalDataBackupService.BackupPreview preview = service.writeBackup(output);
-        return new BackupPreview(preview.getTotalRows(), preview.getExportedAt(), preview.getDatabaseVersion());
+        return new BackupPreview(preview, null);
     }
 
     public BackupPreview previewBackup(
             String recordOwnerId,
             String nutritionOwnerId,
+            String sourceUri,
             InputStream input
     ) throws IOException {
         LocalDataBackupService.BackupPreview preview =
                 backupService(recordOwnerId, nutritionOwnerId).previewBackup(input);
-        return new BackupPreview(preview.getTotalRows(), preview.getExportedAt(), preview.getDatabaseVersion());
+        return new BackupPreview(preview, sourceUri);
     }
 
     public RestoreResult restoreBackup(
             String recordOwnerId,
             String nutritionOwnerId,
-            InputStream input
+            InputStream input,
+            BackupPreview confirmed,
+            BooleanSupplier ownersStillCurrent
     ) throws IOException {
         LocalDataBackupService.RestoreResult result =
-                backupService(recordOwnerId, nutritionOwnerId).restoreBackup(input);
+                backupService(recordOwnerId, nutritionOwnerId)
+                        .restoreBackup(input, confirmed.checkedPreview, ownersStillCurrent);
         reconcileSharedWorkoutSummaries(recordOwnerId);
         return new RestoreResult(result.getImportedRows(), result.getSkippedRows());
     }
@@ -137,10 +142,15 @@ public final class LocalDataTransferApplicationService {
         public final String exportedAt;
         public final int databaseVersion;
 
-        private BackupPreview(int totalRows, String exportedAt, int databaseVersion) {
-            this.totalRows = totalRows;
-            this.exportedAt = exportedAt;
-            this.databaseVersion = databaseVersion;
+        public final String sourceUri;
+        private final LocalDataBackupService.BackupPreview checkedPreview;
+
+        private BackupPreview(LocalDataBackupService.BackupPreview preview, String sourceUri) {
+            this.totalRows = preview.getTotalRows();
+            this.exportedAt = preview.getExportedAt();
+            this.databaseVersion = preview.getDatabaseVersion();
+            this.sourceUri = sourceUri;
+            this.checkedPreview = preview;
         }
     }
 

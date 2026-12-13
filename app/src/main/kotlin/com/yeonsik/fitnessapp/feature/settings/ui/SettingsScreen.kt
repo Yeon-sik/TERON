@@ -174,9 +174,14 @@ private fun ConnectionAccountSection(
 ) {
     var url by rememberSaveable(config.supabaseUrl) { mutableStateOf(config.supabaseUrl) }
     var key by rememberSaveable(config.supabaseAnonKey) { mutableStateOf(config.supabaseAnonKey) }
-    SettingsSectionTitle(title)
-    Text(if (config.isConfigured) "로그인됨 · ${config.email}" else if (config.isConnectionConfigured) "로그인 필요" else "연결 없음",
-        style = MaterialTheme.typography.bodyMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SettingsSectionTitle(title)
+        SettingsSupportingText(when {
+            config.isConfigured -> "로그인됨 · ${config.email}"
+            config.isConnectionConfigured -> "로그인 필요"
+            else -> "연결 없음"
+        })
+    }
     AppTextField(url, { url = it }, Modifier.fillMaxWidth().testTag("settings-url-${connection.name}"),
         label = { Text("DB URL") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
@@ -195,7 +200,7 @@ private fun ConnectionAccountSection(
 
 @Composable
 private fun SettingsSectionTitle(title: String) {
-    Text(title, Modifier.padding(top = 24.dp).semantics { heading() },
+    Text(title, Modifier.padding(top = 16.dp).semantics { heading() },
         style = MaterialTheme.typography.titleMedium)
 }
 

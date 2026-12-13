@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitness.shared.feature.meal.model.MealSnapshotRead
+import com.yeonsik.fitnessapp.core.ui.AppTextButton
 import com.yeonsik.fitnessapp.core.ui.AppOutlinedButton
 import com.yeonsik.fitnessapp.core.ui.AppSpacing
 import com.yeonsik.fitnessapp.data.MealEntryPolicy
@@ -58,13 +59,13 @@ internal fun MealRecordEditDialog(
                 }
             },
             confirmButton = {
-                TextButton({ onSave(editor.recordId, date, time) },
+                AppTextButton({ onSave(editor.recordId, date, time) },
                     enabled = !saving && dateError == null && mealTimeError(time) == null,
                     modifier = Modifier.testTag("meal-record-edit-save")) {
                     Text(if (saving) "저장 중" else "저장")
                 }
             },
-            dismissButton = { TextButton(onDismiss, enabled = !saving) { Text("취소") } }
+            dismissButton = { AppTextButton(onDismiss, enabled = !saving) { Text("취소") } }
         )
     } else {
         val today = LocalDate.now()
@@ -86,12 +87,12 @@ internal fun MealRecordEditDialog(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton({
+                AppTextButton({
                     if (selected != null) date = selected
                     showDatePicker = false
                 }, enabled = selected != null && mealRecordDateError(selected) == null) { Text("선택") }
             },
-            dismissButton = { TextButton({ showDatePicker = false }) { Text("취소") } }
+            dismissButton = { AppTextButton({ showDatePicker = false }) { Text("취소") } }
         ) { DatePicker(picker, showModeToggle = false) }
     }
 }
@@ -126,9 +127,9 @@ internal fun MealSnapshotDetailDialog(
         confirmButton = {
             Row {
                 if (state is MealDetailState.Ready && onEditDateTime != null) {
-                    TextButton(onEditDateTime) { Text("날짜·시간 수정") }
+                    AppTextButton(onEditDateTime) { Text("날짜·시간 수정") }
                 }
-                TextButton(onDismiss) { Text("닫기") }
+                AppTextButton(onDismiss) { Text("닫기") }
             }
         }
     )
@@ -151,16 +152,20 @@ internal fun MealSnapshotDetailContent(snapshot: MealSnapshotRead, modifier: Mod
             val fraction = item.consumption?.consumedFraction ?: 1.0
             Column(Modifier.fillMaxWidth().testTag("meal-detail-item-${item.id}"),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-                Text(item.foodName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 val identity = listOfNotNull(item.brand, item.brandName, item.subBrandName, item.productName)
                     .filter { it.isNotBlank() && it != item.foodName }.distinct().joinToString(" · ")
-                if (identity.isNotEmpty()) Text(identity, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("실제 먹은 양 ${mealSnapshotAmount(item.quantity, item.unit, fraction)}",
-                    style = MaterialTheme.typography.bodyMedium)
-                if (fraction != 1.0) Text(
-                    "기록한 양 ${mealSnapshotAmount(item.quantity, item.unit)} · ${NutritionCalculator.trim(fraction * 100)}% 섭취",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(item.foodName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (identity.isNotEmpty()) Text(identity, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("실제 먹은 양 ${mealSnapshotAmount(item.quantity, item.unit, fraction)}",
+                        style = MaterialTheme.typography.bodyMedium)
+                    if (fraction != 1.0) Text(
+                        "기록한 양 ${mealSnapshotAmount(item.quantity, item.unit)} · ${NutritionCalculator.trim(fraction * 100)}% 섭취",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (item.components.isNotEmpty()) {
                     Column(Modifier.padding(start = AppSpacing.gap),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {

@@ -39,16 +39,16 @@ internal fun NutritionEntryFrame(
     introduction: (@Composable ColumnScope.() -> Unit)? = null,
     collapsedSummary: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
-    adaptiveFooter: Boolean = false,
+    primaryAction: (@Composable () -> Unit)? = null,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val entryDensity = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val canScrollToTop by remember { derivedStateOf { scrollState.value > 0 } }
+    val canScrollToTop by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
     var introductionHeight by remember { mutableIntStateOf(0) }
     val introductionPadding = with(LocalDensity.current) { 20.dp.roundToPx() }
-    val showSummary by remember(introductionPadding) {
+    val showSummary by remember(scrollState, introductionPadding) {
         derivedStateOf { introductionHeight > 0 && scrollState.value >= introductionHeight + introductionPadding }
     }
     Dialog(
@@ -58,8 +58,11 @@ internal fun NutritionEntryFrame(
         CompositionLocalProvider(LocalDensity provides entryDensity) {
         Surface(modifier.fillMaxSize().semantics { paneTitle = title }, color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-                // Opt-in for meal entry: keep the form usable with the IME, landscape or large text.
-                val scrollFooter = adaptiveFooter && (maxHeight < 600.dp || entryDensity.fontScale >= 1.5f)
+                // Keep only the save action pinned when the summary would crowd the list.
+                // With very little space (IME or landscape), let even the action scroll.
+                val scrollFooter = primaryAction != null &&
+                    (maxHeight < 600.dp || entryDensity.fontScale >= 1.25f)
+                val scrollAction = primaryAction != null && maxHeight < 500.dp
                 Column(Modifier.widthIn(max = 640.dp).fillMaxHeight().fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
@@ -67,7 +70,7 @@ internal fun NutritionEntryFrame(
                             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = onClose, enabled = closeEnabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("닫기") }
+                        AppTextButton(onClick = onClose, enabled = closeEnabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("닫기") }
                     }
                     if (showSummary && collapsedSummary != null) {
                         Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
@@ -89,6 +92,7 @@ internal fun NutritionEntryFrame(
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { footer() }
                             }
+                            if (scrollAction) primaryAction?.invoke()
                         }
                         if (showScrollToTop && canScrollToTop) {
                             FloatingActionButton(
@@ -100,12 +104,15 @@ internal fun NutritionEntryFrame(
                             ) { Text("TOP", style = MaterialTheme.typography.labelLarge) }
                         }
                     }
-                    if (footer != null && !scrollFooter) {
+                    if ((footer != null && !scrollFooter) || (primaryAction != null && !scrollAction)) {
                         Surface(color = MaterialTheme.colorScheme.surface) {
                             Column {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)) { footer() }
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!scrollFooter) footer?.invoke()
+                                    if (!scrollAction) primaryAction?.invoke()
+                                }
                             }
                         }
                     }
@@ -170,6 +177,7 @@ internal fun FoodPortionList(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                     OutlinedButton(
                         onClick = { onAmountChange(food.id, NutritionCalculator.trim(amount!! - step)) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
                         enabled = enabled && amount != null && amount > step,
                         modifier = Modifier.size(48.dp).semantics { contentDescription = "${food.displayName()} $amountLabel 줄이기" },
                         contentPadding = PaddingValues(0.dp)
@@ -178,6 +186,7 @@ internal fun FoodPortionList(
                         Modifier.weight(1f), enabled = enabled, showError = portion.quantity.isNotBlank() && portion.profile == null, positive = true)
                     OutlinedButton(
                         onClick = { onAmountChange(food.id, NutritionCalculator.trim(amount!! + step)) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
                         enabled = enabled && amount != null && (amount + step).isFinite(),
                         modifier = Modifier.size(48.dp).semantics { contentDescription = "${food.displayName()} $amountLabel 늘리기" },
                         contentPadding = PaddingValues(0.dp)

@@ -11,7 +11,10 @@ public class SupabaseConfigStore {
     private static final String KEY_ANON = "supabase_anon_key";
     private static final String KEY_USER = "user_id";
     private static final String KEY_EMAIL = "email";
+    private static final String KEY_REVISION = "session_revision";
 
+    // The settings screen and background workers may create separate stores for the same project.
+    private final SupabaseStoreScope scope;
     private final SharedPreferences preferences;
     private final SecureTokenStore tokenStore;
     private final SupabaseConnectionPolicy connectionPolicy;
@@ -33,6 +36,7 @@ public class SupabaseConfigStore {
             String managedUrl,
             String managedAnonKey
     ) {
+        this.scope = scope;
         String storageSuffix = AppSurfacePolicy.storageSuffix();
         preferences = context.getSharedPreferences(
                 scope.configPreferencesName + storageSuffix,
@@ -51,6 +55,12 @@ public class SupabaseConfigStore {
     }
 
     public SupabaseConfig load() {
+        synchronized (scope) {
+            return loadLocked();
+        }
+    }
+
+    private SupabaseConfig loadLocked() {
         String savedUrl = preferences.getString(KEY_URL, "");
         String savedAnonKey = preferences.getString(KEY_ANON, "");
         if (connectionPolicy.requiresManagedRebind(savedUrl, savedAnonKey)) {
@@ -80,7 +90,8 @@ public class SupabaseConfigStore {
                 email,
                 tokenStore.accessToken(),
                 tokenStore.refreshToken(),
-                connectionPolicy.sourceLabel(url, anonKey)
+                connectionPolicy.sourceLabel(url, anonKey),
+                preferences.getLong(KEY_REVISION, 0L)
         );
     }
 
@@ -88,7 +99,7 @@ public class SupabaseConfigStore {
         return SupabaseConfig.APP_MANAGED_SOURCE.equals(load().sourceLabel);
     }
 
-    public synchronized SupabaseConfig saveConnection(String supabaseUrl, String supabaseAnonKey) {
+    public SupabaseConfig saveConnection(String supabaseUrl, String supabaseAnonKey) {
         String normalizedUrl = normalize(supabaseUrl);
         String normalizedAnonKey = normalize(supabaseAnonKey);
         if (normalizedUrl.isEmpty() != normalizedAnonKey.isEmpty()) {
@@ -109,14 +120,15 @@ public class SupabaseConfigStore {
                 throw new IllegalArgumentException("공개 anon 또는 publishable 키를 입력하세요.");
             }
         }
-        SupabaseConfig current = load();
-        boolean connectionChanged = !current.supabaseUrl.equals(normalizedUrl)
-                || !current.supabaseAnonKey.equals(normalizedAnonKey);
-        if (connectionChanged) {
-            replaceConnectionAndClearSession(normalizedUrl, normalizedAnonKey);
-            return load();
+        synchronized (scope) {
+            SupabaseConfig current = loadLocked();
+            if (!current.supabaseUrl.equals(normalizedUrl)
+                    || !current.supabaseAnonKey.equals(normalizedAnonKey)) {
+                replaceConnectionAndClearSession(normalizedUrl, normalizedAnonKey);
+                return loadLocked();
+            }
+            return current;
         }
-        return current;
     }
 
     public SupabaseConfig saveSession(
@@ -125,9 +137,18 @@ public class SupabaseConfigStore {
             String accessToken,
             String refreshToken
     ) {
-        SupabaseConfig current = load();
+        synchronized (scope) {
+            return saveSessionLocked(loadLocked(), userId, email, accessToken, refreshToken);
+        }
+    }
+
+    private SupabaseConfig saveSessionLocked(
+            SupabaseConfig current, String userId, String email, String accessToken, String refreshToken
+    ) {
+        long revision = nextRevision();
         tokenStore.save(accessToken, refreshToken);
         boolean saved = preferences.edit()
+                .putLong(KEY_REVISION, revision)
                 .putString(KEY_URL, current.supabaseUrl)
                 .putString(KEY_ANON, current.supabaseAnonKey)
                 .putString(KEY_USER, normalize(userId))
@@ -143,38 +164,52 @@ public class SupabaseConfigStore {
                 email,
                 accessToken,
                 refreshToken,
-                current.sourceLabel
+                current.sourceLabel,
+                revision
         );
     }
 
-    /** An old request must not attach its session to a newly selected remote project. */
-    public synchronized SupabaseConfig saveSessionForConnection(
+    /** Recheck under the write lock, including sign-out and re-login to the same account. */
+    public SupabaseConfig saveSessionForConnection(
             SupabaseConfig expectedConnection, String userId, String email,
             String accessToken, String refreshToken
     ) {
-        SupabaseConfig current = load();
-        if (!current.supabaseUrl.equals(expectedConnection.supabaseUrl)
-                || !current.supabaseAnonKey.equals(expectedConnection.supabaseAnonKey)) {
-            throw new IllegalStateException("DB 연결이 변경되었습니다. 새 연결에서 다시 로그인하세요.");
+        synchronized (scope) {
+            SupabaseConfig current = loadLocked();
+            if (!current.supabaseUrl.equals(expectedConnection.supabaseUrl)
+                    || !current.supabaseAnonKey.equals(expectedConnection.supabaseAnonKey)) {
+                throw new IllegalStateException("DB 연결이 변경되었습니다. 새 연결에서 다시 로그인하세요.");
+            }
+            if (current.sessionRevision != expectedConnection.sessionRevision
+                    || !current.userId.equals(expectedConnection.userId)
+                    || !current.refreshToken.equals(expectedConnection.refreshToken)
+                    || (!current.userId.isEmpty() && !current.userId.equals(userId))) {
+                throw new IllegalStateException("계정 상태가 변경되었습니다. 현재 계정을 확인하고 다시 시도하세요.");
+            }
+            return saveSessionLocked(current, userId, email, accessToken, refreshToken);
         }
-        if (!current.userId.isEmpty() && !current.userId.equals(userId)) {
-            throw new IllegalStateException("로컬 기록이 다른 계정에 연결되어 있습니다.");
-        }
-        return saveSession(userId, email, accessToken, refreshToken);
     }
 
     public SupabaseConfig clearSession() {
-        SupabaseConfig current = load();
-        tokenStore.clear();
-        preferences.edit()
-                .remove(KEY_USER)
-                .remove(KEY_EMAIL)
-                .apply();
-        return current.withoutSessionIdentity();
+        synchronized (scope) {
+            tokenStore.clear();
+            boolean saved = preferences.edit()
+                    .putLong(KEY_REVISION, nextRevision())
+                    .remove(KEY_USER)
+                    .remove(KEY_EMAIL)
+                    .commit();
+            if (!saved) throw new IllegalStateException("로그아웃 상태를 저장하지 못했습니다.");
+            return loadLocked();
+        }
+    }
+
+    private long nextRevision() {
+        return preferences.getLong(KEY_REVISION, 0L) + 1L;
     }
 
     private void replaceConnectionAndClearSession(String url, String anonKey) {
         boolean saved = preferences.edit()
+                .putLong(KEY_REVISION, nextRevision())
                 .putString(KEY_URL, normalize(url))
                 .putString(KEY_ANON, normalize(anonKey))
                 .remove(KEY_USER)
