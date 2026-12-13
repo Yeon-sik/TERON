@@ -44,7 +44,7 @@ struct WorkoutImportView: View {
                     }
                 }
             } footer: {
-                Text("파일 선택이 어려우면 파일 앱의 ‘나의 iPhone → Yeonsik Fitness’ 폴더에 JSON을 복사하세요. 파일을 선택하면 가져오기 전에 내용을 확인할 수 있습니다.")
+                Text("파일 선택이 어려우면 파일 앱의 ‘나의 iPhone → TERON’ 폴더에 JSON을 복사하세요. 파일을 선택하면 가져오기 전에 내용을 확인할 수 있습니다.")
             }
             .disabled(reading || store.isWorking)
             .listRowBackground(Color.fitnessSurface)

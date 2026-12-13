@@ -1,4 +1,4 @@
-# Yeonsik Fitness iOS
+# TERON iOS
 
 ## GitHub Actions에서 iPhone용 IPA 받기
 
@@ -15,7 +15,7 @@
 1. Windows에 [Sideloadly 공식 다운로드](https://sideloadly.io/)와 공식 페이지에서 안내하는 웹 배포판 iTunes·iCloud를 설치한다.
 2. iOS 16 이상 iPhone을 잠금 해제하고 데이터 전송이 되는 USB 케이블로 연결한다. iPhone에서 **이 컴퓨터를 신뢰**하고 Sideloadly에 기기가 표시되는지 확인한다.
 3. Sideloadly에 `.ipa`를 끌어 놓는다. `Apple ID Sideload` 모드로 무료 Apple 계정을 입력하고 `Start`를 누른다. 암호와 2단계 인증 코드는 Windows의 Sideloadly에서만 처리한다. 최초 설치 때 사용한 계정과 `Change Bundle ID` 설정을 이후에도 유지한다. IPA의 원본 번들 ID는 `com.yeonsik.fitness.iosproof`다.
-4. 필요한 경우 iPhone의 **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 재시동한 다음 확인한다. 개발자를 신뢰하라는 메시지가 나오면 **설정 → 일반 → VPN 및 기기 관리**에서 해당 개발자 계정을 신뢰한다. 홈 화면에서 **Yeonsik Fitness**를 실행한다.
+4. 필요한 경우 iPhone의 **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 재시동한 다음 확인한다. 개발자를 신뢰하라는 메시지가 나오면 **설정 → 일반 → VPN 및 기기 관리**에서 해당 개발자 계정을 신뢰한다. 홈 화면에서 **TERON**를 실행한다.
 5. 무료 프로비저닝은 발급일로부터 7일간 유효하다. 만료 전에 같은 Apple 계정과 동일한 최종 번들 ID로 앱 위에 다시 설치하거나 Sideloadly 자동 갱신을 사용한다. 갱신 시 iPhone에서 앱을 삭제하지 않는다. 재서명에는 이미 받은 IPA를 다시 사용할 수 있다.
 
 [Sideloadly 설치 및 문제 해결](https://sideloadly.io/faq) · [Apple 개발자 모드](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) · [무료 Apple 계정 제한](https://developer.apple.com/help/account/basics/about-your-developer-account/)
@@ -35,7 +35,7 @@
 2. JSON을 iPhone의 **파일** 앱으로 옮긴다. Fitness의 **설정 → 운동 가져오기 → JSON 파일 선택**을 열고 추가할 근력·유산소·루틴 수와 중복 수를 확인한 다음 **가져오기**를 누른다. iPhone에서 진행 중인 운동이 있는데 파일에도 진행 중 운동이 있으면 기존 운동을 먼저 마친 뒤 다시 시도한다.
 3. **기록**에서 운동명과 날짜로 내역을 열고 원래 입력한 값과 단위를 확인한다. 이동한 루틴은 **피트니스 → 무산소 운동**, 진행 중 운동은 **피트니스**에서 열 수 있다. 같은 파일을 다시 선택하면 이미 가져온 기록은 중복으로 집계된다. Android에서 종료하지 않은 유산소는 iPhone에서 일시정지 상태로 이어 간다.
 
-케이블로 복사할 때는 Finder 또는 Apple 기기의 **파일 → Yeonsik Fitness**에 JSON을 넣는다. iPhone 파일 선택기에서 **나의 iPhone → Yeonsik Fitness**를 열면 된다. 앱의 실제 운동 저장소는 별도의 Application Support 디렉터리에 있다.
+케이블로 복사할 때는 Finder 또는 Apple 기기의 **파일 → TERON**에 JSON을 넣는다. iPhone 파일 선택기에서 **나의 iPhone → TERON**를 열면 된다. 앱의 실제 운동 저장소는 별도의 Application Support 디렉터리에 있다.
 
 ## 루틴 없이 기록하거나 유산소 시작하기
 

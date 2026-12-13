@@ -1,4 +1,6 @@
-# FitnessApp
+# TERON Fitness · 테론
+
+> SOMA Personal Ecosystem의 운동·식단·체성분 제품. Existing FitnessApp technical identifiers and compatibility contracts remain unchanged.
 
 Local-first Android fitness logger for workouts, cardio, meals, supplements, and progress review. Detailed workout sessions and meal data are owned by FitnessApp. Personal OS reads a separate completed-workout summary projection; the older Fitness Record Contract v1 sync path remains for compatibility.
 
