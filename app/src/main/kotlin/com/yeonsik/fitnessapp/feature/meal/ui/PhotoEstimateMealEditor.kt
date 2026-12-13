@@ -10,7 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.yeonsik.fitnessapp.core.ui.AppSpacing
-import com.yeonsik.fitnessapp.core.ui.FitnessAlertDialog
 import com.yeonsik.fitnessapp.feature.meal.model.PhotoEstimateMeal
 import com.yeonsik.fitnessapp.feature.meal.model.PhotoEstimateMealInput
 
@@ -49,7 +48,7 @@ internal fun PhotoEstimateMealEditor(date: String, draft: PhotoEstimateDraft, sa
     var showMacros by rememberSaveable(date, draft.recordId) {
         mutableStateOf(listOf(draft.protein, draft.carbs, draft.fat).any { it.isNotBlank() })
     }
-    FitnessAlertDialog(
+    AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         modifier = Modifier.testTag("photo-estimate-editor"),
         title = { Text(PhotoEstimateMeal.LABEL) },
