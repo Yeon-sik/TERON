@@ -223,12 +223,14 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["start-free-workout"])
         XCTAssertTrue(app.navigationBars["루틴 없이 운동"].waitForExistence(timeout: 15), app.debugDescription)
 
+        let done = app.buttons["catalog-variants-done"]
         func openVariants(_ search: String, family: String) {
             searchCatalog(search, in: app)
             waitUntilGone(app.keyboards.firstMatch)
             tapEnabled(app.buttons["catalog-family-\(family)"])
+            // Wait for the modal accessibility tree before timing individual variant interactions.
+            XCTAssertTrue(done.waitForExistence(timeout: 45), app.debugDescription)
         }
-        let done = app.buttons["catalog-variants-done"]
         func toggleVariant(_ preset: String, expectedCount: Int) {
             tapEnabled(app.buttons["catalog-select-\(preset)"])
             let updated = XCTNSPredicateExpectation(
