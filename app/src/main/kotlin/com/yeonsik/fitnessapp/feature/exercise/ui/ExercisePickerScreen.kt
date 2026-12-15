@@ -4,7 +4,6 @@ import com.yeonsik.fitness.shared.feature.routine.ui.CatalogSelectionButton
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogChoice
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogPendingSelection
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -72,6 +69,7 @@ import com.yeonsik.fitnessapp.core.ui.FitnessTextField
 import com.yeonsik.fitnessapp.core.ui.FitnessSemanticStatus
 import com.yeonsik.fitnessapp.data.FitnessRecordContract
 import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogFilterRows
 import com.yeonsik.fitness.shared.feature.workout.model.ManualWorkoutExercise
 import com.yeonsik.fitnessapp.exercise.ExerciseFamilyCatalog
 import com.yeonsik.fitnessapp.exercise.RuntimeExercisePicker
@@ -308,27 +306,14 @@ private fun ExercisePickerFilters(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)) {
         ExerciseMuscleMap(state, actions::selectMuscleGroup, actions::clearBodyPartSelection)
-        FilterPopupRow(
-            title = "부위",
-            options = BodyPart.values().map { it.id() to it.labelKo() },
-            selectedId = state.bodyPart?.id(),
-            onSelect = { id -> actions.setBodyPart(id?.let(BodyPart::fromId)) }
-        )
-        FilterPopupRow(
-            title = "주요 세부 부위",
-            options = state.availablePrimarySubParts.map { it.id to it.label },
-            selectedId = state.primarySubPart,
-            onSelect = actions::setPrimarySubPart
-        )
-        FilterPopupRow(
-            title = "기구",
-            options = UiEquipmentCategory.values().map { it.id() to it.labelKo() },
-            selectedId = state.equipmentCategory?.id(),
-            onSelect = { id ->
-                actions.setEquipmentCategory(
-                    id?.let { value -> UiEquipmentCategory.values().firstOrNull { it.id() == value } }
-                )
-            }
+        CatalogFilterRows(
+            bodyPart = state.bodyPart,
+            primaryPart = state.primarySubPart,
+            primaryOptions = state.availablePrimarySubParts.map { it.id to it.label },
+            equipment = state.equipmentCategory,
+            onBodyPart = actions::setBodyPart,
+            onPrimaryPart = actions::setPrimarySubPart,
+            onEquipment = actions::setEquipmentCategory
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -345,85 +330,6 @@ private fun ExercisePickerFilters(
                 selected = state.sortOrder == RuntimeExercisePicker.SortOrder.NAME
             ) { Text("이름") }
         }
-    }
-}
-
-@Composable
-private fun FilterPopupRow(
-    title: String,
-    options: List<Pair<String, String>>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit
-) {
-    var isOpen by rememberSaveable { mutableStateOf(false) }
-    val selectedLabel = options.firstOrNull { it.first == selectedId }?.second
-        ?: if (selectedId == null) "전체" else "알 수 없음"
-
-    FitnessCard(Modifier.fillMaxWidth(), onClick = { isOpen = true }) {
-        Row(
-            Modifier.fillMaxWidth().padding(FitnessSpacing.card),
-            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Text(
-                selectedLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
-    }
-
-    if (isOpen) {
-        AlertDialog(
-            onDismissRequest = { isOpen = false },
-            title = { Text(title) },
-            text = {
-                val maxListHeight = LocalConfiguration.current.screenHeightDp.dp * 0.5f
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxListHeight)) {
-                    item {
-                        FilterPopupOption(
-                            label = "전체",
-                            selected = selectedId == null,
-                            onClick = {
-                                isOpen = false
-                                onSelect(null)
-                            }
-                        )
-                    }
-                    items(options, key = { it.first }) { (id, label) ->
-                        FilterPopupOption(
-                            label = label,
-                            selected = selectedId == id,
-                            onClick = {
-                                isOpen = false
-                                onSelect(id)
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { isOpen = false }) { Text("닫기") }
-            }
-        )
-    }
-}
-
-@Composable
-private fun FilterPopupOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .padding(horizontal = FitnessSpacing.micro, vertical = FitnessSpacing.small),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small)
-    ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        RadioButton(selected = selected, onClick = null)
     }
 }
 
