@@ -565,7 +565,9 @@ struct RoutineCatalogController: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController {
         let choices = OrdinaryExerciseCatalog.entries.filter(allowed).map {
-            CatalogChoice(id: $0.metadata.id, name: $0.name, displayName: $0.name, englishName: $0.searchText)
+            CatalogChoice(id: $0.metadata.id, name: $0.name, displayName: $0.name, englishName: $0.searchText,
+                          bodyPartId: $0.metadata.bodyPart, primaryPartId: $0.primaryPartID,
+                          primaryPartLabel: $0.metadata.primaryPart, equipmentVariant: $0.equipmentVariant)
         }
         return IosCatalogPickerKt.makeCatalogPickerViewController(catalog: choices, singleSelection: singleSelection,
                                                                   onSaved: onSaved) { ids, reply in

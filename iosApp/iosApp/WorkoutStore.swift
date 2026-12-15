@@ -34,6 +34,8 @@ enum OrdinaryExerciseCatalog {
         let name: String
         let englishName: String
         let metadata: OrdinaryExerciseMetadata
+        let primaryPartID: String
+        let equipmentVariant: String
         let aliases: [String]
         let legacyIDs: [String]
         let setupVariants: [[String]]

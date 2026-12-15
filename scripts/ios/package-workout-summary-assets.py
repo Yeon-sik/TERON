@@ -19,6 +19,9 @@ def package(assets, destination):
         family = families[row["familyId"]]
         entry = {
             "name": name, "englishName": english or "", "aliases": [], "legacyIDs": [], "setupVariants": [],
+            "primaryPartID": row.get("primarySubPart") or "",
+            "equipmentVariant": (row.get("legacyEquipment") if "legacyExerciseId" in row
+                                 else row["variant"].get("equipment")) or "",
             "metadata": {"id": identifier, "canonicalName": name, "bodyPart": family["defaultUiPart"],
                          "primaryPart": row.get("primarySubPartNameKo") or "",
                          "equipment": row.get("equipmentNameKo") or "", "recordType": record_type,

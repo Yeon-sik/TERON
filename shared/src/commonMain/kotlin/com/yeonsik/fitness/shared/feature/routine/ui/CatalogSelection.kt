@@ -15,7 +15,16 @@ import androidx.compose.ui.unit.dp
 import com.yeonsik.fitnessapp.core.ui.FitnessOutlinedButton
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 
-data class CatalogChoice(val id: String, val name: String, val displayName: String, val englishName: String)
+data class CatalogChoice(
+    val id: String,
+    val name: String,
+    val displayName: String,
+    val englishName: String,
+    val bodyPartId: String = "",
+    val primaryPartId: String = "",
+    val primaryPartLabel: String = "",
+    val equipmentVariant: String = ""
+)
 
 fun canQueueCatalogChoice(id: String, pendingIds: List<String>): Boolean =
     id.isNotBlank() && id !in pendingIds
