@@ -211,7 +211,10 @@ jobs:
     outputs:
       ordinary-artifact: ${{ steps.ordinary.outputs.artifact-id }}
     needs: android-kmp
-    if: ${{ !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')) }}
+    # Device-check pushes can also exercise iOS using the checked-in Android fixtures.
+    if: >-
+      !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-') ||
+      startsWith(github.ref_name, 'feat/device-checks-ios-'))
     runs-on: macos-26
     timeout-minutes: 100
     env:
@@ -235,14 +238,14 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Fetch this run's synthetic Android exports
-        if: needs.android-kmp.result == 'success'
+        if: needs.android-kmp.result == 'success' && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-'))
         uses: actions/download-artifact@v4
         with:
           name: android-workout-exports
           path: build/android-export
 
       - name: Supply the Android files to XCTest
-        if: needs.android-kmp.result == 'success'
+        if: needs.android-kmp.result == 'success' && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-'))
         run: cp build/android-export/android-{workout,cardio}-{backup,transfer-v2}.json iosApp/iosAppTests/Fixtures/
 
       - name: List available simulator devices
