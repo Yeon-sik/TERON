@@ -223,22 +223,19 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["start-free-workout"])
         XCTAssertTrue(app.navigationBars["루틴 없이 운동"].waitForExistence(timeout: 15), app.debugDescription)
 
-        func append(_ search: String, _ name: String, _ preset: String) {
-            tap(app.buttons["종목 추가"])
+        func openVariants(_ search: String, family: String) {
             searchCatalog(search, in: app)
             waitUntilGone(app.keyboards.firstMatch)
-            let option = app.buttons["catalog-select-\(preset)"]
-            let queued = app.buttons["catalog-pending-remove-\(preset)"]
-            let confirm = app.buttons["exercise-picker-confirm"]
-            tapEnabled(option)
-            if !queued.waitForExistence(timeout: 3), option.exists, option.isEnabled {
-                XCTAssertTrue(option.isHittable, option.debugDescription)
-                option.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            }
-            XCTAssertTrue(queued.waitForExistence(timeout: 10), app.debugDescription)
-            XCTAssertFalse(option.isEnabled, option.debugDescription)
-            tapEnabled(confirm)
-            XCTAssertTrue(app.buttons["exercise-\(name)"].waitForExistence(timeout: 15))
+            tapEnabled(app.buttons["catalog-family-\(family)"])
+        }
+        let done = app.buttons["catalog-variants-done"]
+        func toggleVariant(_ preset: String, expectedCount: Int) {
+            tapEnabled(app.buttons["catalog-select-\(preset)"])
+            let updated = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label CONTAINS %@", "\(expectedCount)개 담김"),
+                object: done
+            )
+            XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 10), .completed, done.debugDescription)
         }
         func completeAndReturn(_ name: String) {
             tap(app.buttons["입력 저장"])
@@ -250,8 +247,29 @@ final class WorkoutFlowTests: XCTestCase {
                                                           "exercise-\(name)", "1/1세트")).firstMatch
             XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
         }
-        append("Plank", "플랭크", "abs_bodyweight_plank")
-        append("Assisted Pull-Up", "어시스트 풀업", "back_machine_assisted_pull_up")
+        // Partial queries keep multiple variants visible. Exact names select a single preset.
+        let plank = "abs_bodyweight_plank"
+        let pullUp = "back_machine_assisted_pull_up"
+        tap(app.buttons["종목 추가"])
+        openVariants("Plan", family: "plank")
+        toggleVariant(plank, expectedCount: 1)
+        toggleVariant(plank, expectedCount: 0)
+        toggleVariant(plank, expectedCount: 1)
+        tapEnabled(done)
+        waitUntilGone(done)
+        let queuedPlank = app.buttons["catalog-pending-remove-\(plank)"]
+        XCTAssertTrue(queuedPlank.waitForExistence(timeout: 10))
+        tap(app.buttons["catalog-reset"])
+        openVariants("Assisted Pull", family: "pull_up")
+        toggleVariant(pullUp, expectedCount: 2)
+        tapEnabled(done)
+        waitUntilGone(done)
+        XCTAssertTrue(queuedPlank.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["catalog-pending-remove-\(pullUp)"].waitForExistence(timeout: 10))
+        // check-typed-workout.py also checks the persisted IDs in the order selected here.
+        tapEnabled(app.buttons["exercise-picker-confirm"])
+        XCTAssertTrue(app.buttons["exercise-플랭크"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["exercise-어시스트 풀업"].waitForExistence(timeout: 15))
         tap(app.buttons["exercise-플랭크"])
         let seconds = app.textFields["시간(초)"]
         enterBodyWeight("45", into: seconds, in: app)

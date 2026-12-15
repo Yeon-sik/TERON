@@ -32,14 +32,18 @@ struct OrdinaryExerciseMetadata: Codable, Sendable {
 enum OrdinaryExerciseCatalog {
     struct Entry: Decodable {
         let name: String
+        let displayName: String
         let englishName: String
+        let familyID: String
+        let familyName: String
+        let familyEnglishName: String
         let metadata: OrdinaryExerciseMetadata
         let primaryPartID: String
         let equipmentVariant: String
         let aliases: [String]
+        let exactAliases: [String]
         let legacyIDs: [String]
         let setupVariants: [[String]]
-        var searchText: String { ([englishName] + aliases).joined(separator: " ") }
     }
 
     // Published IDs and legacy aliases resolve to one canonical exercise.

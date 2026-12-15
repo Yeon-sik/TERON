@@ -1,8 +1,26 @@
 """Package the Android runtime catalog's canonical presets and matching first frames for iOS."""
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
+
+
+def picker_display_name(entry, alias_loads):
+    # Mirror RuntimeExercisePreset.pickerDisplayName without changing persisted names.
+    name = entry["name"]
+    name_key = "".join(name.lower().split())
+    labels = {}
+    for alias in entry["aliases"]:
+        if not re.search("[가-힣]", alias):
+            continue
+        load = alias_loads.get(alias)
+        if load and load != entry["metadata"]["defaultLoadState"]:
+            continue
+        key = "".join(alias.lower().split())
+        if key != name_key:
+            labels.setdefault(key, alias)
+    return f"{name} ({' / '.join(labels.values())})" if labels else name
 
 
 def package(assets, destination):
@@ -14,11 +32,14 @@ def package(assets, destination):
     families = source["families"]
     merges = {item["canonicalPresetId"]: item for item in source["canonicalAliasMerges"]}
     legacy_ids = {}
+    alias_loads = {}
 
     def add(row, identifier, name, english, record_type):
         family = families[row["familyId"]]
         entry = {
-            "name": name, "englishName": english or "", "aliases": [], "legacyIDs": [], "setupVariants": [],
+            "name": name, "englishName": english or "", "legacyIDs": [], "setupVariants": [],
+            "familyID": row["familyId"], "familyName": family.get("nameKo") or family["nameEn"],
+            "familyEnglishName": family.get("nameEn") or "", "aliases": [], "exactAliases": [],
             "primaryPartID": row.get("primarySubPart") or "",
             "equipmentVariant": (row.get("legacyEquipment") if "legacyExerciseId" in row
                                  else row["variant"].get("equipment")) or "",
@@ -36,24 +57,33 @@ def package(assets, destination):
             continue
         identifier = row["canonicalPresetId"]
         merge = merges.get(identifier, {})
-        entry = entries.get(identifier) or add(row, identifier, merge.get("nameKo") or row["presetNameKo"],
-                                                row.get("presetNameEn"), row["legacyRecordType"])
-        entry["aliases"].extend([row.get("nameKo"), row.get("nameEn"), *merge.get("aliases", [])])
+        if identifier not in entries:
+            entry = add(row, identifier, merge.get("nameKo") or row["presetNameKo"],
+                        row.get("presetNameEn"), row["legacyRecordType"])
+            entry["aliases"].extend([row.get("nameKo"), row.get("nameEn"), entry["name"],
+                                     entry["englishName"], identifier, *merge.get("aliases", [])])
+        entry = entries[identifier]
         entry["legacyIDs"].append(row["legacyExerciseId"])
         entry["setupVariants"].append([row["familyId"], row["canonicalVariantKey"]])
         legacy_ids[row["legacyExerciseId"]] = identifier
     for row in source["approvedPresets"]:
         if row["presetId"] not in entries:
             entry = add(row, row["presetId"], row["nameKo"], row.get("nameEn"), row["recordType"])
-            entry["aliases"].extend(row.get("aliases", []))
+            entry["aliases"].extend([entry["name"], entry["englishName"], row["presetId"], *row.get("aliases", [])])
         entries[row["presetId"]]["setupVariants"].append([row["familyId"], row["canonicalVariantKey"]])
     for alias in source["searchPresetAliases"]:
         target = alias.get("targetPreset")
-        entry = entries.get(target) or entries.get(legacy_ids.get(target))
-        if entry:
-            entry["aliases"].append(alias["alias"])
+        identifier = target if target in entries else legacy_ids.get(target) or legacy_ids.get(alias.get("legacyId"))
+        if identifier in entries:
+            value = alias["alias"].strip()
+            entries[identifier]["aliases"].append(value)
+            entries[identifier]["exactAliases"].append(value)
+            if alias.get("defaultLoadState"):
+                alias_loads.setdefault(identifier, {})[value] = alias["defaultLoadState"]
     for identifier, entry in entries.items():
-        entry["aliases"] = sorted({alias for alias in entry["aliases"] if alias})
+        # Preserve the Android LinkedHashSet order for Korean labels.
+        entry["aliases"] = list(dict.fromkeys(a.strip() for a in entry["aliases"] if a and a.strip()))
+        entry["displayName"] = picker_display_name(entry, alias_loads.get(identifier, {}))
         frames = next((images[key]["frames"] for key in [identifier, *entry["legacyIDs"]]
                        if images.get(key, {}).get("frames")), [])
         if frames:
