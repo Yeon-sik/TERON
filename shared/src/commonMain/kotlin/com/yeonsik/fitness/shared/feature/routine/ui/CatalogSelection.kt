@@ -23,11 +23,25 @@ data class CatalogChoice(
     val bodyPartId: String = "",
     val primaryPartId: String = "",
     val primaryPartLabel: String = "",
-    val equipmentVariant: String = ""
+    val equipmentVariant: String = "",
+    val familyId: String = id,
+    val familyName: String = name,
+    val familyEnglishName: String = "",
+    val aliases: List<String> = emptyList(),
+    val exactAliases: List<String> = emptyList()
 )
 
 fun canQueueCatalogChoice(id: String, pendingIds: List<String>): Boolean =
     id.isNotBlank() && id !in pendingIds
+
+internal fun toggleCatalogChoice(
+    pending: List<CatalogChoice>, choice: CatalogChoice, singleSelection: Boolean
+): List<CatalogChoice> = when {
+    choice.id.isBlank() -> pending
+    singleSelection -> listOf(choice)
+    pending.any { it.id == choice.id } -> pending.filterNot { it.id == choice.id }
+    else -> pending + choice
+}
 
 @Composable
 fun CatalogSelectionButton(title: String, actionLabel: String, enabled: Boolean, selected: Boolean,

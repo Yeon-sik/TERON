@@ -227,6 +227,10 @@ public final class RuntimeExerciseCatalog {
         return presetForExactName(name);
     }
 
+    boolean isExplicitSearchAlias(String alias, String presetId) {
+        return presetId.equals(searchAliasTargets.get(RuntimeExercisePicker.normalize(alias)));
+    }
+
     public int familyCount() {
         return families.size();
     }
