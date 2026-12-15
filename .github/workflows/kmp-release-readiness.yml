@@ -13,7 +13,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  android-target:
+    name: Select Android test target
+    runs-on: ubuntu-24.04
+    outputs:
+      physical: ${{ steps.target.outputs.physical }}
+    steps:
+      - id: target
+        # Keep device-check PRs and their standard merge commits on the same hardware policy.
+        env:
+          PHYSICAL: >-
+            ${{ (github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')) ||
+                (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+                 startsWith(github.head_ref, 'feat/device-checks-ios-')) ||
+                (github.event_name == 'push' && github.ref_name == 'main' &&
+                 startsWith(github.event.head_commit.message, 'Merge pull request #') &&
+                 contains(github.event.head_commit.message, format(' from {0}/feat/device-checks-ios-', github.repository_owner))) }}
+        run: echo "physical=$PHYSICAL" >> "$GITHUB_OUTPUT"
+
   android-kmp:
+    needs: android-target
+    outputs:
+      exports: ${{ steps.exports.outputs.artifact-id }}
     name: Android and shared gates
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -55,9 +76,9 @@ jobs:
             exit 1
           fi
 
-      # A device-check push produces isolated artifacts. PRs retain the full release gates.
+      # Physical runs produce isolated APKs for the connected Android device.
       - name: Build isolated physical-device APKs
-        if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
+        if: needs.android-target.outputs.physical == 'true'
         run: |
           bash scripts/cloud/setup.sh
           ./gradlew --no-daemon --max-workers=2 --console=plain -PfitnessDeviceChecks=true \
@@ -69,7 +90,7 @@ jobs:
           sha256sum *.apk > SHA256SUMS
 
       - name: Upload physical-device APKs
-        if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
+        if: needs.android-target.outputs.physical == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: fitness-android-device-checks
@@ -78,7 +99,7 @@ jobs:
           retention-days: 7
 
       - name: Run host tests and lint for the device build
-        if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
+        if: needs.android-target.outputs.physical == 'true'
         run: |
           npm ci --prefix supabase/nutrition/integration --no-audit --no-fund
           node --test --test-concurrency=1 scripts/tests/fitness-ai-summary.test.mjs \
@@ -88,21 +109,21 @@ jobs:
             :shared:testAndroid :app:testDebugUnitTest :app:lintDebug
 
       - name: Run shared and Android verification gates
-        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
+        if: needs.android-target.outputs.physical == 'false'
         run: |
           bash -n scripts/cloud/setup.sh scripts/cloud/verify.sh
           bash scripts/cloud/setup.sh
           bash scripts/cloud/verify.sh
 
       - name: Enable KVM for the export fixture
-        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
+        if: needs.android-target.outputs.physical == 'false'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       - name: Export synthetic Android workouts for the iPhone migration tests
-        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
+        if: needs.android-target.outputs.physical == 'false'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -112,7 +133,8 @@ jobs:
           script: python3 scripts/cloud/export-workout-import-fixtures.py "$(adb get-serialno)" --install
 
       - name: Keep the Android workout exports
-        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
+        id: exports
+        if: needs.android-target.outputs.physical == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: android-workout-exports
@@ -132,7 +154,8 @@ jobs:
           if-no-files-found: ignore
 
   android-instrumented:
-    if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
+    needs: android-target
+    if: needs.android-target.outputs.physical == 'false'
     name: Android core instrumentation (emulator)
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -211,7 +234,10 @@ jobs:
     outputs:
       ordinary-artifact: ${{ steps.ordinary.outputs.artifact-id }}
     needs: android-kmp
-    if: ${{ !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')) }}
+    # Physical Android checks use the checked-in fixtures for iOS import tests.
+    if: >-
+      !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-') ||
+      startsWith(github.ref_name, 'feat/device-checks-ios-'))
     runs-on: macos-26
     timeout-minutes: 100
     env:
@@ -235,14 +261,14 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Fetch this run's synthetic Android exports
-        if: needs.android-kmp.result == 'success'
+        if: needs.android-kmp.outputs.exports != ''
         uses: actions/download-artifact@v4
         with:
           name: android-workout-exports
           path: build/android-export
 
       - name: Supply the Android files to XCTest
-        if: needs.android-kmp.result == 'success'
+        if: needs.android-kmp.outputs.exports != ''
         run: cp build/android-export/android-{workout,cardio}-{backup,transfer-v2}.json iosApp/iosAppTests/Fixtures/
 
       - name: List available simulator devices
