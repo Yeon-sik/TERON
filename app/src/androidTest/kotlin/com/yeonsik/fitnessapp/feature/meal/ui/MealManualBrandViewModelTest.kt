@@ -44,6 +44,19 @@ class MealManualBrandViewModelTest {
         main { assertFalse(state(vm).manualFoodEntry); assertEquals(1, state(vm).foodItems.size) }
     }
 
+    @Test fun missingActiveNutritionOwnerCannotWriteManualFood() {
+        val vm = open()
+        main {
+            vm.updateManualFood(validDraft("직접 입력"))
+            catalog.active = false
+            vm.saveManualFood(owner)
+            assertFalse(state(vm).saving)
+            assertTrue(state(vm).manualFoodEntry)
+            assertNotNull(state(vm).error)
+            assertNull(catalog.savedInput)
+        }
+    }
+
     @Test fun aliasMatchRequiresSelectionAndInitialCreationStoresCanonicalSnapshot() {
         brands.reply = { listOf(row) }
         val vm = open()
@@ -210,8 +223,10 @@ class MealManualBrandViewModelTest {
         T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> call(method.name) } as T
     private class Catalog : NutritionCatalogRepositoryApi {
         @Volatile var owner = "nutrition-owner"
+        @Volatile var active = true
         @Volatile var savedInput: NutritionFoodInput? = null
         override fun currentOwnerId() = owner
+        override fun activeOwnerId() = owner.takeIf { active }
         override fun searchFoods(query: String) = emptyList<NutritionFood>()
         override fun findFoodById(foodId: String): NutritionFood? = null
         override fun saveManualFoodInput(scope: AccountScope, input: NutritionFoodInput): NutritionFood {

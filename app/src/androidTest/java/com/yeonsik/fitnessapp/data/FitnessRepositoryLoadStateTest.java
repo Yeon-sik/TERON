@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit;
 
 import android.content.ContentValues;
@@ -44,9 +46,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void storesLoadStateOnEachSetAndCalculatesOnlyExternalOrAddedVolume() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Load state", "strength", "", "", ""
             );
@@ -103,7 +105,7 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals(0d, set.addedWeightKg, 0.001d);
             assertEquals(0d, repository.sessionMetrics(recordId).totalVolumeKg, 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -111,9 +113,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void pullUpLoadStateTransitionKeepsRepsSeparateFromAddedWeight() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Pull-up load state", "strength", "", "", ""
             );
@@ -163,7 +165,7 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals(8, set.actualReps);
             assertEquals(0d, set.addedWeightKg, 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -171,9 +173,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void rejectsDisallowedStatesAndIncompleteCompletedLoad() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Load state", "strength", "", "", ""
             );
@@ -201,7 +203,7 @@ public final class FitnessRepositoryLoadStateTest {
                     )
             ));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -209,9 +211,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void rejectsZeroAddedWeightAndDefaultsImplicitZeroToBodyweight() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Load state", "strength", "", "", ""
             );
@@ -242,7 +244,7 @@ public final class FitnessRepositoryLoadStateTest {
                     repository.setsForExercise(exerciseId).get(0).loadState
             );
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -250,9 +252,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void persistsExternalAssistedAndBandResistedStatesPerSet() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Load state", "strength", "", "", ""
             );
@@ -315,7 +317,7 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals(0d, band.addedWeightKg, 0.001d);
             assertEquals(320d, repository.sessionMetrics(recordId).totalVolumeKg, 0.001d);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -323,9 +325,10 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void preservesInputMassUnitsAndClearsProvenanceWhenLoadIsDiscarded() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String recordId = repository.createSession(
                     "2026-09-05", "Input units", "strength", "", "", ""
             );
@@ -413,17 +416,17 @@ public final class FitnessRepositoryLoadStateTest {
             assertNull(reset.inputLoadUnit);
             assertEquals(0d, reset.addedWeightKg, 0d);
             assertNull(scalarNullable(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT input_load_value FROM workout_sets WHERE id = ?",
                     added.id
             ));
             assertNull(scalarNullable(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT input_load_unit FROM workout_sets WHERE id = ?",
                     added.id
             ));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -431,9 +434,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void persistsApprovedPresetIdentityAndRestoresFromSavedSnapshot() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Approved preset", "strength", "", "", ""
             );
@@ -464,7 +467,7 @@ public final class FitnessRepositoryLoadStateTest {
 
             ContentValues legacySnapshotRead = new ContentValues();
             legacySnapshotRead.put("exercise_id", "runtime-id-no-longer-present");
-            helper.getWritableDatabase().update(
+            FitnessDatabaseConnection.fromRoom(room).update(
                     "workout_exercises",
                     legacySnapshotRead,
                     "id = ?",
@@ -486,7 +489,7 @@ public final class FitnessRepositoryLoadStateTest {
                     restored.familyIdentity.visualVariantKey
             );
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -494,9 +497,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void keepsCanonicalAliasRowsInOneHistoryAndPerformanceBucket() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String previousRecordId = repository.createSession(
                     "2026-08-29", "Previous", "strength", "", "", ""
             );
@@ -519,7 +522,7 @@ public final class FitnessRepositoryLoadStateTest {
             oldAlias.putNull("preset_id");
             oldAlias.putNull("canonical_variant_key");
             oldAlias.putNull("visual_variant_key");
-            helper.getWritableDatabase().update(
+            FitnessDatabaseConnection.fromRoom(room).update(
                     "workout_exercises",
                     oldAlias,
                     "id = ?",
@@ -539,7 +542,7 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals(200d, bests.bestSessionVolumeKg, 0.001d);
             assertEquals(1, bests.sessionCount);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -547,10 +550,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void preservesRuntimeSubPartWhenSavingAReusableRoutine() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             RuntimeExercisePreset preset = repository.familyCatalog()
                     .runtimeCatalog()
                     .presetForStorageExerciseId("back_bodyweight_pull_up");
@@ -569,7 +571,6 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals("pull_up", exercises.get(0).familyIdentity.familyId);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -577,9 +578,9 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void replacesWorkoutExerciseAndKeepsExistingSetProgress() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
             String recordId = repository.createSession(
                     "2026-08-30", "Replace exercise", "strength", "", "", ""
             );
@@ -656,7 +657,7 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals("back_machine_assisted_pull_up",
                     repository.sessionExerciseEntries(recordId).get(0).exerciseId);
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -664,9 +665,10 @@ public final class FitnessRepositoryLoadStateTest {
     @Test
     public void readsLegacyNullLoadStateWithoutRewritingTheHistoricalRow() {
         IsolatedDatabaseContext context = isolatedContext();
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
+        FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
-            FitnessRepository repository = new FitnessRepository(helper, USER_ID);
+            FitnessRepository repository = new FitnessRepository(room, context, USER_ID);
+            FitnessDatabaseConnection database = FitnessDatabaseConnection.fromRoom(room);
             String recordId = repository.createSession(
                     "2026-08-30", "Legacy load state", "strength", "", "", ""
             );
@@ -689,7 +691,7 @@ public final class FitnessRepositoryLoadStateTest {
             legacy.put("target_reps", 4);
             legacy.put("volume_kg", 28d);
             legacy.put("is_completed", 1);
-            helper.getWritableDatabase().update(
+            database.update(
                     "workout_sets",
                     legacy,
                     "id = ?",
@@ -701,12 +703,12 @@ public final class FitnessRepositoryLoadStateTest {
             assertEquals(7d, read.addedWeightKg, 0.001d);
             assertEquals(0d, read.weightKg, 0.001d);
             assertNull(scalarNullable(
-                    helper.getReadableDatabase(),
+                    database,
                     "SELECT load_state FROM workout_sets WHERE id = ?",
                     setId
             ));
         } finally {
-            helper.close();
+            room.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -743,7 +745,7 @@ public final class FitnessRepositoryLoadStateTest {
         return context;
     }
 
-    private static String scalarNullable(SQLiteDatabase database, String sql, String argument) {
+    private static String scalarNullable(FitnessDatabaseConnection database, String sql, String argument) {
         try (Cursor cursor = database.rawQuery(sql, new String[]{argument})) {
             if (!cursor.moveToFirst() || cursor.isNull(0)) {
                 return null;

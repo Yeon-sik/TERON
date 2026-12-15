@@ -3,7 +3,13 @@ package com.yeonsik.fitnessapp.feature.workout.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
@@ -30,6 +36,7 @@ import com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSessionUiState
 import com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSummaryScreen
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase
 import com.yeonsik.fitnessapp.core.ui.FitnessComposeTheme
+import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 import com.yeonsik.fitnessapp.exercise.ExerciseFamilyCatalog
 import com.yeonsik.fitnessapp.exercise.ExerciseMasterAdapter
 import com.yeonsik.fitnessapp.feature.routine.data.RoutineRepository
@@ -125,7 +132,12 @@ class OrdinaryWorkoutParityTest {
                 val capture = arguments.getString("captureSummary") == "true"
                 compose.setContent {
                     FitnessComposeTheme(dark = capture && arguments.getString("captureSummaryTheme") == "dark") {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Column(
+                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                                .systemBarsPadding().verticalScroll(rememberScrollState())
+                                .padding(horizontal = FitnessSpacing.page, vertical = FitnessSpacing.gap),
+                            verticalArrangement = Arrangement.spacedBy(FitnessSpacing.gap)
+                        ) {
                             WorkoutSummaryScreen(WorkoutSessionUiState.Ready(owner.ownerId, session), owner.ownerId,
                                 MassUnit.LB, onBack = {}, onExercise = {}, onRecords = { recordsOpened = true },
                                 recordWatch = {})

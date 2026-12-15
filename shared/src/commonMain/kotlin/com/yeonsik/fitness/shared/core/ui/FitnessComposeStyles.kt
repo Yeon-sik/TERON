@@ -22,7 +22,7 @@ object FitnessComposeTokens {
     const val HERO_RADIUS_DP = 24
     const val HERO_PADDING_DP = 24
     const val COLOR_WARNING = 0xFF8A5A00.toInt()
-    const val COLOR_POSITIVE = 0xFF2E7D5B.toInt()
+    const val COLOR_POSITIVE = 0xFF216B4B.toInt()
     const val COLOR_D_WARNING = 0xFFFFCA68.toInt()
     const val COLOR_D_POSITIVE = 0xFF69D39E.toInt()
     const val COLOR_D_SURFACE = 0xFF1C1E22.toInt()
@@ -33,8 +33,8 @@ object FitnessComposeTokens {
     const val COLOR_SUBTLE = 0xFFEEEFF2.toInt()
     const val COLOR_D_TEXT = 0xFFF5F5F7.toInt()
     const val COLOR_TEXT = 0xFF1C1C1E.toInt()
-    const val COLOR_D_MUTED = 0xFFADB0B8.toInt()
-    const val COLOR_MUTED = 0xFF686C75.toInt()
+    const val COLOR_D_MUTED = 0xFFBCC3CC.toInt()
+    const val COLOR_MUTED = 0xFF555D6B.toInt()
     const val COLOR_D_BORDER = 0xFF393D45.toInt()
     const val COLOR_BORDER = 0xFFE1E3E8.toInt()
     const val COLOR_D_BLUE_INK = 0xFFD9F0FF.toInt()
@@ -44,7 +44,7 @@ object FitnessComposeTokens {
     const val COLOR_BRAND_BLUE = 0xFF38BDF8.toInt()
     const val COLOR_D_ON_PASTEL_BLUE = 0xFF0E2938.toInt()
     const val COLOR_D_NEGATIVE = 0xFFFF8A80.toInt()
-    const val COLOR_NEGATIVE = 0xFFC0453E.toInt()
+    const val COLOR_NEGATIVE = 0xFFB33734.toInt()
     const val INPUT_RADIUS_DP = 14
     const val BUTTON_RADIUS_DP = 14
     const val CARD_RADIUS_DP = 20
@@ -93,9 +93,9 @@ fun fitnessTypography(platformStyle: PlatformTextStyle? = null): Typography {
         displaySmall = type(32, 40, FontWeight.SemiBold), headlineLarge = type(30, 38, FontWeight.SemiBold),
         headlineMedium = type(28, 36, FontWeight.SemiBold), headlineSmall = type(24, 32, FontWeight.SemiBold),
         titleLarge = type(20, 28, FontWeight.SemiBold), titleMedium = type(17, 24, FontWeight.SemiBold),
-        titleSmall = type(14, 20, FontWeight.SemiBold), bodyLarge = type(16, 24),
-        bodyMedium = type(14, 22), bodySmall = type(12, 18), labelLarge = type(14, 20, FontWeight.SemiBold),
-        labelMedium = type(12, 18, FontWeight.Medium), labelSmall = type(11, 16, FontWeight.Medium)
+        titleSmall = type(15, 22, FontWeight.SemiBold), bodyLarge = type(16, 24),
+        bodyMedium = type(15, 23), bodySmall = type(14, 21), labelLarge = type(14, 20, FontWeight.SemiBold),
+        labelMedium = type(13, 19, FontWeight.Medium), labelSmall = type(12, 17, FontWeight.Medium)
     )
 }
 

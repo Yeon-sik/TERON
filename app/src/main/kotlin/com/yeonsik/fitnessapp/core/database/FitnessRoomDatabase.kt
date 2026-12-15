@@ -1993,14 +1993,14 @@ interface NutritionRoomDao {
 
     @Query(
         "SELECT * FROM nutrition_foods WHERE owner_id IS NULL AND visibility='public' " +
-            "AND kind=:kind AND id LIKE :idPattern " +
+            "AND deleted_at IS NULL AND kind=:kind AND id IN (:curatedIds) " +
             "AND ((source_type=:sourceType AND source_reference LIKE :sourceReferencePattern) " +
             "OR (source_type=:riceSourceType AND source_reference=:riceSourceReference)) " +
             "ORDER BY brand COLLATE NOCASE ASC, name COLLATE NOCASE ASC"
     )
     fun verifiedFoods(
         kind: String,
-        idPattern: String,
+        curatedIds: List<String>,
         sourceType: String,
         sourceReferencePattern: String,
         riceSourceType: String,

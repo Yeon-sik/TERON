@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,7 +71,6 @@ import java.time.YearMonth
 import java.text.NumberFormat
 import java.util.Locale
 
-private val recordsLoadingMessages = listOf("기록을 불러오는 중")
 interface RecordsScreenActions {
     fun selectDate(date: String)
     fun previousMonth()
@@ -192,10 +193,9 @@ internal fun RecordsScreen(
 
 @Composable
 private fun RecordsCalendarLoading() {
-    val message = recordsLoadingMessages.first()
+    val message = "기록을 불러오는 중"
     Column(
         modifier = Modifier.fillMaxWidth()
-            .semantics { stateDescription = message }
             .testTag("records-calendar-loading-content"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -203,6 +203,10 @@ private fun RecordsCalendarLoading() {
         Spacer(Modifier.height(FitnessSpacing.gap))
         Text(
             message,
+            modifier = Modifier.semantics {
+                contentDescription = message
+                liveRegion = LiveRegionMode.Polite
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -269,9 +273,8 @@ private fun RecordsCalendar(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontSize = 8.sp,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -468,7 +471,7 @@ private fun RecordsMealSummaryDialog(meal: MealReadSummary, onDismiss: () -> Uni
                 )
                 RecordsMealInfoRow("먹은 시각", meal.mealTime.ifBlank { "시간 미기록" }, "time")
                 if (meal.nutritionStatus == "estimated") {
-                    Text("추정 영양 정보", style = MaterialTheme.typography.labelSmall,
+                    Text("추정 영양 정보", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 RecordsMealInfoRow("칼로리", if (nutritionRecorded) "${meal.calories} kcal" else "미기록", "calories")

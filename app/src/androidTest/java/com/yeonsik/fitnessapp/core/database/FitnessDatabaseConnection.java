@@ -7,15 +7,13 @@ import android.database.sqlite.SQLiteDatabase;
 import androidx.sqlite.db.SimpleSQLiteQuery;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-import com.yeonsik.fitnessapp.data.FitnessDatabaseHelper;
 import com.yeonsik.fitnessapp.data.VerifiedFoodCatalogSeed;
 
 /**
  * Test-only SQL compatibility surface backed by the one Room-owned connection.
  *
  * <p>Repositories still use their established SQL and transaction boundaries while DAO migration
- * proceeds incrementally. The legacy constructor exists only for old tests and migration tooling;
- * application code must use Room repositories and DAOs.</p>
+ * proceeds incrementally. Never open another file through the application context.</p>
  */
 public final class FitnessDatabaseConnection {
     private final SupportSQLiteDatabase database;
@@ -46,32 +44,6 @@ public final class FitnessDatabaseConnection {
         return new FitnessDatabaseConnection(
                 roomDatabase.getOpenHelper().getWritableDatabase(),
                 context == null ? null : context.getApplicationContext()
-        );
-    }
-
-    /** Compatibility bridge for existing repository tests; never used by production assembly. */
-    public static FitnessDatabaseConnection fromLegacy(FitnessDatabaseHelper helper) {
-        if (helper == null) {
-            throw new IllegalArgumentException("FitnessDatabaseHelper is required.");
-        }
-        // Compatibility-only path for pre-Room tests/callers: let the historical helper create
-        // and upgrade the file before attaching the SQL facade. Production code never calls this.
-        helper.getWritableDatabase();
-        return new FitnessDatabaseConnection(
-                new androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
-                        .create(androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(
-                                helper.applicationContext())
-                                .name(FitnessDatabaseContract.NAME)
-                                .callback(new androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(
-                                        FitnessDatabaseHelper.DATABASE_VERSION) {
-                                    @Override public void onConfigure(SupportSQLiteDatabase db) { }
-                                    @Override public void onCreate(SupportSQLiteDatabase db) { }
-                                    @Override public void onUpgrade(SupportSQLiteDatabase db, int oldVersion, int newVersion) { }
-                                    @Override public void onDowngrade(SupportSQLiteDatabase db, int oldVersion, int newVersion) { }
-                                    @Override public void onOpen(SupportSQLiteDatabase db) { }
-                                }).build())
-                        .getWritableDatabase(),
-                helper.applicationContext()
         );
     }
 

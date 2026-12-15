@@ -52,23 +52,22 @@ export async function readFitnessSummary(request, { project, publicKey, fetcher 
     url.searchParams.append('date', 'lte.' + input.to);
     const byDate = new Map();
     const total = emptySummary();
-    let previous;
+    const seenIds = new Set();
     for (;;) {
       const response = await fetcher(url, { headers, redirect: 'error' });
       if (!response.ok) return json({ error: 'Completed workout summaries unavailable' }, 502);
       const rows = await response.json();
-      if (!Array.isArray(rows)) throw Error('invalid page');
+      if (!Array.isArray(rows) || rows.length > 100) throw Error('invalid page');
       if (!rows.length) break;
       for (const row of rows) {
-        if (typeof row.id !== 'string' || !row.id || !Number.isFinite(epochDay(row.date)) ||
+        if (typeof row.id !== 'string' || !row.id.trim() || seenIds.has(row.id) || !Number.isFinite(epochDay(row.date)) ||
             row.date < input.from || row.date > input.to) throw Error('invalid summary');
+        seenIds.add(row.id);
         if (!byDate.has(row.date)) byDate.set(row.date, emptySummary());
         add(byDate.get(row.date), row);
         add(total, row);
       }
       const last = rows.at(-1).id;
-      if (last === previous) throw Error('invalid cursor');
-      previous = last;
       url.searchParams.set('id', 'gt.' + last);
     }
     return json({ version: 1, source: 'fitness_summary_projection_v2', from: input.from, to: input.to, total,

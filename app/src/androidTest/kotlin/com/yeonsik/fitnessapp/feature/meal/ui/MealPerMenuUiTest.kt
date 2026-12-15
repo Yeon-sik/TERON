@@ -137,7 +137,7 @@ class MealPerMenuUiTest {
             else -> { onAction(method.name, args); null }
         } } as MealScreenActions
     private fun assertTotal(value: String) = compose.onNode(hasText(value) and hasAnyAncestor(hasTestTag("meal-entry-totals")))
-        .assertIsDisplayed()
+        .revealMealFooter()
     private fun savePreview(name: String) {
         val folder = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir("codex-meal-review")!!
         folder.mkdirs()

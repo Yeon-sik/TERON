@@ -26,7 +26,8 @@ public final class SupabaseAuthErrors {
         if (error instanceof SocketTimeoutException) return "로그인 응답이 지연되었습니다. 잠시 후 다시 시도하세요.";
         if (error instanceof UnknownHostException) return "DB 주소에 연결하지 못했습니다. URL과 네트워크를 확인하세요.";
         if (error instanceof SSLException) return "DB의 보안 연결을 확인하지 못했습니다. HTTPS 주소를 확인하세요.";
-        if ("DB 연결이 변경되었습니다. 새 연결에서 다시 로그인하세요.".equals(error.getMessage())) {
+        if ("DB 연결이 변경되었습니다. 새 연결에서 다시 로그인하세요.".equals(error.getMessage())
+                || "계정 상태가 변경되었습니다. 현재 계정을 확인하고 다시 시도하세요.".equals(error.getMessage())) {
             return error.getMessage();
         }
         if (error instanceof IllegalStateException) {

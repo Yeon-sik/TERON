@@ -15,7 +15,7 @@ internal fun PriceTraceBrandSnapshot(selection: PriceTraceBrandSelection) {
         selection.parentBrandId == null -> "직접 상위 브랜드 없음"
         selection.parentCanonicalName != null -> "상위 브랜드 · ${selection.parentCanonicalName}"
         else -> "상위 브랜드 이름 미확인"
-    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -27,7 +27,7 @@ internal fun PriceTraceBrandPicker(state: NutritionEditorState, actions: Nutriti
         subtitle = state.editingBrandFood?.let { "PriceTrace · ${it.displayName()}" } ?: "PriceTrace 공개 카탈로그에서 직접 선택하세요") {
         selected?.let {
             PriceTraceBrandSnapshot(it)
-            Text("선택할 때 저장한 이름입니다.", style = MaterialTheme.typography.bodySmall,
+            Text("선택할 때 저장한 이름입니다.", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(actions::clearBrand, enabled = !state.saving, colors = textColors) { Text("브랜드 연결 해제") }
         }
@@ -41,7 +41,7 @@ internal fun PriceTraceBrandPicker(state: NutritionEditorState, actions: Nutriti
         if (search.searched && !search.loading && search.error == null && search.rows.isEmpty()) {
             Text("검색 결과가 없습니다. 다른 이름이나 별칭으로 검색하세요.")
             if (selected != null) Text("현재 PriceTrace 공개 카탈로그에서 확인되지 않음 · 저장된 연결은 유지됩니다.",
-                style = MaterialTheme.typography.bodySmall)
+                style = MaterialTheme.typography.bodyMedium)
         }
         search.rows.forEach { row ->
             NutritionFormSection(row.selection.canonicalName, Modifier.fillMaxWidth()) {
@@ -62,6 +62,6 @@ internal fun PriceTraceBrandMatchContext(row: PriceTraceBrandRow) {
         Text("상위 브랜드 · ${row.selection.parentCanonicalName ?: "이름 미확인"}",
             style = MaterialTheme.typography.bodyMedium)
     }
-    if (row.matchKind == "alias") Text("별칭 · ${row.matchedName}", style = MaterialTheme.typography.bodySmall,
+    if (row.matchKind == "alias") Text("별칭 · ${row.matchedName}", style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

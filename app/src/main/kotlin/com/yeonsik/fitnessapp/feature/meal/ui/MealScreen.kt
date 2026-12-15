@@ -223,7 +223,7 @@ internal fun MealScreen(
             Modifier.fillMaxWidth().heightIn(min = FitnessSpacing.touch),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(
+            AppTextButton(
                 onClick = { actions.selectDate(selectedDate.minusDays(1).toString()) },
                 modifier = Modifier
                     .heightIn(min = FitnessSpacing.touch)
@@ -241,14 +241,14 @@ internal fun MealScreen(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            TextButton(
+            AppTextButton(
                 onClick = { actions.selectDate(selectedDate.plusDays(1).toString()) },
                 modifier = Modifier
                     .heightIn(min = FitnessSpacing.touch)
                     .semantics { contentDescription = "다음 날짜" },
                 enabled = selectedDate.isBefore(LocalDate.now()) && editor?.saving != true
             ) { Text("›", style = MaterialTheme.typography.titleLarge) }
-            TextButton(
+            AppTextButton(
                 onClick = { actions.selectDate(LocalDate.now().toString()) },
                 enabled = !selectedDate.isEqual(LocalDate.now()) && editor?.saving != true,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "오늘로 이동" }
@@ -312,7 +312,7 @@ internal fun MealScreen(
     }
     Spacer(Modifier.height(AppSpacing.gap))
     if (editor?.editing != true) {
-        editor?.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        editor?.notice?.let { Text(it, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         editor?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val hasDraft = editor?.let(::hasMealRegistrationDraft) == true
         MealInputNotice(
@@ -330,7 +330,7 @@ internal fun MealScreen(
             ?: nutritionPublicationState.error ?: nutritionPublicationState.notice
         publicationMessage?.let {
             Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (nutritionPublicationState.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -347,7 +347,7 @@ internal fun MealScreen(
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("기록한 식단", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold)
-        Text(snapshot?.today ?: today, style = MaterialTheme.typography.bodySmall,
+        Text(snapshot?.today ?: today, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val recordActionsEnabled = currentReady != null && editor != null &&
@@ -375,7 +375,7 @@ internal fun MealScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${meal.calories} kcal · 단백질 ${meal.proteinGrams} g",
                                 style = MaterialTheme.typography.bodyMedium)
-                            TextButton(
+                            AppTextButton(
                                 onClick = { actions.viewMealDetail(meal.id) },
                                 modifier = Modifier.fillMaxWidth().testTag("meal-record-detail-${meal.id}"),
                                 enabled = recordActionsEnabled
@@ -436,7 +436,7 @@ internal fun MealScreen(
             title = { Text("식단 기록 삭제") },
             text = { Text("${deleteTarget.previewTitle} 기록을 삭제할까요?") },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = {
                         deleteTargetId = null
                         actions.deleteMeal(deleteTarget.id)
@@ -445,7 +445,7 @@ internal fun MealScreen(
                 ) { Text("삭제") }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTargetId = null }) { Text("취소") }
+                AppTextButton(onClick = { deleteTargetId = null }) { Text("취소") }
             }
         )
     }
@@ -526,7 +526,7 @@ internal fun mealMacroGramsText(value: String): String = when {
 @Composable
 internal fun MealSecondaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Text("$label $value", modifier.testTag("meal-secondary-$label"),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 @Composable
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -551,7 +551,7 @@ internal fun FoodMealEditor(actions: MealScreenActions, editor: MealUiState.Read
                 actions::saveManualFood, actions::closeManualFood, editor.saving, editor.error,
                 editor.manualBrandSearch, actions::selectManualFoodBrand, actions::moreManualFoodBrands, actions::retryManualFoodBrands,
                 onSearchProduct = actions::openProductRegistration)
-        } else MealCatalogSearch(actions, editor, Modifier.fillMaxWidth(), onReviewFood)
+        }
     }
 }
 
@@ -617,7 +617,7 @@ internal fun DiningOutEditor(
             }
             MealNutritionField(draft.sodium, actions::updateSodium, "나트륨", "mg", Modifier.fillMaxWidth(), !editor.saving, required = false)
         }
-        editor.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        editor.notice?.let { Text(it, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         saveHint?.let { MealInputNotice(it) }
         AppOutlinedButton(
             onClick = actions::saveReusableDiningOutMenu,
@@ -759,10 +759,10 @@ internal fun DiningProposalControls(state: NutritionPublicationUiState, priceTra
         AlertDialog(onDismissRequest = { if (!busy) publishConfirmation = false },
             title = { Text("승인된 메뉴에 공개 연결") },
             text = { Text("${food.displayName()}의 추정 영양정보를 승인된 PT 메뉴에 공개합니다. 식사 기록은 공개되지 않습니다.") },
-            confirmButton = { TextButton(enabled = enabled, onClick = {
+            confirmButton = { AppTextButton(enabled = enabled, onClick = {
                 actions.publishApprovedDiningProposal(); publishConfirmation = false
             }) { Text("공개 연결") } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { publishConfirmation = false }) { Text("취소") } })
+            dismissButton = { AppTextButton(enabled = !busy, onClick = { publishConfirmation = false }) { Text("취소") } })
     }
 }
 
@@ -810,10 +810,10 @@ private fun DiningProposalConfirmation(food: NutritionFood, target: DiningPropos
                 }
             }
         },
-        confirmButton = { TextButton(enabled = !busy && (target.previous == null || reconfirmed)
+        confirmButton = { AppTextButton(enabled = !busy && (target.previous == null || reconfirmed)
             && (if (target.merchant) name.isNotBlank() else menuName.isNotBlank()),
             onClick = { onSubmit(com.yeonsik.fitnessapp.integration.nutrition.DiningMerchantFacts(
                 name, branch, address, phone, businessNumber), menuName, reconfirmed) }) {
                 Text(if (target.previous == null) "확인한 정보로 PT에 등록 제안" else "수정·재확인한 정보로 재제출") } },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("취소") } })
+        dismissButton = { AppTextButton(enabled = !busy, onClick = onDismiss) { Text("취소") } })
 }

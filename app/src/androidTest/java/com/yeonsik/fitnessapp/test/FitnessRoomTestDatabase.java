@@ -1,6 +1,7 @@
 package com.yeonsik.fitnessapp.test;
 
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.database.sqlite.SQLiteDatabase;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.BufferedReader;
@@ -23,12 +24,21 @@ public final class FitnessRoomTestDatabase {
         if (context == null) {
             throw new IllegalArgumentException("Test database context is required.");
         }
+        Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        if (target.getDatabasePath(FitnessDatabaseContract.NAME)
+                .equals(context.getDatabasePath(FitnessDatabaseContract.NAME))) {
+            throw new IllegalArgumentException("Room tests require an isolated database path.");
+        }
+        // Keep a fixture's prefixed filename even when a library requests the application context.
+        Context isolated = new ContextWrapper(context) {
+            @Override public Context getApplicationContext() { return this; }
+        };
         return Room.databaseBuilder(
-                        context,
+                        isolated,
                         FitnessRoomDatabase.class,
                         FitnessDatabaseContract.NAME
                 )
-                .addMigrations(FitnessRoomMigrations.all(context))
+                .addMigrations(FitnessRoomMigrations.all(isolated))
                 .build();
     }
 

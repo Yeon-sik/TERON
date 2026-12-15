@@ -208,7 +208,6 @@ final class WorkoutFlowTests: XCTestCase {
         func append(_ search: String, _ name: String, _ preset: String) {
             tap(app.buttons["종목 추가"])
             searchCatalog(search, in: app)
-            assertFieldValue(search, in: app.textFields["종목 검색"])
             waitUntilGone(app.keyboards.firstMatch)
             let option = app.buttons["catalog-select-\(preset)"]
             let queued = app.buttons["catalog-pending-remove-\(preset)"]
@@ -273,7 +272,25 @@ final class WorkoutFlowTests: XCTestCase {
 
     @MainActor
     private func searchCatalog(_ query: String, in app: XCUIApplication) {
-        enter(query + "\n", into: app.textFields["종목 검색"])
+        let field = app.textFields["종목 검색"]
+        guard field.waitForExistence(timeout: 15) else {
+            XCTFail("Catalog search field missing\n\(app.debugDescription)")
+            return
+        }
+        // XCTest can expose the embedded UITextField's frame without a hit point.
+        // Require a real tap and keyboard focus before sending any input.
+        if field.isHittable {
+            field.tap()
+        } else {
+            print("Catalog search: tapping visible field center at \(field.frame)")
+            screenCenter(of: field, in: app).tap()
+        }
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
+            XCTFail("Catalog search did not receive focus\n\(app.debugDescription)")
+            return
+        }
+        field.typeText(query + "\n")
+        assertFieldValue(query, in: field)
         tap(app.buttons["검색"])
     }
 

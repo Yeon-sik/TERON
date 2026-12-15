@@ -55,7 +55,7 @@ private fun fitnessStatusColor(status: FitnessSemanticStatus): Color = when (sta
     FitnessSemanticStatus.SUCCESS -> LocalFitnessColors.current.success
     FitnessSemanticStatus.WARNING -> LocalFitnessColors.current.warning
     FitnessSemanticStatus.ERROR -> MaterialTheme.colorScheme.error
-    FitnessSemanticStatus.INFO -> MaterialTheme.colorScheme.primary
+    FitnessSemanticStatus.INFO -> MaterialTheme.colorScheme.onPrimaryContainer
     FitnessSemanticStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -254,13 +254,13 @@ private fun FitnessTrendPlot(
             Text(
                 text = formatFitnessTrendValue(model.range.max, unit),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = formatFitnessTrendValue(model.range.min, unit),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 softWrap = true
@@ -348,14 +348,14 @@ private fun FitnessTrendPlot(
             Text(
                 text = points.firstOrNull()?.label.orEmpty(),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 softWrap = true
             )
             Text(
                 text = points.lastOrNull()?.label.orEmpty(),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 softWrap = true

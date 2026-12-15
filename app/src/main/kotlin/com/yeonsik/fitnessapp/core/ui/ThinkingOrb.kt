@@ -18,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +46,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -155,42 +157,50 @@ internal fun OrbLoadingStatus(messages: List<String>, modifier: Modifier = Modif
         Row(
             Modifier.fillMaxWidth().padding(AppSpacing.card),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.card)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.gap)
         ) {
             ThinkingOrb(size = 52.dp)
-            RollingStatusText(message, Modifier.weight(1f))
+            RollingStatusText(messages, message, Modifier.weight(1f))
         }
     }
 }
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
-internal fun RollingStatusText(message: String, modifier: Modifier = Modifier) {
+private fun RollingStatusText(messages: List<String>, message: String, modifier: Modifier = Modifier) {
     val textStyle = MaterialTheme.typography.bodyMedium
-    val slotHeight = with(LocalDensity.current) { textStyle.lineHeight.toDp() * 2 } + 16.dp
-    val textBox = modifier.height(slotHeight).clipToBounds().testTag("rolling-status-slot")
-    if (!ValueAnimator.areAnimatorsEnabled()) {
-        Box(textBox, contentAlignment = Alignment.CenterStart) {
-            Text(message, style = textStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        // Reserve enough space for the longest message even when a large font wraps to three lines.
+        val slotHeight = remember(messages, width, textStyle, density, measurer) {
+            val tallest = messages.maxOf {
+                measurer.measure(it, textStyle, constraints = Constraints(maxWidth = width)).size.height
+            }
+            with(density) { maxOf(textStyle.lineHeight.toDp() * 2, tallest.toDp()) } + 8.dp
         }
-        return
-    }
-    Box(textBox, contentAlignment = Alignment.CenterStart) {
-        AnimatedContent(
-            targetState = message,
-            transitionSpec = {
-                slideInVertically(
-                    animationSpec = tween(380, easing = FastOutSlowInEasing),
-                    initialOffsetY = { -it }
-                ) togetherWith slideOutVertically(
-                    animationSpec = tween(380, easing = FastOutSlowInEasing),
-                    targetOffsetY = { it }
-                )
-            },
-            label = "rollingLoadingStatus"
-        ) { currentMessage ->
-            Text(currentMessage, style = textStyle, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth().height(slotHeight).clipToBounds().testTag("rolling-status-slot"),
+            contentAlignment = Alignment.CenterStart) {
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                Text(message, style = textStyle)
+                return@Box
+            }
+            AnimatedContent(
+                targetState = message,
+                transitionSpec = {
+                    slideInVertically(
+                        animationSpec = tween(380, easing = FastOutSlowInEasing),
+                        initialOffsetY = { -it }
+                    ) togetherWith slideOutVertically(
+                        animationSpec = tween(380, easing = FastOutSlowInEasing),
+                        targetOffsetY = { it }
+                    )
+                },
+                label = "rollingLoadingStatus"
+            ) { currentMessage ->
+                Text(currentMessage, style = textStyle)
+            }
         }
     }
 }

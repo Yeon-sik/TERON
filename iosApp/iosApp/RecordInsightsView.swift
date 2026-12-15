@@ -63,7 +63,7 @@ private struct MealInformation: View {
         Button { showing = true } label: {
             VStack(alignment: .leading, spacing: 5) {
                 Text(row.meal?.label ?? "식단").font(.headline)
-                Text(row.title).foregroundStyle(.secondary)
+                Text(row.title).foregroundStyle(Color.fitnessMuted)
                 Text("정보 보기").font(.subheadline).foregroundStyle(Color.fitnessAction)
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
@@ -77,7 +77,7 @@ private struct MealInformation: View {
                         LabeledContent("먹은 시각", value: row.meal?.time ?? "시간 미기록")
                     }
                     Section {
-                        if row.meal?.estimated == true { Text("추정 영양 정보").foregroundStyle(.secondary) }
+                        if row.meal?.estimated == true { Text("추정 영양 정보").foregroundStyle(Color.fitnessMuted) }
                         nutrient("칼로리", row.calories, "kcal")
                         nutrient("탄수화물", row.carbs, "g")
                         nutrient("단백질", row.protein, "g")
@@ -120,7 +120,7 @@ struct MemoDayRows: View {
                     if row.volumeKg > 0 { Text("총 볼륨 " + mass(row.volumeKg)) }
                     if let bpm = row.bpm { Text("평균 심박수 " + number(bpm.doubleValue) + " bpm") }
                 }
-                Text("Memo · 조회 전용").font(.caption).foregroundStyle(.secondary)
+                Text("Memo · 조회 전용").font(.subheadline).foregroundStyle(Color.fitnessMuted)
             }
     }
 }
@@ -141,13 +141,15 @@ struct RecordInsightsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(section.rawValue).font(.largeTitle.bold())
                 DatePicker("기준일", selection: $date, displayedComponents: .date)
-                Picker("기간", selection: $length) {
-                    ForEach([7, 30, 90], id: \.self) { Text("\($0)일").tag($0) }
-                }.pickerStyle(.segmented)
-                Text(current.start + " – " + current.end).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("기간", selection: $length) {
+                        ForEach([7, 30, 90], id: \.self) { Text("\($0)일").tag($0) }
+                    }.pickerStyle(.segmented)
+                    Text(current.start + " – " + current.end).font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                }
                 if section == .progress {
                     card("이전 \(length)일과 비교") {
-                        Text("이전 기간  →  선택 기간").font(.caption).foregroundStyle(.secondary)
+                        Text("이전 기간  →  선택 기간").font(.subheadline).foregroundStyle(Color.fitnessMuted)
                         LabeledContent("운동한 날", value: "\(before.activeDays)일  →  \(now.activeDays)일")
                         LabeledContent("운동 횟수", value: "\(before.sessions)회  →  \(now.sessions)회")
                         LabeledContent("운동 시간", value: "\(before.seconds / 60)분  →  \(now.seconds / 60)분")
@@ -196,7 +198,7 @@ struct RecordInsightsView: View {
                     }
                 }
                 Text("기기 기록과 불러온 Memo 기록을 합산합니다. 서버 요약에 없는 세트 수와 볼륨은 합계에 포함되지 않습니다.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
             }.padding(20)
         }.background(Color.fitnessBackground)
     }
@@ -214,12 +216,12 @@ struct RecordInsightsView: View {
                     .foregroundStyle(Color.fitnessAction)
             }.frame(height: 155)
             Text("월요일부터 일요일까지 집계하며 선택 기간에 포함된 날짜만 표시합니다.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Color.fitnessMuted)
         }
     }
 
     private func endpoints(_ period: RecordPeriod) -> some View {
-        HStack { Text(period.start); Spacer(); Text(period.end) }.font(.caption).foregroundStyle(.secondary)
+        HStack { Text(period.start); Spacer(); Text(period.end) }.font(.footnote.monospacedDigit()).foregroundStyle(Color.fitnessMuted)
     }
 
     private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

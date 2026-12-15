@@ -14,6 +14,8 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
+import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
 import com.yeonsik.fitnessapp.integration.workout.WorkoutInterchangeResult;
 import com.yeonsik.fitnessapp.integration.workout.WorkoutInterchangeStore;
 
@@ -47,11 +49,11 @@ public final class WorkoutTransferRepositoryTest {
         sourceContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         targetContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
 
-        FitnessDatabaseHelper sourceHelper = new FitnessDatabaseHelper(sourceContext);
-        FitnessDatabaseHelper targetHelper = new FitnessDatabaseHelper(targetContext);
+        FitnessRoomDatabase sourceRoom = FitnessRoomTestDatabase.open(sourceContext);
+        FitnessRoomDatabase targetRoom = FitnessRoomTestDatabase.open(targetContext);
         try {
             WorkoutInterchangeStore sourceStore = new WorkoutInterchangeStore(
-                    FitnessDatabaseConnection.fromLegacy(sourceHelper),
+                    FitnessDatabaseConnection.fromRoom(sourceRoom, sourceContext),
                     sourceContext
             );
             WorkoutTransferService sourceTransfer = new WorkoutTransferService(sourceStore, USER_ID);
@@ -65,21 +67,21 @@ public final class WorkoutTransferRepositoryTest {
             assertNotNull(document.sessions.get(0).sourceRecordId);
 
             WorkoutInterchangeStore targetStore = new WorkoutInterchangeStore(
-                    FitnessDatabaseConnection.fromLegacy(targetHelper),
+                    FitnessDatabaseConnection.fromRoom(targetRoom, targetContext),
                     targetContext
             );
             WorkoutTransferService targetTransfer = new WorkoutTransferService(targetStore, USER_ID);
             WorkoutInterchangeResult imported = targetTransfer.importJson(json);
             assertEquals(1, imported.importedSessions);
             assertEquals(2, imported.importedSets);
-            assertTwoMixedUnitSets(targetHelper, USER_ID);
+            assertTwoMixedUnitSets(targetRoom, USER_ID);
 
             WorkoutInterchangeResult duplicate = targetTransfer.importJson(json);
             assertEquals(0, duplicate.importedSessions);
             assertEquals(1, duplicate.skippedDuplicateSessions);
         } finally {
-            sourceHelper.close();
-            targetHelper.close();
+            sourceRoom.close();
+            targetRoom.close();
             sourceContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
             targetContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
@@ -93,32 +95,32 @@ public final class WorkoutTransferRepositoryTest {
                 LEGACY_TARGET_PREFIX
         );
         targetContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper targetHelper = new FitnessDatabaseHelper(targetContext);
+        FitnessRoomDatabase targetRoom = FitnessRoomTestDatabase.open(targetContext);
         try {
             WorkoutTransferCodec.Document document =
                     WorkoutTransferCodec.decode(actualLegacyV1Json());
             assertEquals(WorkoutTransferCodec.V1, document.formatVersion);
             WorkoutInterchangeStore targetStore = new WorkoutInterchangeStore(
-                    FitnessDatabaseConnection.fromLegacy(targetHelper),
+                    FitnessDatabaseConnection.fromRoom(targetRoom, targetContext),
                     targetContext
             );
             WorkoutTransferService targetTransfer = new WorkoutTransferService(targetStore, USER_ID);
             WorkoutInterchangeResult imported = targetTransfer.importJson(actualLegacyV1Json());
             assertEquals(1, imported.importedSessions);
             assertEquals(1, imported.importedSets);
-            String sessionId = latestSessionId(targetHelper, USER_ID);
+            String sessionId = latestSessionId(targetRoom, USER_ID);
             assertNotNull(sessionId);
-            assertEquals("2026-09-05", sessionDate(targetHelper, USER_ID, sessionId));
+            assertEquals("2026-09-05", sessionDate(targetRoom, USER_ID, sessionId));
             assertEquals(
                     "chest_dumbbell_decline_bench_press",
-                    importedExerciseId(targetHelper, USER_ID, sessionId)
+                    importedExerciseId(targetRoom, USER_ID, sessionId)
             );
-            assertEquals(80d, importedWeightKg(targetHelper, USER_ID, sessionId), 0d);
-            assertEquals(8, importedActualReps(targetHelper, USER_ID, sessionId));
-            assertNull(importedInputLoadValue(targetHelper, USER_ID, sessionId));
-            assertNull(importedInputLoadUnit(targetHelper, USER_ID, sessionId));
+            assertEquals(80d, importedWeightKg(targetRoom, USER_ID, sessionId), 0d);
+            assertEquals(8, importedActualReps(targetRoom, USER_ID, sessionId));
+            assertNull(importedInputLoadValue(targetRoom, USER_ID, sessionId));
+            assertNull(importedInputLoadUnit(targetRoom, USER_ID, sessionId));
 
-            JSONObject metadata = new JSONObject(recordMetadata(targetHelper, sessionId));
+            JSONObject metadata = new JSONObject(recordMetadata(targetRoom, sessionId));
             assertEquals(
                     "2026-09-05T10:15:55.057Z",
                     metadata.getString("started_at")
@@ -129,7 +131,7 @@ public final class WorkoutTransferRepositoryTest {
             );
             assertEquals("legacy memo", metadata.getString("memo"));
         } finally {
-            targetHelper.close();
+            targetRoom.close();
             targetContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -148,32 +150,32 @@ public final class WorkoutTransferRepositoryTest {
         );
         firstContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         secondContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper firstHelper = new FitnessDatabaseHelper(firstContext);
-        FitnessDatabaseHelper secondHelper = new FitnessDatabaseHelper(secondContext);
+        FitnessRoomDatabase firstRoom = FitnessRoomTestDatabase.open(firstContext);
+        FitnessRoomDatabase secondRoom = FitnessRoomTestDatabase.open(secondContext);
         try {
             WorkoutInterchangeStore firstStore = new WorkoutInterchangeStore(
-                    FitnessDatabaseConnection.fromLegacy(firstHelper),
+                    FitnessDatabaseConnection.fromRoom(firstRoom, firstContext),
                     firstContext
             );
             WorkoutTransferService firstTransfer = new WorkoutTransferService(firstStore, USER_ID);
             WorkoutInterchangeResult firstImported = firstTransfer.importJson(legacyShapedMixedV2Json());
             assertEquals(1, firstImported.importedSessions);
             assertEquals(3, firstImported.importedSets);
-            assertMixedUnitSets(firstHelper, USER_ID);
+            assertMixedUnitSets(firstRoom, USER_ID);
 
-            String firstExport = new WorkoutTransferService(new WorkoutInterchangeStore(FitnessDatabaseConnection.fromLegacy(firstHelper), firstContext), USER_ID).exportJson();
+            String firstExport = new WorkoutTransferService(new WorkoutInterchangeStore(FitnessDatabaseConnection.fromRoom(firstRoom, firstContext), firstContext), USER_ID).exportJson();
             JSONObject firstRoot = new JSONObject(firstExport);
             assertTrue(firstRoot.has("workouts"));
             assertFalse(firstRoot.has("sessions"));
             WorkoutInterchangeStore secondStore = new WorkoutInterchangeStore(
-                    FitnessDatabaseConnection.fromLegacy(secondHelper),
+                    FitnessDatabaseConnection.fromRoom(secondRoom, secondContext),
                     secondContext
             );
             WorkoutTransferService secondTransfer = new WorkoutTransferService(secondStore, USER_ID);
             WorkoutInterchangeResult secondImported = secondTransfer.importJson(firstExport);
             assertEquals(1, secondImported.importedSessions);
             assertEquals(3, secondImported.importedSets);
-            String finalJson = new WorkoutTransferService(new WorkoutInterchangeStore(FitnessDatabaseConnection.fromLegacy(secondHelper), secondContext), USER_ID).exportJson();
+            String finalJson = new WorkoutTransferService(new WorkoutInterchangeStore(FitnessDatabaseConnection.fromRoom(secondRoom, secondContext), secondContext), USER_ID).exportJson();
             WorkoutTransferCodec.Document finalDocument =
                     WorkoutTransferCodec.decode(finalJson);
             List<WorkoutTransferCodec.SetData> finalSets =
@@ -189,15 +191,15 @@ public final class WorkoutTransferRepositoryTest {
             assertEquals(65d, finalSets.get(2).inputLoadValue, 0d);
             assertEquals(MassUnit.KG.id(), finalSets.get(2).inputLoadUnit);
         } finally {
-            firstHelper.close();
-            secondHelper.close();
+            firstRoom.close();
+            secondRoom.close();
             firstContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
             secondContext.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
 
-    private static void assertMixedUnitSets(FitnessDatabaseHelper helper, String userId) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+    private static void assertMixedUnitSets(FitnessRoomDatabase room, String userId) {
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT ws.weight_kg, ws.input_load_value, ws.input_load_unit "
                         + "FROM workout_sets ws INNER JOIN workout_exercises we "
                         + "ON we.id = ws.workout_exercise_id "
@@ -223,8 +225,8 @@ public final class WorkoutTransferRepositoryTest {
         }
     }
 
-    private static void assertTwoMixedUnitSets(FitnessDatabaseHelper helper, String userId) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+    private static void assertTwoMixedUnitSets(FitnessRoomDatabase room, String userId) {
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT ws.weight_kg, ws.input_load_value, ws.input_load_unit "
                         + "FROM workout_sets ws INNER JOIN workout_exercises we "
                         + "ON we.id = ws.workout_exercise_id "
@@ -246,8 +248,8 @@ public final class WorkoutTransferRepositoryTest {
         }
     }
 
-    private static String latestSessionId(FitnessDatabaseHelper helper, String userId) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+    private static String latestSessionId(FitnessRoomDatabase room, String userId) {
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT id FROM workout_records WHERE user_id = ? "
                         + "AND deleted_at IS NULL ORDER BY rowid DESC LIMIT 1",
                 new String[]{userId}
@@ -257,11 +259,11 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static String sessionDate(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String userId,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT date FROM workout_records WHERE id = ? AND user_id = ? LIMIT 1",
                 new String[]{sessionId, userId}
         )) {
@@ -270,11 +272,11 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static String importedExerciseId(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String userId,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT exercise_id FROM workout_exercises "
                         + "WHERE record_id = ? AND user_id = ? AND deleted_at IS NULL "
                         + "ORDER BY order_index LIMIT 1",
@@ -285,11 +287,11 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static double importedWeightKg(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String userId,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT ws.weight_kg FROM workout_sets ws "
                         + "INNER JOIN workout_exercises we ON we.id = ws.workout_exercise_id "
                         + "WHERE we.record_id = ? AND ws.user_id = ? "
@@ -301,11 +303,11 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static int importedActualReps(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String userId,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT ws.actual_reps FROM workout_sets ws "
                         + "INNER JOIN workout_exercises we ON we.id = ws.workout_exercise_id "
                         + "WHERE we.record_id = ? AND ws.user_id = ? "
@@ -317,11 +319,11 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static Double importedInputLoadValue(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String userId,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT ws.input_load_value FROM workout_sets ws "
                         + "INNER JOIN workout_exercises we ON we.id = ws.workout_exercise_id "
                         + "WHERE we.record_id = ? AND ws.user_id = ? "
@@ -333,11 +335,11 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static String importedInputLoadUnit(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String userId,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT ws.input_load_unit FROM workout_sets ws "
                         + "INNER JOIN workout_exercises we ON we.id = ws.workout_exercise_id "
                         + "WHERE we.record_id = ? AND ws.user_id = ? "
@@ -349,10 +351,10 @@ public final class WorkoutTransferRepositoryTest {
     }
 
     private static String recordMetadata(
-            FitnessDatabaseHelper helper,
+            FitnessRoomDatabase room,
             String sessionId
     ) {
-        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+        try (Cursor cursor = FitnessDatabaseConnection.fromRoom(room).rawQuery(
                 "SELECT metadata FROM workout_records WHERE id = ? LIMIT 1",
                 new String[]{sessionId}
         )) {

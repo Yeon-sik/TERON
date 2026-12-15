@@ -183,6 +183,14 @@ android {
         }
     }
 
+    // Keep physical-device instrumentation out of the user's installed app and data.
+    if (providers.gradleProperty("fitnessDeviceChecks").orNull == "true") {
+        buildTypes.debug {
+            applicationIdSuffix ".devicechecks"
+            manifestPlaceholders.put("FITNESS_APP_LABEL", "TERON Device Checks")
+        }
+    }
+
     sourceSets {
         androidTest { assets.srcDir("$projectDir/schemas") }
         main {

@@ -55,19 +55,54 @@ jobs:
             exit 1
           fi
 
+      # A device-check push produces isolated artifacts. PRs retain the full release gates.
+      - name: Build isolated physical-device APKs
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
+        run: |
+          bash scripts/cloud/setup.sh
+          ./gradlew --no-daemon --max-workers=2 --console=plain -PfitnessDeviceChecks=true \
+            :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir -p build/physical
+          cp app/build/outputs/apk/debug/app-debug.apk build/physical/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk build/physical/
+          cd build/physical
+          sha256sum *.apk > SHA256SUMS
+
+      - name: Upload physical-device APKs
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitness-android-device-checks
+          path: build/physical/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Run host tests and lint for the device build
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-')
+        run: |
+          npm ci --prefix supabase/nutrition/integration --no-audit --no-fund
+          node --test --test-concurrency=1 scripts/tests/fitness-ai-summary.test.mjs \
+            supabase/nutrition/integration/completed-workout-sync.test.mjs \
+            supabase/nutrition/integration/product-nutrition-amount.test.mjs
+          ./gradlew --no-daemon --max-workers=2 --console=plain --continue -PfitnessDeviceChecks=true \
+            :shared:testAndroid :app:testDebugUnitTest :app:lintDebug
+
       - name: Run shared and Android verification gates
+        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
         run: |
           bash -n scripts/cloud/setup.sh scripts/cloud/verify.sh
           bash scripts/cloud/setup.sh
           bash scripts/cloud/verify.sh
 
       - name: Enable KVM for the export fixture
+        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       - name: Export synthetic Android workouts for the iPhone migration tests
+        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -77,6 +112,7 @@ jobs:
           script: python3 scripts/cloud/export-workout-import-fixtures.py "$(adb get-serialno)" --install
 
       - name: Keep the Android workout exports
+        if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
         uses: actions/upload-artifact@v4
         with:
           name: android-workout-exports
@@ -96,6 +132,7 @@ jobs:
           if-no-files-found: ignore
 
   android-instrumented:
+    if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
     name: Android core instrumentation (emulator)
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -174,7 +211,7 @@ jobs:
     outputs:
       ordinary-artifact: ${{ steps.ordinary.outputs.artifact-id }}
     needs: android-kmp
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')) }}
     runs-on: macos-26
     timeout-minutes: 100
     env:
@@ -267,7 +304,11 @@ jobs:
 
   ios-package:
     name: Build unsigned iPhone IPA
-    if: github.event_name != 'pull_request'
+    # Only dedicated device-check pushes can opt out of rebuilding an unchanged iPhone target.
+    if: >-
+      github.event_name != 'pull_request' &&
+      !(github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-') &&
+        contains(github.event.head_commit.message, '[android-only]'))
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -324,6 +365,7 @@ jobs:
         run: python3 scripts/cloud/compare-routine-catalog.py build/parity/catalog-android.json build/parity/catalog-ios.json
 
   simulator-captures:
+    if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
     name: Capture updated Fitness screens
     runs-on: macos-26
     timeout-minutes: 65

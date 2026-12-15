@@ -167,7 +167,8 @@ internal fun DevelopmentOverviewContent(
                     }
                 }
             }
-            DevelopmentGroupCard(FitnessBodyMetricIcon, "기록 현황", Modifier.fillMaxWidth(), subtitle = "최근 14일 기준") {
+            DevelopmentGroupCard(FitnessBodyMetricIcon, "기록 현황",
+                Modifier.fillMaxWidth().testTag("development-record-coverage"), subtitle = "최근 14일 기준") {
                 DevelopmentFactRow("최근 체중", state.report.latestWeightKg?.let { MassFormatter.withUnit(it, unit) } ?: "미기록")
                 DevelopmentFactRow("식사 기록", "${state.report.mealRecordedDays}일")
                 DevelopmentFactRow("체중 기록", "${state.report.dataCoverage.weightRecordedDays}일")
@@ -501,7 +502,8 @@ private fun EvidenceRow(label: String, sample: DevelopmentPerformanceSample, uni
 @Composable
 private fun WeeklyBodyPartCard(training: DevelopmentTrainingOverview) {
     val maximum = training.bodyParts.maxOfOrNull { maxOf(it.currentSets, it.previousSets) }?.coerceAtLeast(1) ?: 1
-    DevelopmentGroupCard(FitnessWorkingSetsIcon, "부위별 세트", Modifier.fillMaxWidth(),
+    DevelopmentGroupCard(FitnessWorkingSetsIcon, "부위별 세트",
+        Modifier.fillMaxWidth().testTag("development-weekly-body-parts"),
         subtitle = "이번 주와 지난주 같은 요일까지") {
             if (training.bodyParts.all { it.currentSets == 0 && it.previousSets == 0 }) {
                 Text("비교할 본세트 기록이 아직 없어요.")

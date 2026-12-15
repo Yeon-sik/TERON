@@ -36,7 +36,29 @@ class NutritionPublicationViewModelTest {
         executor.drain()
         main {
             assertNull(vm.nutritionPublicationState.value!!.error)
+            assertNull(vm.nutritionPublicationState.value!!.failure)
             assertEquals(catalog.food.id, vm.nutritionPublicationState.value!!.menus.single().id)
+        }
+    }
+
+    @Test fun accountSwitchWhileLoadingDoesNotExposePreviousNutritionMenus() {
+        val catalog = Catalog()
+        val executor = QueueExecutor()
+        lateinit var vm: MealViewModel
+        main {
+            vm = model(catalog, executor)
+            vm.enter(AccountScope("fitness-owner"), "2026-10-03")
+            vm.openNutritionPublication()
+            catalog.owner = "nutrition-owner-b"
+        }
+        executor.drain()
+        main {
+            val state = vm.nutritionPublicationState.value!!
+            assertEquals(catalog.owner, state.nutritionOwnerId)
+            assertFalse(state.busy)
+            assertEquals(NutritionPublicationFailure.LOAD, state.failure)
+            assertTrue(state.menus.isEmpty())
+            assertNull(state.selectedFoodId)
         }
     }
 

@@ -10,8 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitness.shared.feature.workout.model.*
 import com.yeonsik.fitnessapp.core.ui.*
@@ -45,7 +43,7 @@ fun CompletedWorkoutSummary(
         mutableStateOf("${session.title} 루틴")
     }
 
-    Text(session.title, fontWeight = FontWeight.Bold)
+    Text(session.title, style = MaterialTheme.typography.titleLarge)
     recordWatch()
     FitnessStatusBadge(
         status = FitnessSemanticStatus.SUCCESS,
@@ -65,7 +63,7 @@ fun CompletedWorkoutSummary(
     )
 
     FitnessFactRow(
-        first = { FitnessFactCard("운동 종목", orderedExercises.size.toString(), "저장된 snapshot") },
+        first = { FitnessFactCard("운동 종목", orderedExercises.size.toString(), "완료한 운동 기준") },
         second = { FitnessFactCard("운동 시간", formatWorkoutElapsedSeconds(session.durationSeconds), "기록된 운동 시간") }
     )
 
@@ -96,51 +94,30 @@ fun CompletedWorkoutSummary(
             FitnessStatusMessage(
                 status = FitnessSemanticStatus.UNKNOWN,
                 title = "운동 종목 없음",
-                message = "저장된 운동 snapshot에 종목이 없습니다."
+                message = "저장된 운동에 종목이 없습니다."
             )
         } else {
             orderedExercises.forEach { exercise ->
                 FitnessCard(Modifier.fillMaxWidth().clickable { onExercise(exercise.id) }) {
                     Column(
-                        Modifier.fillMaxWidth().padding(FitnessSpacing.card * 0.6f),
-                        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small * 0.6f)
+                        Modifier.fillMaxWidth().padding(FitnessSpacing.gap),
+                        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.gap)
                     ) {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.gap * 0.6f),
+                            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
                             verticalAlignment = Alignment.Top
                         ) {
                             exerciseImage(exercise)
                             Column(
                                 Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small * 0.6f)
+                                verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        listOf(groupLabels[exercise.id].orEmpty(), exercise.name).filter { it.isNotBlank() }.joinToString(" · "),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            "총 볼륨",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            WorkoutDisplayNumbers.withUnit(exercise.totalVolumeKg, unit),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
+                                Text(
+                                    listOf(groupLabels[exercise.id].orEmpty(), exercise.name)
+                                        .filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                                 Text(
                                     listOfNotNull(
                                         exercise.uiPart.takeIf { it.isNotBlank() },
@@ -148,7 +125,7 @@ fun CompletedWorkoutSummary(
                                         exercise.equipment.takeIf { it.isNotBlank() },
                                         exercise.recordTypeLabel.takeIf { it.isNotBlank() }
                                     ).joinToString(" · "),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Row(
@@ -162,15 +139,25 @@ fun CompletedWorkoutSummary(
                                     Text(
                                         FitnessSemanticStatus.SUCCESS.glyph(),
                                         color = LocalFitnessColors.current.success,
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelLarge
                                     )
                                     Text(
                                         "완료 세트 ${exercise.completedSetCount}/${exercise.totalSetCount}",
                                         color = LocalFitnessColors.current.success,
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelLarge
                                     )
                                 }
                             }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("총 볼륨", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(WorkoutDisplayNumbers.withUnit(exercise.totalVolumeKg, unit),
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
                         }
                         WorkoutExerciseSetTable(
                             sets = exercise.completedSets,

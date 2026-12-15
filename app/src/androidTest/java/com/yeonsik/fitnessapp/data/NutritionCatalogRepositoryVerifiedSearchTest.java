@@ -144,6 +144,9 @@ public final class NutritionCatalogRepositoryVerifiedSearchTest {
             assertNull(findById(foods, "kfind:fake-manual"));
             assertNull(findById(foods, "kfind:private-fake"));
             assertNull(findById(foods, "kfind:R999-000000001-0000"));
+            database.execSQL("UPDATE nutrition_foods SET deleted_at=? WHERE id=?",
+                    new Object[]{"2026-12-13T00:00:00Z", broccoli.id});
+            assertNull(findById(repository.searchVerifiedFoods("브로콜리", 50), broccoli.id));
         } finally {
             if (room != null) {
                 room.close();

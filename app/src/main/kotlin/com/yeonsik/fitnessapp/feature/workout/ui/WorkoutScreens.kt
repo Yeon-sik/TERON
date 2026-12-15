@@ -1113,7 +1113,7 @@ private fun WorkoutSetEditor(
                     modifier = Modifier.testTag("workout-set-load-state-${set.id}")
                         .semantics { contentDescription = "$setDescription 부하 방식" }) {
                     Text("부하 · ${loadState?.displayNameKo ?: "미지정"}",
-                        style = MaterialTheme.typography.labelSmall)
+                        style = MaterialTheme.typography.labelMedium)
                 }
                 DropdownMenu(expanded = showLoadMenu, onDismissRequest = { showLoadMenu = false }) {
                     allowedLoadStates.forEach { state ->
@@ -1136,7 +1136,7 @@ private fun WorkoutSetEditor(
                             else -> "입력 변경됨"
                         },
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = if (saveFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1151,7 +1151,7 @@ private fun WorkoutSetEditor(
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                             .testTag("workout-set-reference-${set.id}"))
                     if (previousSet != null && previousDraft == null) {
-                        Text("부하 방식이 달라 직접 입력해야 합니다.", style = MaterialTheme.typography.labelSmall)
+                        Text("부하 방식이 달라 직접 입력해야 합니다.", style = MaterialTheme.typography.bodySmall)
                     }
                     if (precedingDraft != null && precedingSet != null) {
                         TextButton(onClick = { fillDraft(precedingDraft) }, enabled = !saving,
@@ -1307,12 +1307,12 @@ private fun AppWorkoutSessionContent(
                     onClick = if (interactive) ({ onExercise(exercise.id) }) else null
                 ) {
                     Column(
-                        Modifier.padding(FitnessSpacing.card * 0.6f),
-                        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small * 0.6f)
+                        Modifier.padding(FitnessSpacing.gap),
+                        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)
                     ) {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.gap * 0.6f),
+                            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             WorkoutExerciseImage(
@@ -1327,7 +1327,7 @@ private fun AppWorkoutSessionContent(
                             ) {
                                 Text(listOf(groupLabels[exercise.id].orEmpty(), exercise.name).filter { it.isNotBlank() }.joinToString(" · "),
                                     modifier = Modifier.workoutSharedElement(anchor, "title"), style = MaterialTheme.typography.titleSmall)
-                                Text(exercise.recordTypeLabel, style = MaterialTheme.typography.labelSmall,
+                                Text(exercise.recordTypeLabel, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 WorkoutExerciseProgressCompact(exercise)
                             }
@@ -1409,8 +1409,8 @@ private fun WorkoutExerciseProgressCompact(exercise: WorkoutSessionExercise) {
             horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.micro),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(status.glyph(), color = statusColor, style = MaterialTheme.typography.labelSmall)
-            Text("세트 ${progress.label}", color = statusColor, style = MaterialTheme.typography.labelSmall)
+            Text(status.glyph(), color = statusColor, style = MaterialTheme.typography.labelMedium)
+            Text("세트 ${progress.label}", color = statusColor, style = MaterialTheme.typography.labelMedium)
         }
         LinearProgressIndicator(
             progress = { fraction },

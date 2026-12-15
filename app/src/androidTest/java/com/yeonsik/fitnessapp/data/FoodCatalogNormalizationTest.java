@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.data;
 
+import com.yeonsik.fitnessapp.core.database.FitnessDatabaseConnection;
+
 import com.yeonsik.fitnessapp.feature.nutrition.data.NutritionCatalogRepository;
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase;
 import com.yeonsik.fitnessapp.test.FitnessRoomTestDatabase;
@@ -44,7 +46,6 @@ public final class FoodCatalogNormalizationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -81,7 +82,6 @@ public final class FoodCatalogNormalizationTest {
             );
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -92,7 +92,6 @@ public final class FoodCatalogNormalizationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -161,7 +160,6 @@ public final class FoodCatalogNormalizationTest {
             );
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -172,7 +170,6 @@ public final class FoodCatalogNormalizationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -217,7 +214,6 @@ public final class FoodCatalogNormalizationTest {
             assertProfileEquals(fullProfile(10d), second.profile);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -228,7 +224,6 @@ public final class FoodCatalogNormalizationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -256,7 +251,6 @@ public final class FoodCatalogNormalizationTest {
             assertEquals("청정원 · 햇반", products.get(0).packagedProductLabel());
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -267,7 +261,6 @@ public final class FoodCatalogNormalizationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -282,7 +275,7 @@ public final class FoodCatalogNormalizationTest {
                     1,
                     fullProfile(0d)
             );
-            FitnessRepository records = new FitnessRepository(helper, USER_ID);
+            FitnessRepository records = new FitnessRepository(room, context, USER_ID);
             String recordId = records.addMealAtTime(
                     LocalDate.now().minusDays(1).toString(),
                     "12:00",
@@ -298,7 +291,7 @@ public final class FoodCatalogNormalizationTest {
             changed.put("manufacturer_name", "변경 회사");
             changed.put("brand_name", "변경 브랜드");
             changed.put("product_name", "변경 제품");
-            helper.getWritableDatabase().update(
+            FitnessDatabaseConnection.fromRoom(room).update(
                     "nutrition_foods",
                     changed,
                     "id = ?",
@@ -316,7 +309,6 @@ public final class FoodCatalogNormalizationTest {
             assertEquals(Integer.valueOf(1), entry.packageCountSnapshot);
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }
@@ -327,7 +319,6 @@ public final class FoodCatalogNormalizationTest {
                 ApplicationProvider.getApplicationContext()
         );
         context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
-        FitnessDatabaseHelper helper = new FitnessDatabaseHelper(context);
         FitnessRoomDatabase room = FitnessRoomTestDatabase.open(context);
         try {
             NutritionCatalogRepository catalog = new NutritionCatalogRepository(
@@ -362,7 +353,6 @@ public final class FoodCatalogNormalizationTest {
             assertNull(component.profile.value(NutritionProfile.SODIUM_MG));
         } finally {
             room.close();
-            helper.close();
             context.deleteDatabase(FitnessDatabaseHelper.DATABASE_NAME);
         }
     }

@@ -58,6 +58,7 @@ import com.yeonsik.fitnessapp.feature.exercise.ui.ExercisePickerViewModel;
 import com.yeonsik.fitnessapp.feature.supplement.ui.SupplementViewModel;
 import com.yeonsik.fitnessapp.feature.meal.ui.MealViewModel;
 import com.yeonsik.fitnessapp.feature.settings.ui.SettingsViewModel;
+import com.yeonsik.fitnessapp.integration.transfer.LocalDataTransferApplicationService;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -227,17 +228,17 @@ public final class MainActivity extends ComponentActivity implements AppUiAction
         mealViewModel = provider.get(MealViewModel.class);
     }
 
-    private void startRestoreBackup(Uri uri) {
+    private void startRestoreBackup(Uri uri, LocalDataTransferApplicationService.BackupPreview preview) {
         try {
             InputStream input = getContentResolver().openInputStream(uri);
             if (input == null) {
                 throw new IOException("선택한 백업 파일을 다시 읽을 수 없습니다.");
             }
-            pendingRestoreUri = null;
             settingsViewModel.restoreBackup(
                     currentOwnerId(),
                     appContainer.getNutritionSupabaseConfig().effectiveUserId(),
-                    input
+                    input,
+                    preview
             );
         } catch (Exception error) {
             toast("백업 파일을 다시 읽지 못했습니다.");
@@ -486,9 +487,11 @@ public final class MainActivity extends ComponentActivity implements AppUiAction
             settingsViewModel.previewBackup(
                     currentOwnerId(),
                     appContainer.getNutritionSupabaseConfig().effectiveUserId(),
+                    uri.toString(),
                     input
             );
         } catch (Exception error) {
+            pendingRestoreUri = null;
             toast("백업 파일을 읽지 못했습니다.");
         }
     }
@@ -915,11 +918,14 @@ public final class MainActivity extends ComponentActivity implements AppUiAction
     }
 
     @Override
-    public void confirmPendingBackupRestore() {
+    public void confirmPendingBackupRestore(LocalDataTransferApplicationService.BackupPreview preview) {
         Uri restoreUri = pendingRestoreUri;
-        if (restoreUri != null) {
-            startRestoreBackup(restoreUri);
+        pendingRestoreUri = null;
+        if (restoreUri == null || !restoreUri.toString().equals(preview.sourceUri)) {
+            toast("백업 파일을 다시 선택해 내용을 확인해 주세요.");
+            return;
         }
+        startRestoreBackup(restoreUri, preview);
     }
 
     @Override
