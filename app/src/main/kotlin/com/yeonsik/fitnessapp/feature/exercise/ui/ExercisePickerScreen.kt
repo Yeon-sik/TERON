@@ -38,9 +38,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -334,8 +331,6 @@ private fun ExerciseFamilyPickerCard(
     }
     val alreadyAdded = singlePreset?.let(state::isAlreadyAdded) == true
     val pending = singlePreset?.let(state::isPending) == true
-    val actionLabel = if (alreadyAdded) "추가됨" else if (pending) "선택됨"
-        else if (singlePreset != null) "선택" else "변형 선택"
 
     FitnessCard(Modifier.fillMaxWidth()) {
         Column(
@@ -372,8 +367,11 @@ private fun ExerciseFamilyPickerCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        CatalogSelectionButton(title, actionLabel, enabled = !alreadyAdded && !pending && !state.isSaving,
-                            selected = singlePreset != null && (pending || state.selectedPresetId == singlePreset.presetId)) {
+                        CatalogSelectionButton(
+                            title, enabled = !pending && !state.isSaving,
+                            selected = singlePreset != null && (pending || state.selectedPresetId == singlePreset.presetId),
+                            alreadyAdded = alreadyAdded, opensVariants = singlePreset == null
+                        ) {
                             if (singlePreset != null) {
                                 focusManager.clearFocus()
                                 keyboard?.hide()
@@ -432,8 +430,8 @@ private fun ExercisePickerVariantSheet(
         ExercisePickerPresetRow(
             preset = preset,
             selected = selected,
-            actionLabel = if (alreadyAdded) "추가됨" else if (selected) "선택됨" else "선택",
-            enabled = !alreadyAdded && !state.isSaving && (state.selectionMode.isAddition || !pending),
+            alreadyAdded = alreadyAdded,
+            enabled = !state.isSaving && (state.selectionMode.isAddition || !pending),
             onClick = {
                 if (state.selectionMode.isAddition) {
                     if (pending) actions.removePendingPreset(preset.presetId) else actions.choose(preset)
@@ -447,7 +445,7 @@ private fun ExercisePickerVariantSheet(
 private fun ExercisePickerPresetRow(
     preset: RuntimeExercisePreset,
     selected: Boolean,
-    actionLabel: String,
+    alreadyAdded: Boolean,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -458,17 +456,10 @@ private fun ExercisePickerPresetRow(
     ) {
         ExercisePickerImage(preset)
         ExercisePickerPresetText(preset, exercisePickerPresetMetadata(preset), Modifier.weight(1f))
-        FitnessOutlinedButton(
-            onClick = onClick,
-            modifier = Modifier.semantics {
-                contentDescription = "${preset.pickerDisplayName()} $actionLabel"
-                if (!enabled) disabled()
-            },
-            selected = selected,
-            enabled = enabled
-        ) {
-            Text(actionLabel)
-        }
+        CatalogSelectionButton(
+            preset.pickerDisplayName(), enabled = enabled, selected = selected,
+            alreadyAdded = alreadyAdded, onClick = onClick
+        )
     }
 }
 

@@ -2,6 +2,10 @@ import Foundation
 import YeonsikShared
 
 extension LoggedWorkout {
+    func containsExercise(_ choice: RoutineExercise, replacing target: UUID? = nil) -> Bool {
+        exercises.contains { $0.id != target && $0.matches(choice) }
+    }
+
     var recordDayLabel: String {
         importSource?.day ?? manualDay ?? startedAt.formatted(date: .abbreviated, time: .shortened)
     }
@@ -90,7 +94,7 @@ extension WorkoutStore {
         try await change { data in
             guard var session = data.inProgress, session.id == workoutID else { throw WorkoutError.workoutUnavailable }
             for row in rows {
-                guard !session.exercises.contains(where: { $0.matches(row) }) else { throw WorkoutError.duplicateExercise }
+                guard !session.containsExercise(row) else { throw WorkoutError.duplicateExercise }
                 session.exercises.append(data.newOccurrence(row, routineExerciseID: nil, useHistory: session.plannedEnd == nil))
             }
             data.applySetupNotes(&session)
@@ -102,7 +106,7 @@ extension WorkoutStore {
         try await change { data in
             guard var session = data.inProgress, session.id == workoutID,
                   let index = session.exercises.firstIndex(where: { $0.id == id }) else { throw WorkoutError.workoutUnavailable }
-            guard !session.exercises.contains(where: { $0.id != id && $0.matches(row) }) else { throw WorkoutError.duplicateExercise }
+            guard !session.containsExercise(row, replacing: id) else { throw WorkoutError.duplicateExercise }
             session.exercises[index].name = row.displayName
             session.exercises[index].catalog = row.catalog
             session.exercises[index].manualRecordType = row.manualRecordType

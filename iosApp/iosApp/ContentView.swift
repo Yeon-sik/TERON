@@ -561,11 +561,14 @@ struct RoutineCatalogController: UIViewControllerRepresentable {
     @EnvironmentObject private var store: WorkoutStore
     var singleSelection = false
     var allowed: (OrdinaryExerciseCatalog.Entry) -> Bool = { _ in true }
+    var alreadyAdded: (OrdinaryExerciseCatalog.Entry) -> Bool = { _ in false }
     let onSaved: () -> Void
     let save: ([String]) async throws -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
-        let choices = OrdinaryExerciseCatalog.entries.filter(allowed).map {
+        let entries = OrdinaryExerciseCatalog.entries.filter(allowed)
+        let addedIDs = Set(entries.filter(alreadyAdded).map { $0.metadata.id })
+        let choices = entries.map {
             CatalogChoice(id: $0.metadata.id, name: $0.name, displayName: $0.displayName, englishName: $0.englishName,
                           bodyPartId: $0.metadata.bodyPart, primaryPartId: $0.primaryPartID,
                           primaryPartLabel: $0.metadata.primaryPart, equipmentVariant: $0.equipmentVariant,
@@ -574,7 +577,7 @@ struct RoutineCatalogController: UIViewControllerRepresentable {
         }
         let recent = store.data?.lastPerformedAtByCanonicalPreset() ?? [:]
         return IosCatalogPickerKt.makeCatalogPickerViewController(
-            catalog: choices, recent: recent, singleSelection: singleSelection, onSaved: onSaved
+            catalog: choices, recent: recent, alreadyAddedIds: addedIDs, singleSelection: singleSelection, onSaved: onSaved
         ) { ids, reply in
             Task { @MainActor in
                 do {
@@ -770,9 +773,9 @@ private struct ActiveWorkoutView: View {
         }
         .sheet(item: $catalogTask) { task in
             CatalogSheet(onClose: { catalogTask = nil }) {
-                RoutineCatalogController(singleSelection: task.target != nil, allowed: { entry in
+                RoutineCatalogController(singleSelection: task.target != nil, alreadyAdded: { entry in
                     let choice = RoutineExercise(name: entry.name, catalog: entry.metadata)
-                    return !workout.exercises.contains { $0.id != task.target && $0.matches(choice) }
+                    return workout.containsExercise(choice, replacing: task.target)
                 }, onSaved: { catalogTask = nil }) { ids in
                     let rows = try RoutineExercise.selected(ids)
                     if let id = task.target, let row = rows.first {

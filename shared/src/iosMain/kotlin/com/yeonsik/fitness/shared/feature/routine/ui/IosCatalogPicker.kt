@@ -11,7 +11,7 @@ import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 import platform.UIKit.UIViewController
 
 fun makeCatalogPickerViewController(
-    catalog: List<CatalogChoice>, recent: Map<String, String>,
+    catalog: List<CatalogChoice>, recent: Map<String, String>, alreadyAddedIds: Set<String>,
     singleSelection: Boolean, onSaved: () -> Unit,
     onSave: (List<String>, IosRoutineRenameReply) -> Unit
 ): UIViewController = ComposeUIViewController {
@@ -26,11 +26,14 @@ fun makeCatalogPickerViewController(
                     CatalogBrowser(
                         catalog = catalog,
                         recent = recent,
+                        alreadyAddedIds = alreadyAddedIds,
                         pending = pending,
                         saving = saving,
                         singleSelection = singleSelection,
                         screenHeight = screenHeight,
-                        onSelect = { item -> pending = toggleCatalogChoice(pending, item, singleSelection) },
+                        onSelect = { item ->
+                            pending = toggleCatalogChoice(pending, item, singleSelection, alreadyAddedIds)
+                        },
                         searchField = { draft, edit, modifier ->
                             IosLabeledTextField(draft, edit, "종목 검색", modifier)
                         },

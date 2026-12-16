@@ -57,6 +57,14 @@ class CatalogIndexTest {
         assertEquals("b", catalog.search(CatalogFilters(), recent + ("b" to "2026-01-03")).first().id)
     }
 
+    @Test fun existingVariantsCannotBeQueuedOrReplaceAPendingChoice() {
+        val added = setOf(plank.id)
+        assertTrue(toggleCatalogChoice(emptyList(), plank, false, added).isEmpty())
+        val pending = toggleCatalogChoice(emptyList(), side, false, added)
+        assertEquals(listOf(side), pending)
+        assertEquals(pending, toggleCatalogChoice(pending, plank, true, added))
+    }
+
     @Test fun togglingPreservesOrderAndReplacementKeepsOnlyOneId() {
         val initial = toggleCatalogChoice(listOf(plank), side, singleSelection = false)
         assertEquals(listOf(plank, side), initial)
