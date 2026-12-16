@@ -292,6 +292,20 @@ struct WorkoutData: Codable, Sendable {
     var removedImportedWorkouts: Set<UUID>?
     var savedSetupNotes: [String: String]?
 
+    func lastPerformedAtByCanonicalPreset() -> [String: String] {
+        let formatter = WorkoutHistoryRecord.dayFormatter()
+        var latest: [String: String] = [:]
+        for workout in history where workout.completedAt != nil {
+            let day = workout.formattedRecordDay(formatter)
+            for exercise in workout.exercises {
+                guard let id = exercise.catalog?.id ?? exercise.linkedCatalogID ?? exercise.sourceExerciseID,
+                      let canonical = OrdinaryExerciseCatalog.byID[id]?.id else { continue }
+                latest[canonical] = max(latest[canonical] ?? "", day)
+            }
+        }
+        return latest
+    }
+
     mutating func migrateVersionOne() {
         func migrated(_ original: LoggedWorkout) -> LoggedWorkout {
             var workout = original

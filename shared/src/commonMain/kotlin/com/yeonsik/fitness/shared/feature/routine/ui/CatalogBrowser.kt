@@ -17,6 +17,7 @@ import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 @Composable
 internal fun CatalogBrowser(
     catalog: List<CatalogChoice>,
+    recent: Map<String, String>,
     pending: List<CatalogChoice>,
     saving: Boolean,
     singleSelection: Boolean,
@@ -30,7 +31,10 @@ internal fun CatalogBrowser(
     var expanded by remember { mutableStateOf(false) }
     val primaryOptions = remember(catalog) { catalogPrimaryOptions(catalog) }
     val index = remember(catalog) { CatalogIndex(catalog) }
-    val results = remember(index, filters) { index.search(filters) }
+    var sortByRecent by remember { mutableStateOf(true) }
+    val results = remember(index, filters, recent, sortByRecent) {
+        index.search(filters, recent, sortByRecent)
+    }
     var openGroup by remember(results) { mutableStateOf<CatalogGroup?>(null) }
     val pendingIds = pending.map { it.id }
     Column(modifier.fillMaxWidth()) {
@@ -53,10 +57,12 @@ internal fun CatalogBrowser(
             TextButton(onClick = {
                 draft = ""
                 filters = CatalogFilters()
+                sortByRecent = true
                 expanded = false
             }, modifier = Modifier.testTag("catalog-reset")) { Text("필터 초기화") }
         }
-        key(filters, expanded) {
+        CatalogSortRow(sortByRecent, onSortChange = { sortByRecent = it })
+        key(filters, expanded, sortByRecent) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 if (expanded) {
                     item {

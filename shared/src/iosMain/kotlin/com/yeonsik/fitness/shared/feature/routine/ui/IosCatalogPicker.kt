@@ -11,7 +11,8 @@ import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 import platform.UIKit.UIViewController
 
 fun makeCatalogPickerViewController(
-    catalog: List<CatalogChoice>, singleSelection: Boolean, onSaved: () -> Unit,
+    catalog: List<CatalogChoice>, recent: Map<String, String>,
+    singleSelection: Boolean, onSaved: () -> Unit,
     onSave: (List<String>, IosRoutineRenameReply) -> Unit
 ): UIViewController = ComposeUIViewController {
     IosFitnessTheme {
@@ -24,6 +25,7 @@ fun makeCatalogPickerViewController(
                 Column(Modifier.fillMaxSize().padding(FitnessSpacing.card)) {
                     CatalogBrowser(
                         catalog = catalog,
+                        recent = recent,
                         pending = pending,
                         saving = saving,
                         singleSelection = singleSelection,

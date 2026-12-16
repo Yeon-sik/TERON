@@ -46,6 +46,17 @@ class CatalogIndexTest {
         assertEquals("a", all.search(CatalogFilters(), recent, sortByRecent = false).first().id)
     }
 
+    @Test fun searchRelevancePrecedesRecencyAndTiesFallBackToName() {
+        val first = CatalogChoice("a", "A", "A", "Side Raise")
+        val second = CatalogChoice("b", "B", "B", "Raise High")
+        val catalog = CatalogIndex(listOf(second, first))
+        val recent = mapOf("a" to "2026-01-02", "b" to "2026-01-01")
+        assertEquals("b", catalog.search(CatalogFilters("rais"), recent).first().id)
+        assertEquals("a", catalog.search(CatalogFilters()).first().id)
+        assertEquals("a", catalog.search(CatalogFilters(), recent + ("b" to "2026-01-02")).first().id)
+        assertEquals("b", catalog.search(CatalogFilters(), recent + ("b" to "2026-01-03")).first().id)
+    }
+
     @Test fun togglingPreservesOrderAndReplacementKeepsOnlyOneId() {
         val initial = toggleCatalogChoice(listOf(plank), side, singleSelection = false)
         assertEquals(listOf(plank, side), initial)

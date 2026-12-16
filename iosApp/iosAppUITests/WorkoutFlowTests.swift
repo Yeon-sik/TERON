@@ -174,6 +174,21 @@ final class WorkoutFlowTests: XCTestCase {
         app.launch()
         openRoutine()
         tap(app.buttons["add-catalog-exercise"])
+        let recent = bodyControl(app, identifier: "catalog-sort-recent", label: "최근 사용")
+        let byName = bodyControl(app, identifier: "catalog-sort-name", label: "이름")
+        let firstResult = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "catalog-family-", "catalog-select-"
+        )).firstMatch
+        func expectFirst(_ identifier: String) {
+            let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", identifier),
+                                                      object: firstResult)
+            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed, app.debugDescription)
+        }
+        expectFirst("catalog-family-bench_press")
+        tap(byName)
+        expectFirst("catalog-family-rollout")
+        tap(recent)
+        expectFirst("catalog-family-bench_press")
         searchCatalog("Machine Decline Chest Press", in: app)
         let pick = bodyControl(app, identifier: "catalog-select-chest_machine_decline_chest_press", label: "\(added) 선택")
         XCTAssertTrue(pick.waitForExistence(timeout: 15))
@@ -191,7 +206,11 @@ final class WorkoutFlowTests: XCTestCase {
         tap(bodyControl(app, identifier: "catalog-equipment-machine", label: "머신"))
         tap(bodyControl(app, identifier: "catalog-filters", label: "필터 닫기"))
         tap(pick)
+        tap(byName)
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["종목 검색"].value as? String, "Machine Decline Chest Press")
         tap(bodyControl(app, identifier: "catalog-reset", label: "필터 초기화"))
+        expectFirst("catalog-family-bench_press")
         let cleared = app.textFields["종목 검색"]
         XCTAssertTrue(cleared.waitForExistence(timeout: 10))
         XCTAssertTrue((cleared.value as? String ?? "").isEmpty, cleared.debugDescription)
