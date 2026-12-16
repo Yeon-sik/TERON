@@ -807,8 +807,12 @@ private struct ActiveWorkoutView: View {
                     .accessibilityLabel("진행 중 운동 삭제")
                     .disabled(store.isWorking)
                     Button { catalogTask = .add } label: {
-                        Text("종목 추가").frame(minHeight: 44)
+                        Text("종목 추가")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
+                    .accessibilityIdentifier("workout-add-exercise")
+                    .disabled(store.isWorking)
                     Button { endWorkout(id: workout.id, completed: true) } label: {
                         Text("완료").bold().frame(minWidth: 44, minHeight: 44)
                     }
