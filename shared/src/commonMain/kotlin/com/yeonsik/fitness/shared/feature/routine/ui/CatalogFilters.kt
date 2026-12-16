@@ -11,11 +11,15 @@ data class CatalogFilters(
 ) {
     val activeCount: Int get() = listOfNotNull(bodyPart, primaryPart, equipment).size
 
-    fun matches(item: CatalogChoice): Boolean {
+    fun matches(item: CatalogChoice): Boolean =
+        accepts(item) && (query.isBlank() || (item.aliases + item.exactAliases + item.name + item.englishName)
+            .any { it.contains(query.trim(), ignoreCase = true) })
+
+    internal fun accepts(item: CatalogChoice): Boolean {
         if (bodyPart != null && item.bodyPartId != bodyPart.id) return false
         if (primaryPart != null && item.primaryPartId != primaryPart) return false
         if (equipment != null && UiEquipmentCategory.fromEquipmentVariant(item.equipmentVariant) != equipment) return false
-        return item.name.contains(query, ignoreCase = true) || item.englishName.contains(query, ignoreCase = true)
+        return true
     }
 }
 

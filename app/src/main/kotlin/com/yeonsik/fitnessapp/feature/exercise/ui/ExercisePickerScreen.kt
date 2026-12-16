@@ -1,19 +1,18 @@
 package com.yeonsik.fitnessapp.feature.exercise.ui
 
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogSelectionButton
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogVariantSheet
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogVariantsDone
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogChoice
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogPendingSelection
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,13 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,15 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -57,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Velocity
 import com.yeonsik.fitnessapp.core.ui.FitnessCard
 import com.yeonsik.fitnessapp.core.ui.FitnessExerciseFamilyIllustration
 import com.yeonsik.fitnessapp.core.ui.FitnessExerciseIllustration
@@ -409,7 +396,6 @@ private fun ExerciseFamilyPickerCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExercisePickerVariantSheet(
     result: RuntimeExercisePicker.FamilyResult,
@@ -419,90 +405,49 @@ private fun ExercisePickerVariantSheet(
     val familyId = result.family.familyId
     val familyTitle = result.family.displayName().orEmpty().ifBlank { "운동 변형" }
     val selectedPreset = result.presets.firstOrNull { it.presetId == state.selectedPresetId }
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // Consume list overscroll before it reaches the sheet. The native handle and scrim
-    // still own dismissal; drags starting on content never move the sheet itself.
-    val contentScrollBoundary = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
-                Offset(0f, available.y)
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
-                Velocity(0f, available.y)
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = { actions.selectFamily(familyId) },
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle(Modifier.testTag("exercise-variant-handle")) }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .heightIn(max = screenHeight * 0.84f)
-                .nestedScroll(contentScrollBoundary)
-                .pointerInput(familyId) {
-                    detectVerticalDragGestures { change, _ -> change.consume() }
-                }
-                .padding(horizontal = FitnessSpacing.card)
-        ) {
-            Text(
-                text = "$familyTitle 변형 선택",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${result.presets.size}개 변형",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.fillMaxWidth().height(FitnessSpacing.small))
-            LazyColumn(
-                state = rememberLazyListState(),
-                modifier = Modifier.fillMaxWidth()
-                    .heightIn(max = screenHeight * 0.56f)
-                    .testTag("exercise-variant-list")
-                    .semantics { contentDescription = "$familyTitle 변형 목록" },
-                contentPadding = PaddingValues(bottom = FitnessSpacing.small),
-                verticalArrangement = Arrangement.spacedBy(FitnessSpacing.gap)
-            ) {
-                items(result.presets, key = { preset -> preset.presetId }) { preset ->
-                    val pending = state.isPending(preset)
-                    val selected = pending || (!state.selectionMode.isAddition && state.selectedPresetId == preset.presetId)
-                    val alreadyAdded = state.isAlreadyAdded(preset)
-                    ExercisePickerPresetRow(
-                        preset = preset,
-                        selected = selected,
-                        actionLabel = if (alreadyAdded) "추가됨" else if (selected) "선택됨" else "선택",
-                        enabled = !alreadyAdded && !state.isSaving && (state.selectionMode.isAddition || !pending),
-                        onClick = {
-                            if (state.selectionMode.isAddition) {
-                                if (pending) actions.removePendingPreset(preset.presetId) else actions.choose(preset)
-                            } else actions.selectPreset(familyId, preset.presetId)
-                        }
-                    )
-                }
-            }
-            if (!state.selectionMode.isAddition) FitnessOutlinedButton(
-                onClick = { selectedPreset?.let(actions::choose) },
-                modifier = Modifier.fillMaxWidth()
-                    .padding(top = FitnessSpacing.small, bottom = FitnessSpacing.card),
-                enabled = selectedPreset != null && !state.isAlreadyAdded(selectedPreset) &&
-                    !state.isPending(selectedPreset) && !state.isSaving,
-                selected = selectedPreset != null
-            ) {
-                Text(if (state.isSaving) "저장 중…"
-                    else if (state.selectionMode == ExercisePickerSelectionMode.WORKOUT_LINK_MANUAL)
-                    "이 운동에 연결" else if (state.selectionMode.isAddition) "추가할 목록에 담기"
-                    else "이 변형으로 선택")
-            }
+    val dismiss = { actions.selectFamily(familyId) }
+    CatalogVariantSheet(
+        familyId = familyId,
+        title = familyTitle,
+        choices = result.presets,
+        screenHeight = LocalConfiguration.current.screenHeightDp.dp,
+        choiceId = { it.presetId },
+        onDismiss = dismiss,
+        footer = {
             if (state.selectionMode.isAddition) {
-                TextButton(onClick = { actions.selectFamily(familyId) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("선택 완료 · ${state.pendingPresets.size}개 담김")
+                CatalogVariantsDone(state.pendingPresets.size, onClick = dismiss)
+            } else {
+                FitnessOutlinedButton(
+                    onClick = { selectedPreset?.let(actions::choose) },
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(top = FitnessSpacing.small, bottom = FitnessSpacing.card),
+                    enabled = selectedPreset != null && !state.isAlreadyAdded(selectedPreset) &&
+                        !state.isPending(selectedPreset) && !state.isSaving,
+                    selected = selectedPreset != null
+                ) {
+                    Text(when {
+                        state.isSaving -> "저장 중…"
+                        state.selectionMode == ExercisePickerSelectionMode.WORKOUT_LINK_MANUAL -> "이 운동에 연결"
+                        else -> "이 변형으로 선택"
+                    })
                 }
             }
         }
+    ) { preset ->
+        val pending = state.isPending(preset)
+        val selected = pending || (!state.selectionMode.isAddition && state.selectedPresetId == preset.presetId)
+        val alreadyAdded = state.isAlreadyAdded(preset)
+        ExercisePickerPresetRow(
+            preset = preset,
+            selected = selected,
+            actionLabel = if (alreadyAdded) "추가됨" else if (selected) "선택됨" else "선택",
+            enabled = !alreadyAdded && !state.isSaving && (state.selectionMode.isAddition || !pending),
+            onClick = {
+                if (state.selectionMode.isAddition) {
+                    if (pending) actions.removePendingPreset(preset.presetId) else actions.choose(preset)
+                } else actions.selectPreset(familyId, preset.presetId)
+            }
+        )
     }
 }
 

@@ -18,29 +18,34 @@ fun makeCatalogPickerViewController(
         var pending by remember { mutableStateOf(emptyList<CatalogChoice>()) }
         var saving by remember { mutableStateOf(false) }
         var saveFailure by remember { mutableStateOf<String?>(null) }
-        Surface {
-            Column(Modifier.fillMaxSize().padding(FitnessSpacing.card)) {
-                CatalogBrowser(
-                    catalog = catalog,
-                    pending = pending,
-                    saving = saving,
-                    onSelect = { item -> pending = if (singleSelection) listOf(item) else pending + item },
-                    searchField = { draft, edit, modifier ->
-                        IosLabeledTextField(draft, edit, "종목 검색", modifier)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                saveFailure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                CatalogPendingSelection(pending, saving, { id -> pending = pending.filterNot { it.id == id } }) {
-                    if (!saving) {
-                        saving = true
-                        saveFailure = null
-                        onSave(pending.map { it.id }, object : IosRoutineRenameReply {
-                            override fun finish(error: String?) {
-                                saving = false
-                                if (error == null) onSaved() else saveFailure = error
-                            }
-                        })
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val screenHeight = maxHeight
+            Surface {
+                Column(Modifier.fillMaxSize().padding(FitnessSpacing.card)) {
+                    CatalogBrowser(
+                        catalog = catalog,
+                        pending = pending,
+                        saving = saving,
+                        singleSelection = singleSelection,
+                        screenHeight = screenHeight,
+                        onSelect = { item -> pending = toggleCatalogChoice(pending, item, singleSelection) },
+                        searchField = { draft, edit, modifier ->
+                            IosLabeledTextField(draft, edit, "종목 검색", modifier)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    saveFailure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    CatalogPendingSelection(pending, saving, { id -> pending = pending.filterNot { it.id == id } }) {
+                        if (!saving) {
+                            saving = true
+                            saveFailure = null
+                            onSave(pending.map { it.id }, object : IosRoutineRenameReply {
+                                override fun finish(error: String?) {
+                                    saving = false
+                                    if (error == null) onSaved() else saveFailure = error
+                                }
+                            })
+                        }
                     }
                 }
             }
