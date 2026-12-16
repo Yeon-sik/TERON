@@ -26,7 +26,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** Invoked in three separate app processes by the disposable emulator regression. */
+/** Run fixture steps in separate app processes against an isolated test installation. */
 class CatalogAppendFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val name = "CatalogBench"
@@ -66,6 +66,31 @@ class CatalogAppendFlowTest {
         click("피트니스")
         click("무산소 운동")
         click(name)
+    }
+
+    @Test fun switchCatalogSortOrder() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openRoutine()
+            click("종목 추가")
+            val input = hasSetTextAction()
+            compose.waitUntil(20000) { compose.onAllNodes(input).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(input).performImeAction()
+            val list = compose.onAllNodes(hasScrollToIndexAction()).onFirst()
+            fun expectFirst(title: String) {
+                // Routine picker starts with the header, search, filters and result count.
+                list.performScrollToIndex(4)
+                compose.onAllNodes(hasText("벤치 프레스") or hasText("롤아웃")).onFirst().assertTextEquals(title)
+            }
+            fun sort(tag: String) {
+                list.performScrollToNode(hasTestTag(tag))
+                compose.onNodeWithTag(tag).performClick().assertIsSelected()
+            }
+            expectFirst("벤치 프레스")
+            sort("catalog-sort-name")
+            expectFirst("롤아웃")
+            sort("catalog-sort-recent")
+            expectFirst("벤치 프레스")
+        }
     }
 
     @Test fun selectOneCatalogExercise() {

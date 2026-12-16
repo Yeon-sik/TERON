@@ -57,6 +57,7 @@ import com.yeonsik.fitnessapp.core.ui.FitnessSemanticStatus
 import com.yeonsik.fitnessapp.data.FitnessRecordContract
 import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogFilterRows
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogSortRow
 import com.yeonsik.fitness.shared.feature.workout.model.ManualWorkoutExercise
 import com.yeonsik.fitnessapp.exercise.ExerciseFamilyCatalog
 import com.yeonsik.fitnessapp.exercise.RuntimeExercisePicker
@@ -302,21 +303,12 @@ private fun ExercisePickerFilters(
             onPrimaryPart = actions::setPrimarySubPart,
             onEquipment = actions::setEquipmentCategory
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("정렬", style = MaterialTheme.typography.labelLarge)
-            FitnessOutlinedButton(
-                onClick = { actions.setSortOrder(RuntimeExercisePicker.SortOrder.RECENT) },
-                selected = state.sortOrder == RuntimeExercisePicker.SortOrder.RECENT
-            ) { Text("최근 사용") }
-            FitnessOutlinedButton(
-                onClick = { actions.setSortOrder(RuntimeExercisePicker.SortOrder.NAME) },
-                selected = state.sortOrder == RuntimeExercisePicker.SortOrder.NAME
-            ) { Text("이름") }
-        }
+        CatalogSortRow(
+            sortByRecent = state.sortOrder == RuntimeExercisePicker.SortOrder.RECENT,
+            onSortChange = { recent ->
+                actions.setSortOrder(if (recent) RuntimeExercisePicker.SortOrder.RECENT else RuntimeExercisePicker.SortOrder.NAME)
+            }
+        )
     }
 }
 

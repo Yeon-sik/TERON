@@ -13,8 +13,34 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart
 import com.yeonsik.fitnessapp.core.ui.FitnessCard
+import com.yeonsik.fitnessapp.core.ui.FitnessOutlinedButton
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 import com.yeonsik.fitnessapp.exercise.UiEquipmentCategory
+
+@Composable
+fun CatalogSortRow(
+    sortByRecent: Boolean,
+    onSortChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("정렬", style = MaterialTheme.typography.labelLarge)
+        FitnessOutlinedButton(
+            onClick = { onSortChange(true) },
+            modifier = Modifier.testTag("catalog-sort-recent"),
+            selected = sortByRecent
+        ) { Text("최근 사용") }
+        FitnessOutlinedButton(
+            onClick = { onSortChange(false) },
+            modifier = Modifier.testTag("catalog-sort-name"),
+            selected = !sortByRecent
+        ) { Text("이름") }
+    }
+}
 
 @Composable
 fun CatalogFilterRows(

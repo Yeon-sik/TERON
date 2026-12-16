@@ -558,6 +558,7 @@ private struct RoutineView: View {
 }
 
 struct RoutineCatalogController: UIViewControllerRepresentable {
+    @EnvironmentObject private var store: WorkoutStore
     var singleSelection = false
     var allowed: (OrdinaryExerciseCatalog.Entry) -> Bool = { _ in true }
     let onSaved: () -> Void
@@ -571,8 +572,10 @@ struct RoutineCatalogController: UIViewControllerRepresentable {
                           familyId: $0.familyID, familyName: $0.familyName, familyEnglishName: $0.familyEnglishName,
                           aliases: $0.aliases, exactAliases: $0.exactAliases)
         }
-        return IosCatalogPickerKt.makeCatalogPickerViewController(catalog: choices, singleSelection: singleSelection,
-                                                                  onSaved: onSaved) { ids, reply in
+        let recent = store.data?.lastPerformedAtByCanonicalPreset() ?? [:]
+        return IosCatalogPickerKt.makeCatalogPickerViewController(
+            catalog: choices, recent: recent, singleSelection: singleSelection, onSaved: onSaved
+        ) { ids, reply in
             Task { @MainActor in
                 do {
                     try await save(ids)

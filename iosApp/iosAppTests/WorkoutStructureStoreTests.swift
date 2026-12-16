@@ -5,6 +5,33 @@ import YeonsikShared
 
 final class WorkoutStructureStoreTests: XCTestCase {
     @MainActor
+    func testCatalogRecencyUsesCompletedRecordDaysAndCanonicalIDs() async throws {
+        let bench = try XCTUnwrap(OrdinaryExerciseCatalog.byID["chest_barbell_flat_bench_press"])
+        let exercise = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Bench", catalog: bench)
+        let manual = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Barbell Flat Bench Press")
+        var linked = manual
+        linked.linkedCatalogID = "chest_machine_pec_deck_fly"
+        var imported = manual
+        imported.sourceExerciseID = "chest_machine_chest_fly"
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        func session(_ day: String, _ exercises: [LoggedExercise]) -> LoggedWorkout {
+            LoggedWorkout(id: UUID(), routineID: nil, title: "History", startedAt: start,
+                          completedAt: start, exercises: exercises, manualDay: day)
+        }
+        var transfer = session("2026-01-01", [imported])
+        transfer.importSource = WorkoutImportSource(owner: "test", app: "android", recordID: "1", day: "2026-03-02")
+        var unfinished = session("2026-04-01", [exercise])
+        unfinished.completedAt = nil
+        var data = WorkoutData()
+        data.inProgress = unfinished
+        data.history = [session("2026-03-01", [exercise]), transfer, session("2026-02-01", [exercise, linked]),
+                        session("2026-03-31", [manual]), unfinished]
+        XCTAssertEqual(data.lastPerformedAtByCanonicalPreset(), [bench.id: "2026-03-01", "machine_chest_fly": "2026-03-02"])
+        data.history.remove(at: 1)
+        XCTAssertEqual(data.lastPerformedAtByCanonicalPreset()["machine_chest_fly"], "2026-02-01")
+    }
+
+    @MainActor
     private func openStore(in directory: URL) async throws -> WorkoutStore {
         let repository = WorkoutFileRepository(url: directory.appendingPathComponent("workouts.json"))
         let store = WorkoutStore(repository: repository, cardio: CardioTracker(databaseDirectory: directory))
