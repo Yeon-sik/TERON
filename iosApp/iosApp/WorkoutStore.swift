@@ -37,6 +37,7 @@ enum OrdinaryExerciseCatalog {
         let familyID: String
         let familyName: String
         let familyEnglishName: String
+        let isFamilyPreview: Bool?
         let metadata: OrdinaryExerciseMetadata
         let primaryPartID: String
         let equipmentVariant: String
@@ -44,6 +45,10 @@ enum OrdinaryExerciseCatalog {
         let exactAliases: [String]
         let legacyIDs: [String]
         let setupVariants: [[String]]
+    }
+
+    static let familyImageIDs: [String: String] = entries.reduce(into: [:]) { images, entry in
+        if entry.isFamilyPreview == true { images[entry.familyID] = entry.metadata.id }
     }
 
     // Published IDs and legacy aliases resolve to one canonical exercise.

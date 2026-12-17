@@ -577,7 +577,8 @@ struct RoutineCatalogController: UIViewControllerRepresentable {
         }
         let recent = store.data?.lastPerformedAtByCanonicalPreset() ?? [:]
         return IosCatalogPickerKt.makeCatalogPickerViewController(
-            catalog: choices, recent: recent, alreadyAddedIds: addedIDs, singleSelection: singleSelection, onSaved: onSaved
+            catalog: choices, recent: recent, alreadyAddedIds: addedIDs,
+            familyImageIds: OrdinaryExerciseCatalog.familyImageIDs, singleSelection: singleSelection, onSaved: onSaved
         ) { ids, reply in
             Task { @MainActor in
                 do {

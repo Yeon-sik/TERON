@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.ComposeUIViewController
+import com.yeonsik.fitness.shared.feature.workout.ui.ExerciseImage
+import com.yeonsik.fitness.shared.feature.workout.ui.exerciseImagePath
 import com.yeonsik.fitness.shared.core.ui.IosLabeledTextField
 import com.yeonsik.fitness.shared.feature.settings.IosFitnessTheme
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
@@ -12,7 +15,7 @@ import platform.UIKit.UIViewController
 
 fun makeCatalogPickerViewController(
     catalog: List<CatalogChoice>, recent: Map<String, String>, alreadyAddedIds: Set<String>,
-    singleSelection: Boolean, onSaved: () -> Unit,
+    familyImageIds: Map<String, String>, singleSelection: Boolean, onSaved: () -> Unit,
     onSave: (List<String>, IosRoutineRenameReply) -> Unit
 ): UIViewController = ComposeUIViewController {
     IosFitnessTheme {
@@ -33,6 +36,17 @@ fun makeCatalogPickerViewController(
                         screenHeight = screenHeight,
                         onSelect = { item ->
                             pending = toggleCatalogChoice(pending, item, singleSelection, alreadyAddedIds)
+                        },
+                        thumbnail = { id, name, isFamily ->
+                            val imageId = if (isFamily) familyImageIds[id] else id
+                            val path = remember(imageId) { imageId?.let(::exerciseImagePath) }
+                            val size = Modifier.size(CatalogThumbnailSize)
+                            if (path == null) {
+                                CatalogImageFallback(size.testTag("catalog-no-image-$id"))
+                            } else {
+                                val label = if (isFamily) "$name 대표" else name
+                                ExerciseImage(path, label, size.testTag("catalog-image-$imageId"))
+                            }
                         },
                         searchField = { draft, edit, modifier ->
                             IosLabeledTextField(draft, edit, "종목 검색", modifier)

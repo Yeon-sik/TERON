@@ -80,14 +80,24 @@ def package(assets, destination):
             entries[identifier]["exactAliases"].append(value)
             if alias.get("defaultLoadState"):
                 alias_loads.setdefault(identifier, {})[value] = alias["defaultLoadState"]
+    # Match Android's family preview policy before any search or equipment filtering.
+    defaults = {ref["familyId"]: ref.get("illustrationKey") or ref.get("legacyExerciseId")
+                for ref in source["imageIdentity"]["familyDefaults"]}
+    previews = {}
     for identifier, entry in entries.items():
         # Preserve the Android LinkedHashSet order for Korean labels.
         entry["aliases"] = list(dict.fromkeys(a.strip() for a in entry["aliases"] if a and a.strip()))
         entry["displayName"] = picker_display_name(entry, alias_loads.get(identifier, {}))
-        frames = next((images[key]["frames"] for key in [identifier, *entry["legacyIDs"]]
-                       if images.get(key, {}).get("frames")), [])
-        if frames:
-            shutil.copyfile(pictures / frames[0]["file"], destination / (identifier + ".png"))
+        image = next((images[key] for key in [identifier, *entry["legacyIDs"]]
+                      if images.get(key, {}).get("frames")), None)
+        if image:
+            shutil.copyfile(pictures / image["frames"][0]["file"], destination / (identifier + ".png"))
+            family = entry["familyID"]
+            keys = (image["exerciseId"], image["slug"], *image.get("lookupKeys", []))
+            if family not in previews or defaults.get(family) in keys:
+                previews[family] = identifier
+    for identifier in previews.values():
+        entries[identifier]["isFamilyPreview"] = True
     (destination / "catalog.json").write_text(json.dumps(list(entries.values()), ensure_ascii=False), encoding="utf-8")
 
 

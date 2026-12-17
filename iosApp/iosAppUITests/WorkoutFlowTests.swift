@@ -185,6 +185,7 @@ final class WorkoutFlowTests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed, app.debugDescription)
         }
         expectFirst("catalog-family-bench_press")
+        assertCatalogImage("chest_barbell_flat_bench_press", in: app)
         tap(byName)
         expectFirst("catalog-family-rollout")
         tap(recent)
@@ -192,6 +193,7 @@ final class WorkoutFlowTests: XCTestCase {
         searchCatalog("Machine Decline Chest Press", in: app)
         let pick = bodyControl(app, identifier: "catalog-select-chest_machine_decline_chest_press", label: "\(added) 선택")
         XCTAssertTrue(pick.waitForExistence(timeout: 15))
+        assertCatalogImage("chest_machine_decline_chest_press", in: app)
         let toggle = bodyControl(app, identifier: "catalog-filters", label: "필터")
         tap(toggle)
         let equipment = bodyControl(app, identifier: "catalog-equipment", label: "기구")
@@ -286,6 +288,7 @@ final class WorkoutFlowTests: XCTestCase {
         let pullUp = "back_machine_assisted_pull_up"
         openWorkoutCatalog()
         openVariants("Plan", family: "plank")
+        assertCatalogImage(plank, in: app)
         toggleVariant(plank, expectedCount: 1)
         toggleVariant(plank, expectedCount: 0)
         toggleVariant(plank, expectedCount: 1)
@@ -364,6 +367,14 @@ final class WorkoutFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["보조 35 lb · 8회"].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "추정 1RM")).firstMatch.exists)
         app.terminate()
+    }
+
+    @MainActor
+    private func assertCatalogImage(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let preview = app.descendants(matching: .any).matching(identifier: "catalog-image-\(id)").firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 15), "Missing thumbnail for \(id)\n\(app.debugDescription)",
+                      file: file, line: line)
+        XCTAssertFalse(preview.frame.isEmpty, file: file, line: line)
     }
 
     @MainActor
