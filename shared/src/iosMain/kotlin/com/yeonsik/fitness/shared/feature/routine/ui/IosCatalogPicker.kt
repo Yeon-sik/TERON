@@ -45,7 +45,8 @@ fun makeCatalogPickerViewController(
                                 CatalogImageFallback(size.testTag("catalog-no-image-$id"))
                             } else {
                                 val label = if (isFamily) "$name 대표" else name
-                                ExerciseImage(path, label, size.testTag("catalog-image-$imageId"))
+                                val tag = if (isFamily) "catalog-group-image-$imageId" else "catalog-image-$imageId"
+                                ExerciseImage(path, label, size.testTag(tag))
                             }
                         },
                         searchField = { draft, edit, modifier ->

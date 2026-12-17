@@ -180,16 +180,26 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["add-catalog-exercise"])
         let recent = bodyControl(app, identifier: "catalog-sort-recent", label: "최근 사용")
         let byName = bodyControl(app, identifier: "catalog-sort-name", label: "이름")
-        let firstResult = app.buttons.matching(NSPredicate(
+        let results = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "catalog-family-", "catalog-select-"
-        )).firstMatch
+        ))
         func expectFirst(_ identifier: String) {
-            let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", identifier),
-                                                      object: firstResult)
-            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed, app.debugDescription)
+            // UIKit image views can put a clipped bottom row first in the accessibility tree.
+            // Compare the displayed result positions below the sort controls instead.
+            let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard recent.exists else { return false }
+                let bounds = app.frame
+                let listTop = recent.frame.maxY
+                let first = results.allElementsBoundByIndex
+                    .map { (button: $0, frame: $0.frame) }
+                    .filter { !$0.frame.isEmpty && $0.frame.minY >= listTop && bounds.intersects($0.frame) }
+                    .min { $0.frame.minY < $1.frame.minY }
+                return first?.button.identifier == identifier
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 20), .completed, app.debugDescription)
         }
         expectFirst("catalog-family-bench_press")
-        assertCatalogImage("chest_barbell_flat_bench_press", in: app)
+        assertCatalogImage("chest_barbell_flat_bench_press", in: app, family: true)
         tap(byName)
         expectFirst("catalog-family-rollout")
         tap(recent)
@@ -374,8 +384,10 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
     @MainActor
-    private func assertCatalogImage(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let preview = app.descendants(matching: .any).matching(identifier: "catalog-image-\(id)").firstMatch
+    private func assertCatalogImage(_ id: String, in app: XCUIApplication, family: Bool = false,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let prefix = family ? "catalog-group-image-" : "catalog-image-"
+        let preview = app.descendants(matching: .any).matching(identifier: prefix + id).firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 15), "Missing thumbnail for \(id)\n\(app.debugDescription)",
                       file: file, line: line)
         XCTAssertFalse(preview.frame.isEmpty, file: file, line: line)
