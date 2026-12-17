@@ -40,15 +40,19 @@ final class WorkoutFlowTests: XCTestCase {
         photo("fitness", app.buttons["무산소 운동"])
         tap(app.tabBars.buttons["기록"])
         photo("records", app.buttons["records-open-day"])
-        tap(app.buttons["동기화 계정"])
-        tap(app.buttons["Memo 기록 동기화"])
+        func openMemoSync() {
+            let day = app.buttons["records-open-day"]
+            XCTAssertTrue(day.waitForExistence(timeout: 15), app.debugDescription)
+            pressToolbarButton(app.navigationBars["기록"].buttons["동기화 계정"], in: app)
+            tap(app.buttons["Memo 기록 동기화"])
+        }
+        openMemoSync()
         photo("memo-login", app.textFields["이메일"])
         app.terminate()
         app.launchArguments += ["-SyntheticMemoPreview"]
         app.launch()
         tap(app.tabBars.buttons["기록"])
-        tap(app.buttons["동기화 계정"])
-        tap(app.buttons["Memo 기록 동기화"])
+        openMemoSync()
         tap(app.buttons["합성 응답 불러오기"])
         tap(app.navigationBars.buttons.firstMatch)
         tap(app.buttons["닫기"])
@@ -701,8 +705,11 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["create-routine"])
         enter(name, into: app.textFields["routine-name"])
         // An exact English or Korean preset name records the same canonical exercise as Android.
-        enter("Barbell Flat Bench Press", into: app.textFields["exercise-name"])
-        tap(app.buttons["save-routine"])
+        enter("Barbell Flat Bench Press\n", into: app.textFields["exercise-name"])
+        waitUntilGone(app.keyboards.firstMatch)
+        let editor = app.navigationBars["루틴 만들기"]
+        pressToolbarButton(editor.buttons["save-routine"], in: app)
+        waitUntilGone(editor)
         let routines = app.descendants(matching: .any).matching(identifier: "routine-\(name)")
         XCTAssertTrue(routines.firstMatch.waitForExistence(timeout: 15))
         let routine = routines.element(boundBy: routines.count - 1)
@@ -1017,6 +1024,18 @@ final class WorkoutFlowTests: XCTestCase {
             tap(keys[String(character)])
         }
         assertFieldValue(text, in: field)
+    }
+
+    // Navigation items can exist in the accessibility tree before the bar accepts touches.
+    @MainActor
+    private func pressToolbarButton(_ button: XCUIElement, in app: XCUIApplication,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            button.exists && button.isEnabled && button.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription,
+                       file: file, line: line)
+        screenCenter(of: button, in: app).press(forDuration: 0.1)
     }
 
     @MainActor
