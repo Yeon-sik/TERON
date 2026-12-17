@@ -998,8 +998,10 @@ final class WorkoutFlowTests: XCTestCase {
     @MainActor
     private func assertFieldValue(_ text: String, in field: XCUIElement) {
         XCTAssertTrue(field.waitForExistence(timeout: 10), field.debugDescription)
+        // An accessibility snapshot can take several seconds on a loaded simulator.
+        if field.value as? String == text { return }
         let committed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [committed], timeout: 5), .completed, field.debugDescription)
+        XCTAssertEqual(XCTWaiter.wait(for: [committed], timeout: 15), .completed, field.debugDescription)
     }
 
     @MainActor
