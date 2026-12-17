@@ -41,6 +41,37 @@ final class WorkoutStructureStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testWorkoutCatalogRejectsDuplicatesButAllowsOtherVariantsAndSelfReplacement() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try await openStore(in: directory)
+        let rows = try RoutineExercise.selected(["abs_bodyweight_plank", "abs_bodyweight_side_plank"])
+        try await store.startWorkout(routineID: nil)
+        let id = try XCTUnwrap(store.data?.inProgress?.id)
+        try await store.addExercises([rows[0]], to: id)
+        let initial = try XCTUnwrap(store.data?.inProgress)
+        let target = try XCTUnwrap(initial.exercises.first?.id)
+        XCTAssertTrue(initial.containsExercise(rows[0]))
+        XCTAssertFalse(initial.containsExercise(rows[0], replacing: target))
+        XCTAssertFalse(initial.containsExercise(rows[1]))
+        do {
+            try await store.addExercises([rows[1], rows[0]], to: id)
+            XCTFail("A stale selection must not partially append")
+        } catch WorkoutError.duplicateExercise {}
+        XCTAssertEqual(store.data?.inProgress?.exercises.count, 1)
+        try await store.addExercises([rows[1]], to: id)
+        try await store.replaceExercise(target, in: id, with: rows[0])
+        do {
+            try await store.replaceExercise(target, in: id, with: rows[1])
+            XCTFail("Cannot replace with a variant used by another row")
+        } catch WorkoutError.duplicateExercise {}
+        let reopened = try await openStore(in: directory)
+        let saved = try XCTUnwrap(reopened.data?.inProgress)
+        XCTAssertEqual(saved.exercises.first?.id, target)
+        XCTAssertEqual(saved.exercises.map { $0.catalog?.id }, rows.map { $0.catalog?.id })
+    }
+
+    @MainActor
     func testDropRoundAdvancesAfterChildAndRestoresTimerNotesAndHistory() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

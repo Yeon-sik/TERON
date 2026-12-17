@@ -35,21 +35,36 @@ fun canQueueCatalogChoice(id: String, pendingIds: List<String>): Boolean =
     id.isNotBlank() && id !in pendingIds
 
 internal fun toggleCatalogChoice(
-    pending: List<CatalogChoice>, choice: CatalogChoice, singleSelection: Boolean
+    pending: List<CatalogChoice>, choice: CatalogChoice, singleSelection: Boolean,
+    alreadyAddedIds: Set<String> = emptySet()
 ): List<CatalogChoice> = when {
-    choice.id.isBlank() -> pending
+    choice.id in alreadyAddedIds || choice.id.isBlank() -> pending
     singleSelection -> listOf(choice)
     pending.any { it.id == choice.id } -> pending.filterNot { it.id == choice.id }
     else -> pending + choice
 }
 
 @Composable
-fun CatalogSelectionButton(title: String, actionLabel: String, enabled: Boolean, selected: Boolean,
-                          modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FitnessOutlinedButton(onClick = onClick, enabled = enabled, selected = selected,
+fun CatalogSelectionButton(
+    title: String,
+    enabled: Boolean,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    alreadyAdded: Boolean = false,
+    opensVariants: Boolean = false,
+    onClick: () -> Unit
+) {
+    val actionLabel = when {
+        opensVariants -> "변형 선택"
+        alreadyAdded -> "추가됨"
+        selected -> "선택됨"
+        else -> "선택"
+    }
+    val canSelect = enabled && !alreadyAdded
+    FitnessOutlinedButton(onClick = onClick, enabled = canSelect, selected = selected,
         modifier = modifier.semantics {
             contentDescription = "$title $actionLabel"
-            if (!enabled) disabled()
+            if (!canSelect) disabled()
         }) { Text(actionLabel) }
 }
 

@@ -18,6 +18,7 @@ import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 internal fun CatalogBrowser(
     catalog: List<CatalogChoice>,
     recent: Map<String, String>,
+    alreadyAddedIds: Set<String>,
     pending: List<CatalogChoice>,
     saving: Boolean,
     singleSelection: Boolean,
@@ -84,7 +85,9 @@ internal fun CatalogBrowser(
                     val single = group.choices.singleOrNull()
                     if (single != null) {
                         val selected = single.id in pendingIds
-                        ChoiceRow(single, selected, enabled = !selected && !saving) { onSelect(single) }
+                        ChoiceRow(single, selected, enabled = !selected && !saving, alreadyAdded = single.id in alreadyAddedIds) {
+                            onSelect(single)
+                        }
                     } else {
                         val count = group.choices.count { it.id in pendingIds }
                         val bodyPart = BodyPart.fromId(group.choices.first().bodyPartId)?.labelKo
@@ -92,7 +95,7 @@ internal fun CatalogBrowser(
                             bodyPart, "${group.choices.size}개 변형", if (count > 0) "${count}개 담김" else null
                         ).joinToString(" · ")
                         CatalogRow(group.name, subtitle) {
-                            CatalogSelectionButton(group.name, "변형 선택", enabled = !saving, selected = count > 0,
+                            CatalogSelectionButton(group.name, enabled = !saving, selected = count > 0, opensVariants = true,
                                 modifier = Modifier.testTag("catalog-family-${group.id}")) {
                                 openGroup = group
                             }
@@ -125,7 +128,7 @@ internal fun CatalogBrowser(
             }
         ) { item ->
             val selected = if (singleSelection) candidate?.id == item.id else item.id in pendingIds
-            ChoiceRow(item, selected, enabled = !saving) {
+            ChoiceRow(item, selected, enabled = !saving, alreadyAdded = item.id in alreadyAddedIds) {
                 if (singleSelection) candidate = item else onSelect(item)
             }
         }
@@ -133,7 +136,10 @@ internal fun CatalogBrowser(
 }
 
 @Composable
-private fun ChoiceRow(item: CatalogChoice, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun ChoiceRow(
+    item: CatalogChoice, selected: Boolean, enabled: Boolean, alreadyAdded: Boolean,
+    onClick: () -> Unit
+) {
     val subtitle = listOfNotNull(
         BodyPart.fromId(item.bodyPartId)?.labelKo,
         item.primaryPartLabel.takeIf { it.isNotBlank() },
@@ -141,7 +147,7 @@ private fun ChoiceRow(item: CatalogChoice, selected: Boolean, enabled: Boolean, 
     ).joinToString(" · ")
     CatalogRow(item.displayName, subtitle) {
         CatalogSelectionButton(
-            item.displayName, if (selected) "선택됨" else "선택", enabled, selected,
+            item.displayName, enabled = enabled, selected = selected, alreadyAdded = alreadyAdded,
             modifier = Modifier.testTag("catalog-select-${item.id}"), onClick = onClick
         )
     }

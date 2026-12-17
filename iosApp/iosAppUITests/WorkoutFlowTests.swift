@@ -242,6 +242,19 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["start-free-workout"])
         XCTAssertTrue(app.navigationBars["루틴 없이 운동"].waitForExistence(timeout: 15), app.debugDescription)
 
+        let catalogBar = app.navigationBars["종목 선택"]
+        func openWorkoutCatalog() {
+            let add = app.navigationBars["루틴 없이 운동"].buttons["workout-add-exercise"]
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !catalogBar.exists && add.exists && add.isEnabled && add.isHittable
+            }, object: nil)
+            guard XCTWaiter.wait(for: [ready], timeout: 15) == .completed else {
+                XCTFail("Workout toolbar not ready\n\(app.debugDescription)")
+                return
+            }
+            screenCenter(of: add, in: app).tap()
+            XCTAssertTrue(catalogBar.waitForExistence(timeout: 15), "Catalog did not open\n\(app.debugDescription)")
+        }
         let done = app.buttons["catalog-variants-done"]
         func openVariants(_ search: String, family: String) {
             searchCatalog(search, in: app)
@@ -271,7 +284,7 @@ final class WorkoutFlowTests: XCTestCase {
         // Partial queries keep multiple variants visible. Exact names select a single preset.
         let plank = "abs_bodyweight_plank"
         let pullUp = "back_machine_assisted_pull_up"
-        tap(app.buttons["종목 추가"])
+        openWorkoutCatalog()
         openVariants("Plan", family: "plank")
         toggleVariant(plank, expectedCount: 1)
         toggleVariant(plank, expectedCount: 0)
@@ -291,6 +304,32 @@ final class WorkoutFlowTests: XCTestCase {
         tapEnabled(app.buttons["exercise-picker-confirm"])
         XCTAssertTrue(app.buttons["exercise-플랭크"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["exercise-어시스트 풀업"].waitForExistence(timeout: 15))
+
+        // An existing preset remains visible both as an exact match and inside its family.
+        openWorkoutCatalog()
+        let existing = app.descendants(matching: .any).matching(identifier: "catalog-select-\(plank)").firstMatch
+        func assertAlreadyAdded() {
+            guard existing.waitForExistence(timeout: 15) else {
+                XCTFail("Existing plank is missing\n\(app.debugDescription)")
+                return
+            }
+            XCTAssertFalse(existing.isEnabled, existing.debugDescription)
+            XCTAssertTrue(existing.label.contains("추가됨"), existing.debugDescription)
+        }
+        searchCatalog("Plank", in: app)
+        waitUntilGone(app.keyboards.firstMatch)
+        assertAlreadyAdded()
+        tap(app.buttons["catalog-reset"])
+        openVariants("Plan", family: "plank")
+        assertAlreadyAdded()
+        let side = "abs_bodyweight_side_plank"
+        toggleVariant(side, expectedCount: 1)
+        tapEnabled(done)
+        waitUntilGone(done)
+        XCTAssertTrue(app.buttons["catalog-pending-remove-\(side)"].waitForExistence(timeout: 10))
+        XCTAssertFalse(queuedPlank.exists)
+        tap(catalogBar.buttons["닫기"])
+        waitUntilGone(catalogBar)
         tap(app.buttons["exercise-플랭크"])
         let seconds = app.textFields["시간(초)"]
         enterBodyWeight("45", into: seconds, in: app)
