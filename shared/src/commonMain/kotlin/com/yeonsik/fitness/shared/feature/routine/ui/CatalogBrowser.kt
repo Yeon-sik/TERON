@@ -8,11 +8,30 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart
 import com.yeonsik.fitnessapp.exercise.UiEquipmentCategory
 import com.yeonsik.fitnessapp.core.ui.FitnessOutlinedButton
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
+
+val CatalogThumbnailSize = 72.dp * 0.7f
+
+@Composable
+fun CatalogImageFallback(modifier: Modifier) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "이미지\n없음",
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
 
 @Composable
 internal fun CatalogBrowser(
@@ -24,6 +43,7 @@ internal fun CatalogBrowser(
     singleSelection: Boolean,
     screenHeight: Dp,
     onSelect: (CatalogChoice) -> Unit,
+    thumbnail: @Composable (id: String, name: String, isFamily: Boolean) -> Unit,
     searchField: @Composable (String, (String) -> Unit, Modifier) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -85,7 +105,8 @@ internal fun CatalogBrowser(
                     val single = group.choices.singleOrNull()
                     if (single != null) {
                         val selected = single.id in pendingIds
-                        ChoiceRow(single, selected, enabled = !selected && !saving, alreadyAdded = single.id in alreadyAddedIds) {
+                        ChoiceRow(single, selected, enabled = !selected && !saving,
+                            alreadyAdded = single.id in alreadyAddedIds, thumbnail = thumbnail) {
                             onSelect(single)
                         }
                     } else {
@@ -94,7 +115,7 @@ internal fun CatalogBrowser(
                         val subtitle = listOfNotNull(
                             bodyPart, "${group.choices.size}개 변형", if (count > 0) "${count}개 담김" else null
                         ).joinToString(" · ")
-                        CatalogRow(group.name, subtitle) {
+                        CatalogRow(group.name, subtitle, image = { thumbnail(group.id, group.name, true) }) {
                             CatalogSelectionButton(group.name, enabled = !saving, selected = count > 0, opensVariants = true,
                                 modifier = Modifier.testTag("catalog-family-${group.id}")) {
                                 openGroup = group
@@ -128,7 +149,8 @@ internal fun CatalogBrowser(
             }
         ) { item ->
             val selected = if (singleSelection) candidate?.id == item.id else item.id in pendingIds
-            ChoiceRow(item, selected, enabled = !saving, alreadyAdded = item.id in alreadyAddedIds) {
+            ChoiceRow(item, selected, enabled = !saving,
+                alreadyAdded = item.id in alreadyAddedIds, thumbnail = thumbnail) {
                 if (singleSelection) candidate = item else onSelect(item)
             }
         }
@@ -138,6 +160,7 @@ internal fun CatalogBrowser(
 @Composable
 private fun ChoiceRow(
     item: CatalogChoice, selected: Boolean, enabled: Boolean, alreadyAdded: Boolean,
+    thumbnail: @Composable (id: String, name: String, isFamily: Boolean) -> Unit,
     onClick: () -> Unit
 ) {
     val subtitle = listOfNotNull(
@@ -145,7 +168,7 @@ private fun ChoiceRow(
         item.primaryPartLabel.takeIf { it.isNotBlank() },
         UiEquipmentCategory.fromEquipmentVariant(item.equipmentVariant).labelKo()
     ).joinToString(" · ")
-    CatalogRow(item.displayName, subtitle) {
+    CatalogRow(item.displayName, subtitle, image = { thumbnail(item.id, item.name, false) }) {
         CatalogSelectionButton(
             item.displayName, enabled = enabled, selected = selected, alreadyAdded = alreadyAdded,
             modifier = Modifier.testTag("catalog-select-${item.id}"), onClick = onClick
@@ -154,12 +177,13 @@ private fun ChoiceRow(
 }
 
 @Composable
-private fun CatalogRow(title: String, detail: String, action: @Composable () -> Unit) {
+private fun CatalogRow(title: String, detail: String, image: @Composable () -> Unit, action: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = FitnessSpacing.small),
         horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        image()
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

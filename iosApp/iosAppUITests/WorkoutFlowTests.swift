@@ -40,15 +40,19 @@ final class WorkoutFlowTests: XCTestCase {
         photo("fitness", app.buttons["무산소 운동"])
         tap(app.tabBars.buttons["기록"])
         photo("records", app.buttons["records-open-day"])
-        tap(app.buttons["동기화 계정"])
-        tap(app.buttons["Memo 기록 동기화"])
+        func openMemoSync() {
+            let day = app.buttons["records-open-day"]
+            XCTAssertTrue(day.waitForExistence(timeout: 15), app.debugDescription)
+            pressToolbarButton(app.navigationBars["기록"].buttons["동기화 계정"], in: app)
+            tap(app.buttons["Memo 기록 동기화"])
+        }
+        openMemoSync()
         photo("memo-login", app.textFields["이메일"])
         app.terminate()
         app.launchArguments += ["-SyntheticMemoPreview"]
         app.launch()
         tap(app.tabBars.buttons["기록"])
-        tap(app.buttons["동기화 계정"])
-        tap(app.buttons["Memo 기록 동기화"])
+        openMemoSync()
         tap(app.buttons["합성 응답 불러오기"])
         tap(app.navigationBars.buttons.firstMatch)
         tap(app.buttons["닫기"])
@@ -176,15 +180,26 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["add-catalog-exercise"])
         let recent = bodyControl(app, identifier: "catalog-sort-recent", label: "최근 사용")
         let byName = bodyControl(app, identifier: "catalog-sort-name", label: "이름")
-        let firstResult = app.buttons.matching(NSPredicate(
+        let results = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "catalog-family-", "catalog-select-"
-        )).firstMatch
+        ))
         func expectFirst(_ identifier: String) {
-            let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", identifier),
-                                                      object: firstResult)
-            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed, app.debugDescription)
+            // UIKit image views can put a clipped bottom row first in the accessibility tree.
+            // Compare the displayed result positions below the sort controls instead.
+            let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard recent.exists else { return false }
+                let bounds = app.frame
+                let listTop = recent.frame.maxY
+                let first = results.allElementsBoundByIndex
+                    .map { (button: $0, frame: $0.frame) }
+                    .filter { !$0.frame.isEmpty && $0.frame.minY >= listTop && bounds.intersects($0.frame) }
+                    .min { $0.frame.minY < $1.frame.minY }
+                return first?.button.identifier == identifier
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 20), .completed, app.debugDescription)
         }
         expectFirst("catalog-family-bench_press")
+        assertCatalogImage("chest_barbell_flat_bench_press", in: app, family: true)
         tap(byName)
         expectFirst("catalog-family-rollout")
         tap(recent)
@@ -192,6 +207,7 @@ final class WorkoutFlowTests: XCTestCase {
         searchCatalog("Machine Decline Chest Press", in: app)
         let pick = bodyControl(app, identifier: "catalog-select-chest_machine_decline_chest_press", label: "\(added) 선택")
         XCTAssertTrue(pick.waitForExistence(timeout: 15))
+        assertCatalogImage("chest_machine_decline_chest_press", in: app)
         let toggle = bodyControl(app, identifier: "catalog-filters", label: "필터")
         tap(toggle)
         let equipment = bodyControl(app, identifier: "catalog-equipment", label: "기구")
@@ -286,6 +302,7 @@ final class WorkoutFlowTests: XCTestCase {
         let pullUp = "back_machine_assisted_pull_up"
         openWorkoutCatalog()
         openVariants("Plan", family: "plank")
+        assertCatalogImage(plank, in: app)
         toggleVariant(plank, expectedCount: 1)
         toggleVariant(plank, expectedCount: 0)
         toggleVariant(plank, expectedCount: 1)
@@ -364,6 +381,16 @@ final class WorkoutFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["보조 35 lb · 8회"].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "추정 1RM")).firstMatch.exists)
         app.terminate()
+    }
+
+    @MainActor
+    private func assertCatalogImage(_ id: String, in app: XCUIApplication, family: Bool = false,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let prefix = family ? "catalog-group-image-" : "catalog-image-"
+        let preview = app.descendants(matching: .any).matching(identifier: prefix + id).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 15), "Missing thumbnail for \(id)\n\(app.debugDescription)",
+                      file: file, line: line)
+        XCTAssertFalse(preview.frame.isEmpty, file: file, line: line)
     }
 
     @MainActor
@@ -690,8 +717,11 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.buttons["create-routine"])
         enter(name, into: app.textFields["routine-name"])
         // An exact English or Korean preset name records the same canonical exercise as Android.
-        enter("Barbell Flat Bench Press", into: app.textFields["exercise-name"])
-        tap(app.buttons["save-routine"])
+        enter("Barbell Flat Bench Press\n", into: app.textFields["exercise-name"])
+        waitUntilGone(app.keyboards.firstMatch)
+        let editor = app.navigationBars["루틴 만들기"]
+        pressToolbarButton(editor.buttons["save-routine"], in: app)
+        waitUntilGone(editor)
         let routines = app.descendants(matching: .any).matching(identifier: "routine-\(name)")
         XCTAssertTrue(routines.firstMatch.waitForExistence(timeout: 15))
         let routine = routines.element(boundBy: routines.count - 1)
@@ -968,8 +998,10 @@ final class WorkoutFlowTests: XCTestCase {
     @MainActor
     private func assertFieldValue(_ text: String, in field: XCUIElement) {
         XCTAssertTrue(field.waitForExistence(timeout: 10), field.debugDescription)
+        // An accessibility snapshot can take several seconds on a loaded simulator.
+        if field.value as? String == text { return }
         let committed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [committed], timeout: 5), .completed, field.debugDescription)
+        XCTAssertEqual(XCTWaiter.wait(for: [committed], timeout: 15), .completed, field.debugDescription)
     }
 
     @MainActor
@@ -1006,6 +1038,18 @@ final class WorkoutFlowTests: XCTestCase {
             tap(keys[String(character)])
         }
         assertFieldValue(text, in: field)
+    }
+
+    // Navigation items can exist in the accessibility tree before the bar accepts touches.
+    @MainActor
+    private func pressToolbarButton(_ button: XCUIElement, in app: XCUIApplication,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            button.exists && button.isEnabled && button.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription,
+                       file: file, line: line)
+        screenCenter(of: button, in: app).press(forDuration: 0.1)
     }
 
     @MainActor

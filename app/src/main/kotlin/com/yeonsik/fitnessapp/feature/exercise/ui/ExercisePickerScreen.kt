@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.feature.exercise.ui
 
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogImageFallback
+import com.yeonsik.fitness.shared.feature.routine.ui.CatalogThumbnailSize
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogSelectionButton
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogVariantSheet
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogVariantsDone
@@ -7,7 +9,6 @@ import com.yeonsik.fitness.shared.feature.routine.ui.CatalogChoice
 import com.yeonsik.fitness.shared.feature.routine.ui.CatalogPendingSelection
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +41,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitnessapp.core.ui.FitnessCard
 import com.yeonsik.fitnessapp.core.ui.FitnessExerciseFamilyIllustration
@@ -64,7 +64,6 @@ import com.yeonsik.fitnessapp.state.FitnessScreen
 
 private const val PICKER_ROW_SCALE = 0.7f
 private val PICKER_ROW_MIN_HEIGHT = 80.dp * PICKER_ROW_SCALE
-private val PICKER_IMAGE_SIZE = 72.dp * PICKER_ROW_SCALE
 
 interface ExercisePickerScreenActions {
     fun back()
@@ -495,16 +494,16 @@ private fun ExercisePickerPresetText(
 @Composable
 private fun ExercisePickerFamilyImage(familyId: String, name: String) {
     val activity = LocalActivity.current
-    val modifier = Modifier.size(PICKER_IMAGE_SIZE)
+    val modifier = Modifier.size(CatalogThumbnailSize)
     if (activity != null) {
         FitnessExerciseFamilyIllustration(
             activity = activity,
             familyId = familyId,
             modifier = modifier,
             contentDescription = "$name 대표 운동 이미지"
-        ) { ExercisePickerImageFallback(modifier) }
+        ) { CatalogImageFallback(modifier) }
     } else {
-        ExercisePickerImageFallback(modifier)
+        CatalogImageFallback(modifier)
     }
 }
 
@@ -514,7 +513,7 @@ private fun ExercisePickerImage(preset: RuntimeExercisePreset, exactVariant: Boo
     val identity = remember(preset) {
         ExerciseFamilyCatalog.empty().identityForPreset(preset)
     }
-    val modifier = Modifier.size(PICKER_IMAGE_SIZE)
+    val modifier = Modifier.size(CatalogThumbnailSize)
     if (activity != null && identity != null) {
         FitnessExerciseIllustration(
             activity = activity,
@@ -522,24 +521,9 @@ private fun ExercisePickerImage(preset: RuntimeExercisePreset, exactVariant: Boo
             exactVariant = exactVariant,
             modifier = modifier,
             contentDescription = "${preset.displayName()} 운동 이미지"
-        ) { ExercisePickerImageFallback(modifier) }
+        ) { CatalogImageFallback(modifier) }
     } else {
-        ExercisePickerImageFallback(modifier)
-    }
-}
-
-@Composable
-private fun ExercisePickerImageFallback(modifier: Modifier) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "이미지\n없음",
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        CatalogImageFallback(modifier)
     }
 }
 

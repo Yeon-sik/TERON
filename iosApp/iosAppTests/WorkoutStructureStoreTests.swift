@@ -1,9 +1,36 @@
 import Foundation
+import UIKit
 import XCTest
 import YeonsikShared
 @testable import YeonsikIosProof
 
 final class WorkoutStructureStoreTests: XCTestCase {
+    @MainActor
+    func testCatalogPreviewsArePackagedMembersAndHonorFamilyDefaults() async throws {
+        let groups = Dictionary(grouping: OrdinaryExerciseCatalog.entries, by: \.familyID)
+        let previews = OrdinaryExerciseCatalog.familyImageIDs
+        XCTAssertEqual(previews["bench_press"], "chest_barbell_flat_bench_press")
+        XCTAssertEqual(previews["pull_up"], "back_bodyweight_pull_up")
+        for (family, entries) in groups {
+            let available = entries.filter {
+                Bundle.main.url(forResource: $0.metadata.id, withExtension: "png", subdirectory: "WorkoutSummary") != nil
+            }
+            let marked = entries.filter { $0.isFamilyPreview == true }
+            if available.isEmpty {
+                XCTAssertTrue(marked.isEmpty, family)
+                XCTAssertNil(previews[family])
+            } else {
+                XCTAssertEqual(marked.count, 1, family)
+                let id = try XCTUnwrap(previews[family], family)
+                XCTAssertTrue(available.contains { $0.metadata.id == id }, family)
+            }
+        }
+        for id in ["chest_barbell_flat_bench_press", "chest_machine_decline_chest_press", "abs_bodyweight_plank"] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: id, ofType: "png", inDirectory: "WorkoutSummary"))
+            XCTAssertNotNil(UIImage(contentsOfFile: path), id)
+        }
+    }
+
     @MainActor
     func testCatalogRecencyUsesCompletedRecordDaysAndCanonicalIDs() async throws {
         let bench = try XCTUnwrap(OrdinaryExerciseCatalog.byID["chest_barbell_flat_bench_press"])
