@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only. Everything stays HTTPS-only except the loopback SOMA Foundation used for
+  local development. Release and qa builds keep android:usesCleartextTraffic="false" with no
+  exception. On an emulator or USB device run: adb reverse tcp:58421 tcp:58421
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

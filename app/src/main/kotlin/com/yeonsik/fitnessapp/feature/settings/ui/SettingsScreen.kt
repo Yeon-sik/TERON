@@ -129,6 +129,14 @@ internal fun SettingsScreen(state: SettingsUiState, actions: SettingsScreenActio
         Text("전송 상태 · " + state.dataTransferDetail, style = MaterialTheme.typography.bodyMedium)
     }
     SettingsSectionTitle("계정 및 앱 정보")
+    if (com.yeonsik.fitnessapp.feature.somaaccount.TeronSomaAccount.environment != null) {
+        // Separate from the Personal OS / Supabase login below; never changes local record ownership.
+        AppOutlinedButton(onClick = {
+            context.startActivity(android.content.Intent(context,
+                com.yeonsik.fitnessapp.feature.somaaccount.SomaAccountActivity::class.java)
+                .putExtra("theme", state.themeMode))
+        }, modifier = Modifier.fillMaxWidth().testTag("settings-soma-account")) { Text("SOMA 계정 (개발 환경)") }
+    }
     SettingsExpandableGroup(
         title = "개인정보 및 앱 정보",
         summary = "기록 보관 안내 · 버전",

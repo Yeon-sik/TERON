@@ -116,6 +116,9 @@ android {
         buildConfigField "String", "NUTRITION_SUPABASE_ANON_KEY", buildConfigString("")
         buildConfigField "String", "PRICETRACE_SUPABASE_URL", buildConfigString("")
         buildConfigField "String", "PRICETRACE_SUPABASE_ANON_KEY", buildConfigString("")
+        // SOMA identity has no production issuer yet: no environment unless a build type opts in.
+        buildConfigField "String", "SOMA_IDENTITY_ENV", buildConfigString("")
+        buildConfigField "boolean", "SOMA_DEV_PRODUCT_PROOF", "false"
     }
 
     signingConfigs {
@@ -141,10 +144,15 @@ android {
     buildTypes {
         debug {
             debuggable true
+            // Loopback development Foundation only (synthetic @example.test accounts).
+            buildConfigField "String", "SOMA_IDENTITY_ENV", buildConfigString("local-dev")
+            buildConfigField "boolean", "SOMA_DEV_PRODUCT_PROOF", "true"
         }
         qa {
             initWith debug
             debuggable true
+            buildConfigField "String", "SOMA_IDENTITY_ENV", buildConfigString("")
+            buildConfigField "boolean", "SOMA_DEV_PRODUCT_PROOF", "false"
             buildConfigField "String", "FITNESS_SURFACE", buildConfigString("test-friends")
             buildConfigField "boolean", "ALLOW_MANAGED_SUPABASE_DEFAULTS", "false"
             buildConfigField "String", "SUPABASE_URL", buildConfigString("")
@@ -158,6 +166,8 @@ android {
         release {
             debuggable false
             buildConfigField "String", "FITNESS_SURFACE", buildConfigString("commercial")
+            buildConfigField "String", "SOMA_IDENTITY_ENV", buildConfigString("")
+            buildConfigField "boolean", "SOMA_DEV_PRODUCT_PROOF", "false"
             buildConfigField "boolean", "ALLOW_MANAGED_SUPABASE_DEFAULTS", "false"
             buildConfigField "String", "SUPABASE_URL", buildConfigString("")
             buildConfigField "String", "SUPABASE_ANON_KEY", buildConfigString("")

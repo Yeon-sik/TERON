@@ -47,6 +47,10 @@
             android:name=".integration.healthtrace.HealthHandoffActivity"
             android:exported="false" />
         <activity
+            android:name=".feature.somaaccount.SomaAccountActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".feature.dailyworkout.DailyWorkoutPermissionsActivity"
             android:exported="true">
             <intent-filter>
