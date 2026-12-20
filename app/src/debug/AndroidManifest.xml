@@ -15,7 +15,8 @@
         <package android:name="com.sec.android.app.shealth" />
     </queries>
 
-    <application>
+    <!-- Debug only: plain HTTP to the loopback SOMA Foundation (adb reverse tcp:58421). -->
+    <application android:networkSecurityConfig="@xml/soma_dev_network_security">
         <activity
             android:name=".probe.wearable.WearableProbeActivity"
             android:exported="true"
