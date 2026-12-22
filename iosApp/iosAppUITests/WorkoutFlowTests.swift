@@ -35,7 +35,7 @@ final class WorkoutFlowTests: XCTestCase {
         func photo(_ name: String, _ anchor: XCUIElement) { audit(name, theme: theme, app: app, showing: anchor) }
         photo("settings", app.buttons["운동 가져오기"])
         tap(app.tabBars.buttons["메인"])
-        photo("home", app.buttons["무산소"])
+        photo("home", bodyControl(app, identifier: "home-quick-strength", label: "무산소"))
         tap(app.tabBars.buttons["피트니스"])
         photo("fitness", app.buttons["무산소 운동"])
         tap(app.tabBars.buttons["기록"])
@@ -57,7 +57,8 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.navigationBars.buttons.firstMatch)
         tap(app.buttons["닫기"])
         tap(app.tabBars.buttons["메인"])
-        photo("sample-home", app.buttons["무산소"])
+        photo("sample-home", bodyControl(app, identifier: "home-quick-strength", label: "무산소"))
+        verifyHomeHistory(app, theme: theme)
         tap(app.tabBars.buttons["기록"])
         photo("sample-records", app.buttons["records-open-day"])
         tap(app.buttons["records-open-day"])
@@ -76,6 +77,30 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
 
+
+    // The synthetic Memo page contains both today's workout and yesterday's meal.
+    @MainActor private func verifyHomeHistory(_ app: XCUIApplication, theme: String) {
+        let dates = bodyControl(app, identifier: "home-activity-date-list", label: "날짜 목록")
+        for _ in 0..<3 where !dates.isHittable { app.swipeUp() }
+        audit("home-history", theme: theme, app: app, showing: dates)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let yesterday = formatter.string(from: Date().addingTimeInterval(-86400))
+        let option = app.descendants(matching: .any)["home-activity-date-option-" + yesterday]
+        let open = bodyControl(app, identifier: "home-activity-open-records", label: "기록 보기 ›")
+        tap(dates)
+        tap(option)
+        audit("home-preview", theme: theme, app: app, showing: open)
+        tap(bodyControl(app, identifier: "home-activity-preview-close", label: "기록 요약 닫기"))
+        waitUntilGone(open)
+        tap(dates)
+        tap(option)
+        tap(open)
+        let selected = app.buttons["records-day-" + yesterday]
+        XCTAssertTrue(selected.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(selected.isSelected)
+    }
 
     @MainActor
     func testImportAndroidBackupThroughFilesAndReopenHistory() {
@@ -922,7 +947,9 @@ final class WorkoutFlowTests: XCTestCase {
         assertSelected(bodyControl(app, identifier: "display-lb", label: "파운드"))
         assertSelected(bodyControl(app, identifier: "display-light", label: "밝게"))
         tap(app.tabBars.buttons["메인"])
-        tap(app.buttons["체중"])
+        let quickWeight = bodyControl(app, identifier: "home-quick-weight", label: "체중")
+        for _ in 0..<3 where !quickWeight.isHittable { app.swipeUp() }
+        tap(quickWeight)
         XCTAssertTrue(app.textFields["체중 lb"].waitForExistence(timeout: 15))
         enterBodyWeight("225", into: input, in: app)
         tap(save)

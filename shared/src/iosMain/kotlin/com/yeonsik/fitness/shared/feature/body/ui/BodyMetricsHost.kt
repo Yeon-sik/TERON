@@ -15,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -60,21 +59,6 @@ suspend fun loadWeightDays(startDate: String, endDate: String): List<String> =
     withContext(Dispatchers.Default) {
         IosBodyMetricsRepository().dates(localAccount, startDate, endDate)
     }
-
-@Composable
-internal fun rememberWeightToday(day: String, retry: Int): Result<Boolean>? {
-    val recorded by produceState<Result<Boolean>?>(null, day, retry) {
-        value = null
-        value = try {
-            Result.success(day in loadWeightDays(day, day))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Result.failure(error)
-        }
-    }
-    return recorded
-}
 
 @OptIn(ExperimentalForeignApi::class)
 fun makeBodyMetricsViewController(openToday: Boolean, initialDate: String?, onClose: () -> Unit): UIViewController = ComposeUIViewController {

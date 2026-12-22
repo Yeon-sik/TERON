@@ -24,14 +24,17 @@ extension Color {
 private struct DashboardController: UIViewControllerRepresentable {
     let home: Bool
     let snapshot: DashboardSnapshot
+    let openRecords: (String) -> Void
     let navigate: (String) -> Void
 
     final class Coordinator {
         let host: IosDashboard
+        var openRecords: (String) -> Void
         var navigate: (String) -> Void
 
         init(_ page: DashboardController) {
             host = IosDashboard(initial: page.snapshot)
+            openRecords = page.openRecords
             navigate = page.navigate
         }
     }
@@ -40,12 +43,15 @@ private struct DashboardController: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController {
         let coordinator = context.coordinator
-        return coordinator.host.controller(home: home) { [weak coordinator] action in
+        return coordinator.host.controller(home: home, openRecords: { [weak coordinator] day in
+            coordinator?.openRecords(day)
+        }) { [weak coordinator] action in
             coordinator?.navigate(action)
         }
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
+        context.coordinator.openRecords = openRecords
         context.coordinator.navigate = navigate
         context.coordinator.host.update(snapshot: snapshot)
     }
@@ -90,6 +96,7 @@ private struct WorkoutTabs: View {
     @EnvironmentObject private var cardio: CardioTracker
     @State private var tab = ProductTab.home
     @State private var path: [Route] = []
+    @State private var recordsStart = Date()
     @State private var recordsPath: [UUID] = []
     @StateObject private var memo = MemoStore()
     @State private var rootVisits: [String: Int] = [:]
@@ -125,6 +132,11 @@ private struct WorkoutTabs: View {
     }
 
     private func select(_ destination: ProductTab) {
+        select(destination, recordDate: Date())
+    }
+
+    private func select(_ destination: ProductTab, recordDate: Date) {
+        if destination == .records { recordsStart = recordDate }
         let inChild = (tab == .fitness && !path.isEmpty) || (tab == .records && !recordsPath.isEmpty)
         if destination.needsRootChange(currentRoot: inChild ? nil : tab) {
             if destination == .fitness { path = [] }
@@ -147,16 +159,27 @@ private struct WorkoutTabs: View {
         let local = store.data.map { MemoRecord.workouts($0, cardio: cardio.records.history, includeImports: true) } ?? []
         let remote = MemoProtocol.shared.additionalRecords(local: local, remote: memo.records.filter { $0.day == day })
         let workouts = (local.filter { $0.day == day } + remote).filter(\.isWorkout)
-        let meals = remote.filter { $0.kind == "meal" }
-        let grams = meals.compactMap { $0.protein?.doubleValue }
-        let protein = grams.isEmpty ? "단백질 미기록" :
-            "단백질 " + grams.reduce(0, +).formatted(.number.precision(.fractionLength(0...1))) + "g"
+        var muscles: [String: [SummaryMuscle]] = [:]
+        for row in store.data?.history ?? [] {
+            let key = (row.importSource?.recordID ?? row.id.uuidString).lowercased()
+            muscles[key] = row.exercises.compactMap { exercise -> SummaryMuscle? in
+                guard exercise.sets.contains(where: \.isCompleted) else { return nil }
+                let linked = exercise.linkedCatalogID.flatMap { OrdinaryExerciseCatalog.byID[$0] }
+                let metadata = exercise.catalog ?? linked
+                return SummaryMuscle(uiPart: exercise.manualBodyPartID ?? metadata?.bodyPart,
+                                     primarySubPart: metadata?.primaryPart)
+            }
+        }
         return DashboardSnapshot(day: day, strengthTitle: store.data?.inProgress?.title,
             activeCardio: cardio.records.active != nil, completed: Int32(clamping: workouts.count),
             sets: Int32(clamping: workouts.reduce(0) { $0 + Int($1.sets) }),
             volumeKg: workouts.reduce(0) { $0 + $1.volumeKg },
-            meals: Int32(clamping: meals.count), protein: protein, remoteWeight: remote.contains { $0.kind == "weight" },
-            weightRevision: homeWeightRevision)
+            local: local, remote: memo.records, muscles: muscles, weightRevision: homeWeightRevision)
+    }
+
+    private func openRecords(_ day: String) {
+        guard let date = WorkoutHistoryRecord.dayFormatter().date(from: day) else { return }
+        select(.records, recordDate: date)
     }
 
     private func dashboardAction(_ action: String) {
@@ -179,7 +202,7 @@ private struct WorkoutTabs: View {
     @ViewBuilder private func root(_ destination: ProductTab) -> some View {
         if destination == .home {
             NavigationStack {
-                DashboardController(home: true, snapshot: snapshot, navigate: dashboardAction)
+                DashboardController(home: true, snapshot: snapshot, openRecords: openRecords, navigate: dashboardAction)
                 .navigationTitle(destination.label)
                 .toolbar(.hidden, for: .navigationBar)
                 // Returning to this tab already recreates its controller via rootVisits.
@@ -191,7 +214,7 @@ private struct WorkoutTabs: View {
             }
         } else if destination == .fitness {
             NavigationStack(path: $path) {
-                DashboardController(home: false, snapshot: snapshot, navigate: dashboardAction)
+                DashboardController(home: false, snapshot: snapshot, openRecords: openRecords, navigate: dashboardAction)
                 .navigationTitle(destination.label)
                 .toolbar(.hidden, for: .navigationBar)
                 .sheet(isPresented: $showingDaily) {
@@ -229,7 +252,7 @@ private struct WorkoutTabs: View {
             }
         } else if destination == .records {
             NavigationStack(path: $recordsPath) {
-                WorkoutHistoryView(cardio: cardio, openCardio: {
+                WorkoutHistoryView(initialDate: recordsStart, cardio: cardio, openCardio: {
                     select(.fitness)
                     path = [.cardio]
                 }) {
@@ -1219,7 +1242,15 @@ private struct WorkoutHistoryView: View {
     @State private var choosingRecordKind = false
     @State private var pastStrength = false
     @State private var filterDate = false
-    @State private var date = Date()
+    @State private var date: Date
+
+    init(initialDate: Date, cardio: CardioTracker, openCardio: @escaping () -> Void, openActive: @escaping () -> Void) {
+        _date = State(initialValue: initialDate)
+        self.cardio = cardio
+        self.openCardio = openCardio
+        self.openActive = openActive
+    }
+
     @State private var showDay = false
     @State private var editingDayWeight = false
     @State private var weightDays: Set<String>?
