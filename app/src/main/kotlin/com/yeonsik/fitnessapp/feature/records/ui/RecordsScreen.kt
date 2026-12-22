@@ -61,6 +61,7 @@ import com.yeonsik.fitnessapp.core.ui.rememberTopLevelEntranceMotion
 import com.yeonsik.fitnessapp.core.ui.rememberTopLevelEntranceState
 import com.yeonsik.fitnessapp.data.MassFormatter
 import com.yeonsik.fitness.shared.feature.body.ui.BodyWeightRecordCard
+import com.yeonsik.fitness.shared.feature.body.ui.BodyWeightRow
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitness.shared.feature.meal.model.MealReadSummary
 import com.yeonsik.fitness.shared.feature.records.model.RecordsCalendarDay
@@ -418,9 +419,10 @@ private fun RecordsDayDetailSection(
         }
         detail.bodyMetrics.forEach { metric ->
             TopLevelEntranceContent(entrance, order++) {
+                val row = BodyWeightRow(metric, unit)
                 BodyWeightRecordCard(
-                    weightLabel = MassFormatter.withUnit(metric.weightKg, unit),
-                    onEdit = { actions.showBodyMetric(metric.date, metric.id) },
+                    row = row,
+                    onEdit = { actions.showBodyMetric(row.date, row.id) },
                     modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-body-${metric.id}")
                 )
             }

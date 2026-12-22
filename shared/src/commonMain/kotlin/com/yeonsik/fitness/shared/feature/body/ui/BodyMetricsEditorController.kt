@@ -20,7 +20,9 @@ sealed interface BodyMetricsEditorState {
     data class Ready(
         val requestId: Long,
         val account: AccountScope,
-        val editor: BodyMetricsApplicationService.Editor
+        val editor: BodyMetricsApplicationService.Editor,
+        val writing: Boolean = false,
+        val writeError: String? = null
     ) : BodyMetricsEditorState
 
     data class Finished(
@@ -49,17 +51,17 @@ class BodyMetricsEditorController(
     }
 
     fun save(ready: BodyMetricsEditorState.Ready, date: String, weightKg: Double) {
-        if (mutableState.value !== ready) return
-        submit(ready.account, "체중 기록을 저장하지 못했습니다.") { request ->
+        if (mutableState.value !== ready || ready.writing) return
+        submit(ready.account, "체중 기록을 저장하지 못했습니다.", ready) { request ->
             service.save(ready.account, ready.editor.recordId, date, weightKg, ready.editor.memo)
             BodyMetricsEditorState.Finished(request, ready.account, "체중 기록을 저장했습니다.", true)
         }
     }
 
     fun delete(ready: BodyMetricsEditorState.Ready) {
-        if (mutableState.value !== ready) return
+        if (mutableState.value !== ready || ready.writing) return
         val id = ready.editor.recordId ?: return
-        submit(ready.account, "체중 기록을 삭제하지 못했습니다.") { request ->
+        submit(ready.account, "체중 기록을 삭제하지 못했습니다.", ready) { request ->
             service.delete(ready.account, id)
             BodyMetricsEditorState.Finished(request, ready.account, "체중 기록을 삭제했습니다.", true)
         }
@@ -70,8 +72,10 @@ class BodyMetricsEditorController(
         mutableState.value = BodyMetricsEditorState.Idle
     }
 
-    internal fun dismiss(ready: BodyMetricsEditorState.Ready) {
-        if (mutableState.value === ready) dismiss()
+    internal fun dismiss(ready: BodyMetricsEditorState.Ready): Boolean {
+        if (mutableState.value !== ready || ready.writing) return false
+        dismiss()
+        return true
     }
 
     internal fun acknowledge(result: BodyMetricsEditorState.Finished) {
@@ -81,17 +85,20 @@ class BodyMetricsEditorController(
     private fun submit(
         account: AccountScope,
         failureMessage: String,
+        draft: BodyMetricsEditorState.Ready? = null,
         run: (Long) -> BodyMetricsEditorState
     ) {
         val request = ++requestId
-        mutableState.value = BodyMetricsEditorState.Busy
+        // Keep the same draft key and composition while a write is in flight.
+        mutableState.value = draft?.copy(writing = true, writeError = null) ?: BodyMetricsEditorState.Busy
         scope.launch {
             val next = try {
                 operations.withLock { withContext(ioDispatcher) { run(request) } }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                BodyMetricsEditorState.Finished(request, account, error.message ?: failureMessage, false)
+                draft?.copy(writeError = failureMessage)
+                    ?: BodyMetricsEditorState.Finished(request, account, failureMessage, false)
             }
             if (request == requestId) mutableState.value = next
         }

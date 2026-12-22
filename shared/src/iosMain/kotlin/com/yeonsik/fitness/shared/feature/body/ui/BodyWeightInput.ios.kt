@@ -7,7 +7,7 @@ import platform.UIKit.UIKeyboardTypeDecimalPad
 
 @Composable
 internal actual fun BodyWeightInput(
-    value: String, onValueChange: (String) -> Unit, label: String, error: String?, modifier: Modifier
+    value: String, onValueChange: (String) -> Unit, label: String, error: String?, enabled: Boolean, modifier: Modifier
 ) {
-    IosLabeledTextField(value, onValueChange, label, modifier, keyboard = UIKeyboardTypeDecimalPad, error = error)
+    IosLabeledTextField(value, onValueChange, label, modifier, keyboard = UIKeyboardTypeDecimalPad, error = error, enabled = enabled)
 }

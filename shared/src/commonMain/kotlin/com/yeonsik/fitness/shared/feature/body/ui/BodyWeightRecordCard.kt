@@ -18,9 +18,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yeonsik.fitness.shared.core.ui.FitnessComposeTokens
+import com.yeonsik.fitness.shared.feature.body.model.BodyReadEntry
+import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
+import com.yeonsik.fitness.shared.feature.workout.ui.WorkoutDisplayNumbers
+
+class BodyWeightRow(entry: BodyReadEntry, unit: MassUnit) {
+    val id = entry.id
+    val date = entry.date
+    val weightLabel = WorkoutDisplayNumbers.withUnit(entry.weightKg, unit)
+    val editLabel = "수정"
+}
 
 @Composable
-fun BodyWeightRecordCard(weightLabel: String, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+fun BodyWeightRecordCard(row: BodyWeightRow, onEdit: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         modifier.clickable(role = Role.Button, onClickLabel = "체중 기록 수정", onClick = onEdit),
         shape = RoundedCornerShape(FitnessComposeTokens.CARD_RADIUS_DP.dp),
@@ -33,9 +43,9 @@ fun BodyWeightRecordCard(weightLabel: String, onEdit: () -> Unit, modifier: Modi
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(weightLabel, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 26.sp)
+                Text(row.weightLabel, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 26.sp)
             }
-            Text("수정", fontSize = 14.sp, lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(row.editLabel, fontSize = 14.sp, lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

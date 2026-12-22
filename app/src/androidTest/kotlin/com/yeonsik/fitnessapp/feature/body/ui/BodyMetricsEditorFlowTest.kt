@@ -31,7 +31,6 @@ import com.yeonsik.fitnessapp.config.MassUnitPreferences
 import com.yeonsik.fitnessapp.config.ThemeModePreferences
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase
 import com.yeonsik.fitnessapp.core.ui.FitnessComposeTheme
-import com.yeonsik.fitnessapp.data.MassFormatter
 import com.yeonsik.fitnessapp.feature.body.data.BodyMetricsRepository
 import com.yeonsik.fitnessapp.ui.dismissWindowWithBack
 import org.junit.Assert.assertEquals
@@ -63,7 +62,6 @@ class BodyMetricsEditorFlowTest {
                     TextButton(onClick = { editor.open(account, date, id) }) { Text("체중 기록") }
                     BodyMetricsEditorDialog(
                         controller = editor, account = account, unit = MassUnit.KG,
-                        formatInput = MassFormatter::formatInput,
                         onRecordsChanged = {}, notify = {}
                     )
                 }
@@ -85,6 +83,10 @@ class BodyMetricsEditorFlowTest {
             assertEquals(70.5, repository.bodyMetricEntryById(account, id)?.weightKg ?: -1.0, 0.001)
 
             openWeightEditor()
+            compose.onNodeWithTag("weight-input").performTextReplacement("0")
+            compose.onNodeWithTag("weight-save").performClick()
+            compose.onNodeWithText("체중은 0보다 큰 숫자여야 합니다.").assertExists()
+            assertEquals(70.5, repository.bodyMetricEntryById(account, id)?.weightKg ?: -1.0, 0.001)
             compose.onNodeWithTag("weight-input").performTextReplacement("72.5")
             compose.onNodeWithTag("weight-save").performClick()
             compose.waitUntil(5_000) { repository.bodyMetricEntryById(account, id)?.weightKg == 72.5 }
@@ -128,7 +130,7 @@ class BodyMetricsEditorFlowTest {
                             { themes.setThemeMode(it); theme = themes.themeMode() })
                         TextButton(onClick = { editor.open(account, date, null) }) { Text("체중 기록") }
                     }
-                    BodyMetricsEditorDialog(editor, account, unit, MassFormatter::formatInput, {}, {})
+                    BodyMetricsEditorDialog(editor, account, unit, {}, {})
                 }
             }
             compose.onNodeWithText("파운드").performClick()
