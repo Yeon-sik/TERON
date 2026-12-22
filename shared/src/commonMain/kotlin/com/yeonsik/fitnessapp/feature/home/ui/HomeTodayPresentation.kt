@@ -105,5 +105,5 @@ private fun homeMealHeroStatus(input: HomeTodayInput): HomeHeroDomainStatus {
         else -> "단백질 목표 달성률 ${prefix}${percent}%"
     }
     return HomeHeroDomainStatus("meal", "식단", value, detail, complete, "$detail, $value",
-        progress, description, mealCount)
+        progress, description, mealCount, intakeWithoutGoal = if (goal == null) "단백질 $current" else null)
 }

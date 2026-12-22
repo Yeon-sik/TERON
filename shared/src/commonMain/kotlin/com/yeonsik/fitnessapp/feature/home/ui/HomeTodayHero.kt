@@ -54,7 +54,8 @@ data class HomeHeroDomainStatus(
     val completionDescription: String = if (recorded) "기록 완료" else "미기록",
     val mealCount: Int? = null,
     val additionalDetail: String? = null,
-    val detailTone: HomeHeroDetailTone = HomeHeroDetailTone.DEFAULT
+    val detailTone: HomeHeroDetailTone = HomeHeroDetailTone.DEFAULT,
+    val intakeWithoutGoal: String? = null
 )
 
 data class HomeTodayHeroStatus(
@@ -221,11 +222,12 @@ private fun HeroDomainStatus(domain: HomeHeroDomainStatus, modifier: Modifier = 
                     modifier = Modifier.fillMaxWidth().testTag("home-hero-value-${domain.key}"),
                     textAlign = TextAlign.Center)
                 if (displayed.mealCount != null) {
-                    if (displayed.detail != null) Text(displayed.detail,
+                    val intake = displayed.intakeWithoutGoal
+                    if (displayed.detail != null) Text(if (intake == null) displayed.detail else "목표 미설정",
                         style = typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = muted, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().testTag("home-hero-protein-target"))
-                    Text(displayed.value.replace(" (", "\u00A0("),
+                    Text(intake ?: displayed.value.replace(" (", "\u00A0("),
                         style = typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = muted, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().testTag("home-hero-protein-current"))

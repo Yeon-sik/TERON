@@ -30,6 +30,7 @@ class HomeRecordIndexTest {
         assertEquals("1,250.5 kg", status.domains[0].detail)
         assertEquals("유산소 32분", status.domains[0].additionalDetail)
         assertEquals("목표 단백질 : 미설정", status.domains[1].detail)
+        assertEquals("단백질 42g", status.domains[1].intakeWithoutGoal)
         assertEquals("어제보다 -0.5 kg", status.domains[2].detail)
         assertEquals(4, index.details(day).records.size)
         assertEquals(listOf("가슴 · 이두 · 유산소 32분", "1회", "72.5kg"),

@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -75,8 +76,11 @@ import kotlin.math.ceil
 
 typealias HomePreviewSheet = @Composable (dismiss: () -> Unit, content: @Composable () -> Unit) -> Unit
 
-private val HomeActivityCoverageColor = Color(0xFF00FFFF)
-private val HomeActivitySelectionColor = Color(0xFFFFD54F)
+// A single cyan on white was almost indistinguishable from the empty cell.
+private val activityCoverage: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f)
+        Color(0xFF007580) else Color(0xFF42DFE6)
+
 
 /** Plain state/callback rendering; loading, paging and cache ownership stay in HomeViewModel. */
 @Composable
@@ -304,7 +308,10 @@ private fun ActivityMonthLabels(dates: List<LocalDate>, modifier: Modifier = Mod
         val widthsInColumns = months.associate { month ->
             val label = "${month.yearMonth.month.number}월"
             val widthPx = textMeasurer.measure(label, style = labelStyle).size.width
-            month.yearMonth to ceil(widthPx / columnStepPx).toInt().coerceAtLeast(1)
+            // The label box below gives the trailing gutter back to the grid. Include
+            // that gutter and one rounding pixel before deciding how many columns fit.
+            val required = widthPx + with(density) { gap.toPx() } + 1f
+            month.yearMonth to ceil(required / columnStepPx).toInt().coerceAtLeast(1)
         }
         val placements = HomeActivityWindowPolicy.placeMonthLabels(months, widthsInColumns)
         placements.forEach { placement ->
@@ -343,11 +350,12 @@ private fun ActivityCell(
     val shape = RoundedCornerShape(3.dp)
     val alpha = HomeActivityCoveragePolicyV1.alpha(cell)
     val background = when {
-        alpha != null && alpha > 0f -> HomeActivityCoverageColor.copy(alpha = alpha)
+        alpha != null && alpha > 0f -> activityCoverage.copy(alpha = alpha)
         cell.state == HomeActivityCellState.TRACKED -> colors.surfaceContainerHighest
         else -> colors.surface
     }
     val outline = colors.outlineVariant
+    val selectedBorder = if (colors.surface.luminance() > 0.5f) Color(0xFF935600) else Color(0xFFFFD54F)
     Box(
         modifier
             .background(background, shape)
@@ -357,7 +365,7 @@ private fun ActivityCell(
                         Offset(size.width * 0.7f, size.height * 0.3f), strokeWidth = 1.dp.toPx())
                 }
             } else Modifier)
-            .then(if (active) Modifier.border(2.5.dp, HomeActivitySelectionColor, shape) else Modifier)
+            .then(if (active) Modifier.border(2.5.dp, selectedBorder, shape) else Modifier)
             .clickable(enabled = cell.state == HomeActivityCellState.TRACKED, onClick = onClick)
             .testTag("home-activity-cell-${cell.date}")
             .semantics {
@@ -367,6 +375,13 @@ private fun ActivityCell(
                 if (cell.state != HomeActivityCellState.TRACKED) disabled()
             }
     ) {
+        if (cell.kinds.isNotEmpty()) {
+            // Count remains readable without discriminating similar color intensities.
+            val ink = if (cell.kinds.size == 1) colors.onSurface else colors.surface
+            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                repeat(cell.kinds.size) { Box(Modifier.size(2.dp).background(ink, RoundedCornerShape(1.dp))) }
+            }
+        }
         preview?.invoke()
     }
 }
@@ -478,7 +493,7 @@ private fun ActivityLegend() {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Box(Modifier.size(10.dp).background(
                         if (count == 0) MaterialTheme.colorScheme.surfaceContainerHighest
-                        else HomeActivityCoverageColor.copy(alpha = alpha), RoundedCornerShape(2.dp)
+                        else activityCoverage.copy(alpha = alpha), RoundedCornerShape(2.dp)
                     ))
                     Text("${count}종", style = MaterialTheme.typography.bodyMedium)
                 }
