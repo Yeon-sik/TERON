@@ -1225,16 +1225,46 @@ private struct RecordCalendar: View {
     }
 }
 
+private struct WeightRows: View {
+    let rows: [BodyWeightRow]
+    let edit: (BodyWeightRow) -> Void
+
+    var body: some View {
+        ForEach(rows, id: \.id) { row in
+            Button { edit(row) } label: {
+                HStack {
+                    Text(row.weightLabel).font(.headline).monospacedDigit().foregroundStyle(.primary)
+                    Spacer()
+                    Text(row.editLabel).font(.subheadline).foregroundStyle(Color.accentColor)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("records-weight-entry-" + row.id)
+            .accessibilityLabel("체중 기록 수정")
+            .accessibilityValue(row.weightLabel)
+        }
+    }
+}
+
 private struct WorkoutHistoryView: View {
     @EnvironmentObject private var memo: MemoStore
     @State private var section = RecordSection.history
-    @State private var localWeights: [MemoRecord] = []
+    @State private var weightSnapshot: LocalWeightSnapshot?
     @ObservedObject var cardio: CardioTracker
     let openCardio: () -> Void
     let openActive: () -> Void
-    private enum BodyEntry: String, Identifiable {
-        case history, selected
-        var id: String { rawValue }
+    private enum BodyEntry: Identifiable {
+        case history, selected(String), edit(BodyWeightRow)
+
+        var id: String {
+            switch self {
+            case .history: return "history"
+            case .selected(let day): return "day-" + day
+            case .edit(let row): return "weight-" + row.id
+            }
+        }
     }
     @EnvironmentObject private var store: WorkoutStore
     @State private var showDailyWorkout = false
@@ -1252,8 +1282,7 @@ private struct WorkoutHistoryView: View {
     }
 
     @State private var showDay = false
-    @State private var editingDayWeight = false
-    @State private var weightDays: Set<String>?
+    @State private var pendingDayWeight: BodyEntry?
     @State private var weightReadFailed = false
     @State private var weightRevision = 0
     @State private var deleting: WorkoutHistoryRecord?
@@ -1268,6 +1297,9 @@ private struct WorkoutHistoryView: View {
             cardio: cardio.records.history, formatter: formatter)
         let selected = grouped[month.selectedKey] ?? []
         let records = filterDate ? selected : grouped.keys.sorted(by: >).flatMap { grouped[$0] ?? [] }
+        let localWeights = weightSnapshot?.records ?? []
+        let weightDays = weightSnapshot.map { Set($0.records.map(\.day)) }
+        let weightRows = weightSnapshot?.rows(date: month.selectedKey, unit: IosDisplaySettings.shared.unit) ?? []
         let local = (store.data.map { MemoRecord.workouts($0, cardio: cardio.records.history, includeImports: true) } ?? []) + localWeights
         let remote = MemoProtocol.shared.additionalRecords(local: local, remote: memo.records)
         let remoteDay = remote.filter { $0.day == month.selectedKey }
@@ -1289,6 +1321,11 @@ private struct WorkoutHistoryView: View {
                 .listRowSeparator(.hidden)
             if weightReadFailed {
                 Button("체중 기록을 읽지 못했습니다. 다시 불러오기") { weightRevision += 1 }
+            }
+            if !weightRows.isEmpty {
+                Section("체중 기록") {
+                    WeightRows(rows: weightRows) { bodyEntry = .edit($0) }
+                }
             }
             if !remoteDay.isEmpty {
                 Section("선택일 · Memo") { MemoDayRows(records: remoteDay) }
@@ -1315,22 +1352,21 @@ private struct WorkoutHistoryView: View {
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
                 RecordSectionBar(selection: $section)
-                if choosingRecordKind && section == .history { addActions }
+                if choosingRecordKind && section == .history { addActions(day: month.selectedKey) }
             }
         }
         .navigationTitle(section.rawValue)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(month.startKey)-\(weightRevision)") {
-            weightDays = nil
+        .task(id: weightRevision) {
             weightReadFailed = false
             do {
-                let weights = try await BodyMetricsHostKt.allRecordedWeights()
-                if !Task.isCancelled {
-                    localWeights = weights
-                    weightDays = Set(weights.map(\.day))
-                }
+                let snapshot = try await BodyMetricsHostKt.localWeightSnapshot()
+                if !Task.isCancelled { weightSnapshot = snapshot }
             } catch {
-                if !Task.isCancelled { weightReadFailed = true }
+                if !Task.isCancelled {
+                    weightSnapshot = nil
+                    weightReadFailed = true
+                }
             }
         }
         .toolbar {
@@ -1353,8 +1389,12 @@ private struct WorkoutHistoryView: View {
         .sheet(isPresented: $showDay, onDismiss: {
             deleting = pendingDayDeletion
             pendingDayDeletion = nil
+            if let pendingDayWeight {
+                bodyEntry = pendingDayWeight
+                self.pendingDayWeight = nil
+            }
         }) {
-            dayDetails(month.selectedKey, records: selected, remote: remoteDay)
+            dayDetails(month.selectedKey, records: selected, remote: remoteDay, weights: weightRows)
         }
         .sheet(isPresented: $showSyncAccount) { WorkoutCloudAccountView() }
         .sheet(isPresented: $pastStrength) {
@@ -1381,18 +1421,18 @@ private struct WorkoutHistoryView: View {
         }
         .workoutError($error)
         .sheet(item: $bodyEntry, onDismiss: { weightRevision += 1 }) { entry in
-            NavigationStack {
-                BodyView(initialDate: entry == .selected ? month.selectedKey : nil) { bodyEntry = nil }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("닫기") { bodyEntry = nil }
-                        }
-                    }
+            switch entry {
+            case .history:
+                BodyView { bodyEntry = nil }
+            case .selected(let day):
+                BodyView(initialDate: day) { bodyEntry = nil }
+            case .edit(let row):
+                BodyView(initialDate: row.date, recordID: row.id) { bodyEntry = nil }
             }
         }
     }
 
-    private var addActions: some View {
+    private func addActions(day: String) -> some View {
         VStack(spacing: 0) {
             Button("지난 근력 운동 등록") {
                 choosingRecordKind = false
@@ -1407,7 +1447,7 @@ private struct WorkoutHistoryView: View {
             .accessibilityIdentifier("records-add-cardio")
             Button("체중") {
                 choosingRecordKind = false
-                bodyEntry = .selected
+                bodyEntry = .selected(day)
             }
             .frame(minHeight: 44)
             .accessibilityIdentifier("records-add-weight")
@@ -1420,7 +1460,8 @@ private struct WorkoutHistoryView: View {
         .background(Color.fitnessBackground)
     }
 
-    private func dayDetails(_ key: String, records: [WorkoutHistoryRecord], remote: [MemoRecord]) -> some View {
+    private func dayDetails(_ key: String, records: [WorkoutHistoryRecord], remote: [MemoRecord],
+                            weights: [BodyWeightRow]) -> some View {
         NavigationStack {
             List {
                 Section(key) {
@@ -1434,8 +1475,22 @@ private struct WorkoutHistoryView: View {
                                 }
                             }
                     }
-                    Button(weightDays?.contains(key) == true ? "체중 기록 수정" : "체중 기록 입력") {
-                        editingDayWeight = true
+                }
+                Section("체중 기록") {
+                    if weightReadFailed {
+                        Button("체중 기록을 읽지 못했습니다. 다시 불러오기") { weightRevision += 1 }
+                    } else if weightSnapshot == nil {
+                        ProgressView("체중 기록 불러오는 중")
+                    } else if weights.isEmpty {
+                        Button("체중 기록 입력") {
+                            pendingDayWeight = .selected(key)
+                            showDay = false
+                        }
+                    } else {
+                        WeightRows(rows: weights) { row in
+                            pendingDayWeight = .edit(row)
+                            showDay = false
+                        }
                     }
                 }
                 if !remote.isEmpty {
@@ -1455,9 +1510,6 @@ private struct WorkoutHistoryView: View {
                 if let workout = store.data?.history.first(where: { $0.id == id }) {
                     WorkoutHistoryDetail(workout: workout)
                 }
-            }
-            .sheet(isPresented: $editingDayWeight, onDismiss: { weightRevision += 1 }) {
-                BodyView(initialDate: key) { editingDayWeight = false }
             }
         }
         .presentationDetents([.medium, .large])

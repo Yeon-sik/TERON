@@ -81,7 +81,9 @@ final class WorkoutFlowTests: XCTestCase {
     // The synthetic Memo page contains both today's workout and yesterday's meal.
     @MainActor private func verifyHomeHistory(_ app: XCUIApplication, theme: String) {
         let dates = bodyControl(app, identifier: "home-activity-date-list", label: "날짜 목록")
-        for _ in 0..<3 where !dates.isHittable { app.swipeUp() }
+        // The date-list control can be visible while most of the calendar is still below the fold.
+        app.swipeUp()
+        for _ in 0..<2 where !dates.isHittable { app.swipeUp() }
         audit("home-history", theme: theme, app: app, showing: dates)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -944,7 +946,7 @@ final class WorkoutFlowTests: XCTestCase {
         tap(bodyControl(app, identifier: "weight-delete", label: "이 기록 삭제"))
         waitUntilGone(record)
 
-        tap(app.buttons["닫기"])
+        tap(bodyControl(app, identifier: "weight-close", label: "닫기"))
         tap(app.tabBars.buttons["설정"])
         tap(bodyControl(app, identifier: "display-lb", label: "파운드"))
         tap(bodyControl(app, identifier: "display-light", label: "밝게"))
@@ -959,6 +961,7 @@ final class WorkoutFlowTests: XCTestCase {
         tap(quickWeight)
         XCTAssertTrue(app.textFields["체중 lb"].waitForExistence(timeout: 15))
         enterBodyWeight("225", into: input, in: app)
+        audit("weight-add", theme: "light", app: app, showing: save)
         tap(save)
         waitUntilGone(date)
         tap(app.tabBars.buttons["설정"])
@@ -968,6 +971,32 @@ final class WorkoutFlowTests: XCTestCase {
         tap(bodyControl(app, identifier: "display-dark", label: "어둡게"))
         assertSelected(bodyControl(app, identifier: "display-dark", label: "어둡게"))
         tap(recordsTab)
+        let weightRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "records-weight-entry-")).firstMatch
+        XCTAssertTrue(weightRow.waitForExistence(timeout: 15), app.debugDescription)
+        for _ in 0..<2 where !weightRow.isHittable { app.swipeUp() }
+        XCTAssertEqual(weightRow.value as? String, "102.1kg")
+        audit("weight-records", theme: "dark", app: app, showing: weightRow)
+        tap(weightRow)
+        assertFieldValue("102.06", in: input)
+        audit("weight-edit", theme: "dark", app: app, showing: save)
+        enterBodyWeight("0", into: input, in: app, replacing: "102.06")
+        tap(save)
+        let invalid = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "체중은 0보다 큰 숫자여야 합니다.")
+        ).firstMatch
+        XCTAssertTrue(invalid.waitForExistence(timeout: 10), app.debugDescription)
+        assertFieldValue("0", in: input)
+        tap(bodyControl(app, identifier: "weight-cancel", label: "취소"))
+        waitUntilGone(date)
+        let openDay = app.buttons["records-open-day"]
+        for _ in 0..<2 where !openDay.isHittable { app.swipeDown() }
+        tap(openDay)
+        XCTAssertTrue(app.navigationBars["선택일 기록"].waitForExistence(timeout: 10))
+        tap(weightRow)
+        assertFieldValue("102.06", in: input)
+        tap(bodyControl(app, identifier: "weight-cancel", label: "취소"))
+        waitUntilGone(date)
+        XCTAssertFalse(app.navigationBars["선택일 기록"].exists)
         let addRecord = app.buttons["records-add"]
         let weightKind = app.buttons["records-add-weight"]
         tap(addRecord)

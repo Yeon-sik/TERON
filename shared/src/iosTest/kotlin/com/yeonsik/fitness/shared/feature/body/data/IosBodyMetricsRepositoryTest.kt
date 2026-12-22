@@ -1,7 +1,10 @@
 package com.yeonsik.fitness.shared.feature.body.data
 
 import com.yeonsik.fitness.shared.core.account.AccountScope
+import com.yeonsik.fitness.shared.feature.body.application.BodyMetricsApplicationService
 import com.yeonsik.fitness.shared.feature.body.model.BodyProfile
+import com.yeonsik.fitness.shared.feature.body.ui.LocalWeightSnapshot
+import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSFileManager
@@ -68,6 +71,30 @@ class IosBodyMetricsRepositoryTest {
         initial.deleteBodyMetric(ownerA, id)
         assertNull(IosBodyMetricsRepository(file).bodyMetricEntryById(ownerA, id))
         assertEquals(other, updated.latestBodyMetricOnOrBefore(ownerA, "2026-09-21")?.id)
+    }
+
+    @Test
+    fun editTargetsTheSelectedRowWhenTwoWeightsShareADay() = withStoreFile { file ->
+        val owner = AccountScope("ios-local")
+        val day = "2026-09-20"
+        val store = IosBodyMetricsRepository(file)
+        val first = store.addBodyMetric(owner, day, 70.0, "morning")
+        val latest = store.addBodyMetric(owner, "2026-09-21", 71.0, "")
+        store.updateBodyMetric(owner, latest, day, 71.0, "evening")
+
+        val snapshot = LocalWeightSnapshot(store.weightEntries(owner, day, day))
+        val rows = snapshot.rows(day, MassUnit.KG)
+        assertEquals(listOf(latest, first), rows.map { it.id })
+        assertEquals(listOf(latest.lowercase(), first.lowercase()), snapshot.records.map { it.id })
+        val service = BodyMetricsApplicationService(store, owner.ownerId)
+        val selected = rows.last()
+        val editor = service.load(owner, selected.date, selected.id)
+        assertEquals("morning", editor.memo)
+        service.save(owner, editor.recordId, day, 70.25, editor.memo)
+
+        val reopened = IosBodyMetricsRepository(file)
+        assertEquals(70.25, reopened.bodyMetricEntryById(owner, first)?.weightKg)
+        assertEquals(71.0, reopened.bodyMetricEntryById(owner, latest)?.weightKg)
     }
 
     @Test
