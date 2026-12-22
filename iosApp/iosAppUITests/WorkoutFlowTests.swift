@@ -477,9 +477,16 @@ final class WorkoutFlowTests: XCTestCase {
             app.typeText(value)
             let done = app.buttons["입력 완료"]
             if done.isHittable { tap(done) }
-            let save = node(tag + "-save")
+            let save = app.buttons[tag + "-save"]
             reveal(save)
-            tapEnabled(save)
+            // The keyboard transition can delay an accessibility snapshot longer
+            // than the old combined exists/enabled predicate's entire timeout.
+            XCTAssertTrue(save.waitForExistence(timeout: 30))
+            if !save.isEnabled {
+                let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
+                XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 30), .completed, save.debugDescription)
+            }
+            save.tap()
             waitUntilGone(save)
             let preview = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", value)).firstMatch
             XCTAssertTrue(preview.waitForExistence(timeout: 10), app.debugDescription)
