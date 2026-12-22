@@ -28,7 +28,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** Read-only fixtures. No account, workout or record mutations. */
 class HomeUsabilityUiTest {

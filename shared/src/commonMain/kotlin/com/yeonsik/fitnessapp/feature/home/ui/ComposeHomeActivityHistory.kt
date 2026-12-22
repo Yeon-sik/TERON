@@ -21,10 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,23 +63,24 @@ import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitnessapp.core.ui.FitnessCard
 import com.yeonsik.fitnessapp.core.ui.FitnessSection
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
-import com.yeonsik.fitnessapp.core.ui.FitnessUiTokens
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityCell
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityCellState
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityCoveragePolicyV1
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityKind
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityWindow
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityWindowPolicy
-import java.time.LocalDate
-import java.util.Locale
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlin.math.ceil
 
-private val HomeActivityCoverageColor = Color(FitnessUiTokens.COLOR_HOME_ACTIVITY_FULL_COVERAGE)
+typealias HomePreviewSheet = @Composable (dismiss: () -> Unit, content: @Composable () -> Unit) -> Unit
+
+private val HomeActivityCoverageColor = Color(0xFF00FFFF)
 private val HomeActivitySelectionColor = Color(0xFFFFD54F)
 
 /** Plain state/callback rendering; loading, paging and cache ownership stay in HomeViewModel. */
 @Composable
-internal fun HomeActivityHistorySection(
+fun HomeActivityHistorySection(
     state: HomeActivityUiState,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -92,7 +90,8 @@ internal fun HomeActivityHistorySection(
     onSelectDate: (String) -> Unit = {},
     onOpenRecords: (String) -> Unit = {},
     preferredMassUnit: MassUnit = MassUnit.KG,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewSheet: HomePreviewSheet? = null
 ) {
     val page = when (state) {
         is HomeActivityUiState.Ready -> state
@@ -128,13 +127,14 @@ internal fun HomeActivityHistorySection(
                                 interactive
                             )
                             key(page.identity) {
-                                HomeActivityOverview(page.cells, interactive) { date ->
+                                HomeActivityOverview(page.cells, interactive, previewSheet) { date ->
                                     if (selectedDate != date) onSelectDate(date)
                                     selectedDate = date
                                 }
                             }
                             ActivityGrid(
                                 cells = page.cells,
+                                previewSheet = previewSheet,
                                 selectedDate = selectedDate.takeIf { interactive },
                                 today = page.window.today,
                                 ownerId = page.identity.ownerId,
@@ -186,7 +186,7 @@ private fun ActivityWindowNavigation(
     onSelectPage: (Int) -> Unit,
     enabled: Boolean
 ) {
-    var expanded by rememberSaveable(window.today, window.firstRecordedDate) { mutableStateOf(false) }
+    var expanded by rememberSaveable(window.today.toString(), window.firstRecordedDate.toString()) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(
             onClick = onPrevious,
@@ -236,6 +236,7 @@ private fun ActivityWindowNavigation(
 @Composable
 private fun ActivityGrid(
     cells: List<HomeActivityCell>,
+    previewSheet: HomePreviewSheet?,
     selectedDate: String?,
     today: LocalDate,
     ownerId: String,
@@ -274,6 +275,7 @@ private fun ActivityGrid(
                                     ActivityDayPreview(
                                         date = cell.date.toString(),
                                         expectedOwnerId = ownerId,
+                                        previewSheet = previewSheet,
                                         state = dayDetails,
                                         preferredMassUnit = preferredMassUnit,
                                         onDismissRequest = onDismissSelection,
@@ -300,13 +302,13 @@ private fun ActivityMonthLabels(dates: List<LocalDate>, modifier: Modifier = Mod
         val columnStep = (maxWidth + gap) / HomeActivityWindowPolicy.WEEKS
         val columnStepPx = with(density) { columnStep.toPx() }.coerceAtLeast(1f)
         val widthsInColumns = months.associate { month ->
-            val label = "${month.yearMonth.monthValue}월"
+            val label = "${month.yearMonth.month.number}월"
             val widthPx = textMeasurer.measure(label, style = labelStyle).size.width
             month.yearMonth to ceil(widthPx / columnStepPx).toInt().coerceAtLeast(1)
         }
         val placements = HomeActivityWindowPolicy.placeMonthLabels(months, widthsInColumns)
         placements.forEach { placement ->
-            val label = "${placement.yearMonth.monthValue}월"
+            val label = "${placement.yearMonth.month.number}월"
             val width = (columnStep * placement.columnSpan - gap).coerceAtLeast(1.dp)
             Text(
                 text = label,
@@ -315,7 +317,7 @@ private fun ActivityMonthLabels(dates: List<LocalDate>, modifier: Modifier = Mod
                     .widthIn(max = width)
                     .testTag("home-activity-month-${placement.yearMonth}")
                     .semantics {
-                        contentDescription = "${placement.yearMonth.year}년 ${placement.yearMonth.monthValue}월"
+                        contentDescription = "${placement.yearMonth.year}년 ${placement.yearMonth.month.number}월"
                     },
                 style = labelStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -340,7 +342,6 @@ private fun ActivityCell(
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(3.dp)
     val alpha = HomeActivityCoveragePolicyV1.alpha(cell)
-    val date = cell.date.toString()
     val background = when {
         alpha != null && alpha > 0f -> HomeActivityCoverageColor.copy(alpha = alpha)
         cell.state == HomeActivityCellState.TRACKED -> colors.surfaceContainerHighest
@@ -374,6 +375,7 @@ private fun ActivityCell(
 private fun ActivityDayPreview(
     date: String,
     expectedOwnerId: String,
+    previewSheet: HomePreviewSheet?,
     state: HomeActivityDayDetailsUiState,
     preferredMassUnit: MassUnit,
     onDismissRequest: () -> Unit,
@@ -388,6 +390,14 @@ private fun ActivityDayPreview(
         ?.let { it.ownerId == expectedOwnerId && it.date == date } ?: false
     val rows = remember(details, preferredMassUnit) {
         details?.let { homeActivityPreviewRows(it, preferredMassUnit) }.orEmpty()
+    }
+    val content: @Composable () -> Unit = {
+        ActivityPreviewContent(date, expectedOwnerId, isLoading || details == null && !error,
+            error, rows, onDismissRequest, onOpenRecords)
+    }
+    if (previewSheet != null) {
+        previewSheet(onDismissRequest, content)
+        return
     }
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
@@ -422,65 +432,7 @@ private fun ActivityDayPreview(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        date,
-                        modifier = Modifier.weight(1f).testTag("home-activity-preview-date")
-                            .semantics { contentDescription = date.replace('-', ' ') },
-                        color = colors.onSurface,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    IconButton(onClick = onDismissRequest,
-                        modifier = Modifier.size(48.dp).testTag("home-activity-preview-close")) {
-                        Icon(Icons.Default.Close, contentDescription = "기록 요약 닫기",
-                            tint = colors.onSurface)
-                    }
-                }
-                when {
-                    isLoading || details == null && !error ->
-                        Text("기록을 불러오는 중", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
-                    error -> Text("기록을 불러오지 못했어요", color = colors.onSurface,
-                        style = MaterialTheme.typography.bodyMedium)
-                    details?.records?.isEmpty() != false || rows.isEmpty() ->
-                        Text("기록 없음", modifier = Modifier.testTag("home-activity-preview-empty"),
-                            color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
-                    else -> key(expectedOwnerId, date) {
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = 180.dp)
-                                .background(colors.surfaceContainerLow, RoundedCornerShape(8.dp))
-                                .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
-                                .clip(RoundedCornerShape(8.dp))
-                                .verticalScroll(rememberScrollState())
-                                .padding(8.dp)
-                                .testTag("home-activity-preview-scroll"),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            rows.forEach { row ->
-                                Row(
-                                    Modifier.testTag("home-activity-preview-${row.kind.name.lowercase(Locale.ROOT)}"),
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Text(row.kind.label, color = colors.onSurface,
-                                        style = MaterialTheme.typography.bodyMedium)
-                                    Text("·", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
-                                    Text(row.summary, color = colors.onSurface,
-                                        style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
-                    }
-                }
-                TextButton(onClick = onOpenRecords,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .testTag("home-activity-open-records")) {
-                    Text("기록 보기 ›", color = colors.onSurface,
-                        style = MaterialTheme.typography.labelLarge)
-                }
+                content()
             }
         }
     }
@@ -537,5 +489,79 @@ private fun ActivityLegend() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun ActivityPreviewContent(
+    date: String,
+    expectedOwnerId: String,
+    loading: Boolean,
+    error: Boolean,
+    rows: List<HomeActivityPreviewRow>,
+    onDismissRequest: () -> Unit,
+    onOpenRecords: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                date,
+                modifier = Modifier.weight(1f).testTag("home-activity-preview-date")
+                    .semantics { contentDescription = date.replace('-', ' ') },
+                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            IconButton(onClick = onDismissRequest,
+                modifier = Modifier.size(48.dp).testTag("home-activity-preview-close")) {
+                Text("×", style = MaterialTheme.typography.headlineSmall, color = colors.onSurface,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = "기록 요약 닫기" })
+            }
+        }
+        when {
+            loading ->
+                Text("기록을 불러오는 중", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
+            error -> Text("기록을 불러오지 못했어요", color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium)
+            rows.isEmpty() ->
+                Text("기록 없음", modifier = Modifier.testTag("home-activity-preview-empty"),
+                    color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
+            else -> key(expectedOwnerId, date) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 180.dp)
+                        .background(colors.surfaceContainerLow, RoundedCornerShape(8.dp))
+                        .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .verticalScroll(rememberScrollState())
+                        .padding(8.dp)
+                        .testTag("home-activity-preview-scroll"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rows.forEach { row ->
+                        Row(
+                            Modifier.testTag("home-activity-preview-${row.kind.name.lowercase()}"),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(row.kind.label, color = colors.onSurface,
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("·", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
+                            Text(row.summary, color = colors.onSurface,
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+        TextButton(onClick = onOpenRecords,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .testTag("home-activity-open-records")) {
+            Text("기록 보기 ›", color = colors.onSurface,
+                style = MaterialTheme.typography.labelLarge)
+        }
     }
 }

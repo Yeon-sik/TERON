@@ -1,6 +1,7 @@
 package com.yeonsik.fitnessapp.feature.home.model
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 enum class HomeActivityKind(val label: String) {
     EXERCISE("운동"), WEIGHT("체중"), MEAL("식단")
@@ -15,7 +16,7 @@ data class HomeActivityCell(
 ) {
     val contentDescription: String
         get() {
-            val dateLabel = "${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일"
+            val dateLabel = "${date.year}년 ${date.month.number}월 ${date.day}일"
             return when (state) {
                 HomeActivityCellState.BEFORE_TRACKING -> "$dateLabel, 첫 기록 이전"
                 HomeActivityCellState.FUTURE -> "$dateLabel, 미래 날짜"

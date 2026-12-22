@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.feature.workout.data
 
+import com.yeonsik.fitnessapp.feature.workout.model.SummaryMuscle
+import com.yeonsik.fitnessapp.feature.workout.model.summaryMuscleLabels
 import android.content.Context
 import com.yeonsik.fitness.shared.core.account.AccountScope
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase
@@ -1848,37 +1850,5 @@ class WorkoutRoomStorage(
     private fun now(): String = OffsetDateTime.now().toString()
 }
 
-internal fun List<WorkoutRoomDao.SummarySetCount>.toFitnessSummaryProjectionMuscleLabels(): List<String> {
-    val parts = asSequence()
-        .filter { it.setCount > 0 }
-        .mapNotNull { row ->
-            val uiPart = summaryProjectionPartKey(row.uiPart) ?: return@mapNotNull null
-            if (uiPart == "arms") summaryProjectionPartKey(row.primarySubPart) else uiPart
-        }
-        .toSet()
-    return FITNESS_SUMMARY_PROJECTION_PART_LABELS
-        .filter { (part, _) -> part in parts }
-        .map { (_, label) -> label }
-}
-
-private fun summaryProjectionPartKey(value: String?): String? = when (value?.trim()?.lowercase()) {
-    "가슴", "chest" -> "chest"
-    "등", "back" -> "back"
-    "하체", "legs" -> "legs"
-    "어깨", "shoulders" -> "shoulders"
-    "복부", "복근", "abs" -> "abs"
-    "삼두", "triceps" -> "triceps"
-    "이두", "biceps" -> "biceps"
-    "팔", "arms" -> "arms"
-    else -> null
-}
-
-private val FITNESS_SUMMARY_PROJECTION_PART_LABELS = listOf(
-    "chest" to "가슴",
-    "back" to "등",
-    "legs" to "하체",
-    "shoulders" to "어깨",
-    "abs" to "복근",
-    "triceps" to "삼두",
-    "biceps" to "이두"
-)
+internal fun List<WorkoutRoomDao.SummarySetCount>.toFitnessSummaryProjectionMuscleLabels(): List<String> =
+    summaryMuscleLabels(filter { it.setCount > 0 }.map { SummaryMuscle(it.uiPart, it.primarySubPart) })

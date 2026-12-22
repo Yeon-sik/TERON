@@ -21,7 +21,7 @@ import com.yeonsik.fitness.shared.feature.routine.model.RoutineSummary
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 sealed interface HomeUiState {
     data object Idle : HomeUiState

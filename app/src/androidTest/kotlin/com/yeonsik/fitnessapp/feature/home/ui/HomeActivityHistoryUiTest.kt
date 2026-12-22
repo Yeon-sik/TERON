@@ -38,7 +38,7 @@ import com.yeonsik.fitnessapp.feature.home.model.HomeActivityRecordSummary
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityWindowPolicy
 import com.yeonsik.fitnessapp.feature.home.model.HomeSnapshot
 import com.yeonsik.fitnessapp.state.FitnessScreen
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test

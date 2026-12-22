@@ -58,7 +58,7 @@ class HomeTodayHeroUiTest {
     @Test fun completedVolumeAndWeightChangeKeepTheirOrderAndRequestedColorsInBothThemes() {
         val darkMode = mutableStateOf(false)
         val status = mutableStateOf(completedStatus(80.5))
-        compose.setContent { FitnessComposeTheme(darkMode.value) { HomeTodayHero(status.value, {}) } }
+        compose.setContent { FitnessComposeTheme(darkMode.value) { HomeHeroCard(status.value) } }
         listOf(false, true).forEach { dark ->
             listOf(80.5, 79.5, 80.0).forEach { weight ->
                 compose.runOnIdle { darkMode.value = dark; status.value = completedStatus(weight) }
@@ -106,7 +106,7 @@ class HomeTodayHeroUiTest {
     @Test fun proteinProgressFillsOnlyItsFractionAndCompletesOnlyAtTheGoal() {
         val changing = mutableStateOf(proteinStatus(0.0))
         compose.mainClock.autoAdvance = false
-        compose.setContent { FitnessComposeTheme(false) { HomeTodayHero(changing.value, {}) } }
+        compose.setContent { FitnessComposeTheme(false) { HomeHeroCard(changing.value) } }
         compose.mainClock.advanceTimeBy(300)
         compose.runOnIdle { changing.value = proteinStatus(60.0) }
         compose.mainClock.advanceTimeByFrame()
@@ -175,7 +175,7 @@ class HomeTodayHeroUiTest {
         compose.setContent {
             FitnessComposeTheme(false) {
                 Column {
-                    HomeTodayHero(status, {})
+                    HomeHeroCard(status)
                     RecordsCalendarLegend(Modifier.fillMaxWidth())
                 }
             }
@@ -207,7 +207,7 @@ class HomeTodayHeroUiTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 1.8f)) {
                     Box(Modifier.width(280.dp).testTag("hero-narrow")) {
-                        HomeTodayHero(status, {})
+                        HomeHeroCard(status)
                     }
                 }
             }
@@ -245,7 +245,7 @@ class HomeTodayHeroUiTest {
         compose.setContent {
             FitnessComposeTheme(false) {
                 androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = Color(0xFF8855DD))) {
-                    HomeTodayHero(changingStatus.value, {})
+                    HomeHeroCard(changingStatus.value)
                 }
             }
         }
@@ -269,19 +269,17 @@ class HomeTodayHeroUiTest {
     }
 
     @Test fun activeWorkoutKeepsItsStatusWithoutAContinueButton() {
-        var continued = 0
         val status = HomeTodayHeroStatus(listOf(
             domain("workout", "운동", "진행 중", true, "등 · 이두"),
             domain("meal", "식단", "아직"), domain("body", "체중", "아직")
         ), true)
         compose.setContent {
-            FitnessComposeTheme(false) { HomeTodayHero(status, { continued++ }) }
+            FitnessComposeTheme(false) { HomeHeroCard(status) }
         }
         compose.onNodeWithText("오늘").assertExists()
         compose.onNodeWithText("진행 중").assertExists()
         compose.onNodeWithText("등 · 이두").assertExists()
         compose.onNodeWithText("운동 이어가기").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(0, continued) }
         compose.onNodeWithContentDescription("오늘 1/3 영역 완료").assertExists()
     }
 
@@ -295,7 +293,7 @@ class HomeTodayHeroUiTest {
         compose.setContent {
             FitnessComposeTheme(mode.value) {
                 Box(Modifier.width(360.dp)) {
-                    HomeTodayHero(status.value, {})
+                    HomeHeroCard(status.value)
                 }
             }
         }
@@ -375,7 +373,7 @@ class HomeTodayHeroUiTest {
     private fun showHero(status: HomeTodayHeroStatus = HomeTodayHeroStatus(listOf(
         domain("workout", "운동", "아직"), domain("meal", "식단", "아직"), domain("body", "체중", "아직")
     ), false)) {
-        compose.setContent { FitnessComposeTheme(false) { HomeTodayHero(status, {}) } }
+        compose.setContent { FitnessComposeTheme(false) { HomeHeroCard(status) } }
         compose.waitForIdle()
     }
 
