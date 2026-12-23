@@ -265,59 +265,59 @@ struct WorkoutHistoryView: View {
         let remote = MemoProtocol.shared.additionalRecords(local: local, remote: memo.records)
         let remoteDay = remote.filter { $0.day == month.selectedKey }
         let allWeights = (weightDays ?? []).union(remote.filter { $0.kind == "weight" }.map(\.day))
-        Group {
-          if section != .history {
-            RecordInsightsView(section: section, records: local + remote, date: $date,
-                               workouts: store.data?.history ?? []) { weightRevision += 1 }
-          } else {
-           List {
-            RecordCalendar(month: month, workoutDays: Set(grouped.keys).union(remote.filter(\.isWorkout).map(\.day)),
-                muscleLabels: muscleLabels,
-                mealDays: Set(remote.filter { $0.kind == "meal" }.map(\.day)),
-                mealCount: remoteDay.filter { $0.kind == "meal" }.count,
-                weightDays: weightDays == nil && allWeights.isEmpty ? nil : allWeights,
-                selectedCount: selected.count + remoteDay.filter(\.isWorkout).count, select: { date = $0 }, openDay: { showDay = true },
-                openDaily: { showDailyWorkout = true })
-                .fixedSize(horizontal: false, vertical: true)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            if weightReadFailed {
-                Button("체중 기록을 읽지 못했습니다. 다시 불러오기") { weightRevision += 1 }
-            }
-            if !selected.isEmpty {
-                Section(month.selectedKey + " 상세") { workoutRows(selected) }
-            } else if weightSnapshot != nil && weightRows.isEmpty && remoteDay.isEmpty {
-                Section(month.selectedKey + " 상세") { noRecords }
-            }
-            if !weightRows.isEmpty {
-                Section("체중 기록") {
-                    WeightRows(rows: weightRows) { bodyEntry = .edit($0) }
+        // Keep the section selector outside the scrolling viewport. A translucent
+        // safe-area inset allowed a scrolled calendar button to sit under Statistics.
+        VStack(spacing: 0) {
+            RecordSectionBar(selection: $section)
+            if choosingRecordKind && section == .history { addActions(day: month.selectedKey) }
+            if section != .history {
+                RecordInsightsView(section: section, records: local + remote, date: $date,
+                                   workouts: store.data?.history ?? []) { weightRevision += 1 }
+                    .clipped()
+            } else {
+                List {
+                    RecordCalendar(month: month, workoutDays: Set(grouped.keys).union(remote.filter(\.isWorkout).map(\.day)),
+                        muscleLabels: muscleLabels,
+                        mealDays: Set(remote.filter { $0.kind == "meal" }.map(\.day)),
+                        mealCount: remoteDay.filter { $0.kind == "meal" }.count,
+                        weightDays: weightDays == nil && allWeights.isEmpty ? nil : allWeights,
+                        selectedCount: selected.count + remoteDay.filter(\.isWorkout).count, select: { date = $0 }, openDay: { showDay = true },
+                        openDaily: { showDailyWorkout = true })
+                        .fixedSize(horizontal: false, vertical: true)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    if weightReadFailed {
+                        Button("체중 기록을 읽지 못했습니다. 다시 불러오기") { weightRevision += 1 }
+                    }
+                    if !selected.isEmpty {
+                        Section(month.selectedKey + " 상세") { workoutRows(selected) }
+                    } else if weightSnapshot != nil && weightRows.isEmpty && remoteDay.isEmpty {
+                        Section(month.selectedKey + " 상세") { noRecords }
+                    }
+                    if !weightRows.isEmpty {
+                        Section("체중 기록") {
+                            WeightRows(rows: weightRows) { bodyEntry = .edit($0) }
+                        }
+                    }
+                    if !remoteDay.isEmpty {
+                        Section("선택일 · Memo") { MemoDayRows(records: remoteDay) }
+                    }
+                    Toggle("날짜로 찾기", isOn: $filterDate)
+                    if filterDate {
+                        DatePicker("운동 날짜", selection: $date, displayedComponents: .date)
+                    }
+                    if !otherDays.isEmpty {
+                        Section("다른 날짜의 운동 기록") {
+                            workoutRows(otherDays.flatMap { grouped[$0] ?? [] })
+                        }
+                    }
                 }
-            }
-            if !remoteDay.isEmpty {
-                Section("선택일 · Memo") { MemoDayRows(records: remoteDay) }
-            }
-            Toggle("날짜로 찾기", isOn: $filterDate)
-            if filterDate {
-                DatePicker("운동 날짜", selection: $date, displayedComponents: .date)
-            }
-            if !otherDays.isEmpty {
-                Section("다른 날짜의 운동 기록") {
-                    workoutRows(otherDays.flatMap { grouped[$0] ?? [] })
-                }
+                .scrollContentBackground(.hidden)
+                .clipped()
             }
         }
-        .scrollContentBackground(.hidden)
         .background(Color.fitnessBackground)
-          }
-        }
-        .safeAreaInset(edge: .top) {
-            VStack(spacing: 0) {
-                RecordSectionBar(selection: $section)
-                if choosingRecordKind && section == .history { addActions(day: month.selectedKey) }
-            }
-        }
         .navigationTitle(section.rawValue)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: weightRevision) {

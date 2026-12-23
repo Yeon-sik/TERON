@@ -1108,9 +1108,16 @@ final class WorkoutFlowTests: XCTestCase {
         tap(bodyControl(app, identifier: "weight-cancel", label: "취소"))
         waitUntilGone(date)
         let openDay = app.buttons["records-open-day"]
-        for _ in 0..<2 where !openDay.isHittable { app.swipeDown() }
+        let selector = app.buttons["record-section-통계"]
+        // A partly visible cell can report hittable even when its center is behind the selector.
+        for _ in 0..<3 {
+            if openDay.isHittable && openDay.frame.minY >= selector.frame.maxY { break }
+            app.swipeDown()
+        }
+        XCTAssertTrue(openDay.isHittable, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(openDay.frame.minY, selector.frame.maxY)
         tap(openDay)
-        XCTAssertTrue(app.navigationBars["선택일 기록"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["선택일 기록"].waitForExistence(timeout: 10), app.debugDescription)
         tap(weightRow)
         assertFieldValue("102.06", in: input)
         tap(bodyControl(app, identifier: "weight-cancel", label: "취소"))
