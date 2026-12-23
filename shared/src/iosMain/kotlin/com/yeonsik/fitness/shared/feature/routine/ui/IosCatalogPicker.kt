@@ -34,6 +34,7 @@ fun makeCatalogPickerViewController(
                         saving = saving,
                         singleSelection = singleSelection,
                         screenHeight = screenHeight,
+                        loadMuscles = ::loadCatalogMuscles,
                         onSelect = { item ->
                             pending = toggleCatalogChoice(pending, item, singleSelection, alreadyAddedIds)
                         },

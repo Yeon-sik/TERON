@@ -11,6 +11,12 @@ data class CatalogFilters(
 ) {
     val activeCount: Int get() = listOfNotNull(bodyPart, primaryPart, equipment).size
 
+    fun selectMuscle(id: String?, catalog: List<CatalogChoice>): CatalogFilters {
+        if (id == null) return copy(bodyPart = null, primaryPart = null)
+        val preset = catalog.firstOrNull { it.primaryPartId == id && id.isNotBlank() } ?: return this
+        return copy(bodyPart = BodyPart.fromId(preset.bodyPartId), primaryPart = id)
+    }
+
     fun matches(item: CatalogChoice): Boolean =
         accepts(item) && (query.isBlank() || (item.aliases + item.exactAliases + item.name + item.englishName)
             .any { it.contains(query.trim(), ignoreCase = true) })

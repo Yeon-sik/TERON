@@ -28,6 +28,11 @@ def package(assets, destination):
     pictures = assets / "exercise-images"
     images = json.loads((pictures / "manifest.json").read_text(encoding="utf-8"))["exercises"]
     destination.mkdir(parents=True, exist_ok=True)
+    muscle_assets = assets / "exercise_muscle"
+    muscles = destination / "Muscles"
+    muscles.mkdir(exist_ok=True)
+    for asset in ("muscle-layers.json", "source/front-master.png", "source/back-master.png"):
+        shutil.copyfile(muscle_assets / asset, muscles / Path(asset).name)
     entries = {}
     families = source["families"]
     merges = {item["canonicalPresetId"]: item for item in source["canonicalAliasMerges"]}
