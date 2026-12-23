@@ -171,15 +171,19 @@ private struct ProgressReportContents: View {
                 Text("운동 변화").font(.headline)
                 Spacer()
                 if !report.exercises.isEmpty {
-                    Button("운동 선택") { choosing = true }
-                        .accessibilityIdentifier("development-picker")
+                    Button { choosing = true } label: {
+                        Text("운동 선택").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("development-picker")
                 }
             }
             Text(analyzer.weeklySummary(report: report)).font(.subheadline)
             if report.exercises.isEmpty {
                 Text("최근 8주에 비교할 수 있는 근력 운동 기록이 없습니다.").foregroundStyle(Color.fitnessMuted)
             } else if keys.isEmpty {
-                Button("비교할 운동 고르기") { choosing = true }
+                Button { choosing = true } label: {
+                    Text("비교할 운동 고르기").frame(minHeight: 44).contentShape(Rectangle())
+                }
             } else {
                 Text("최근 기록을 같은 조건끼리 비교해요").font(.subheadline).foregroundStyle(Color.fitnessMuted)
                 ForEach(keys, id: \.self) { key in
@@ -205,8 +209,10 @@ private struct ProgressReportContents: View {
                 }
             }
             Divider()
-            DisclosureGroup("훈련 분포·기록 참고", isExpanded: $showingDistribution) {
+            DisclosureGroup(isExpanded: $showingDistribution) {
                 MuscleDistributionView(report: report, workouts: workouts, unit: unit)
+            } label: {
+                Text("훈련 분포·기록 참고").frame(minHeight: 44)
             }
             .accessibilityIdentifier("development-context")
         }

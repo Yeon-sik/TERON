@@ -57,10 +57,24 @@ final class WorkoutFlowTests: XCTestCase {
         func item(_ prefix: String) -> XCUIElement {
             app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
         }
-        func reveal(_ element: XCUIElement) {
-            XCTAssertTrue(element.waitForExistence(timeout: 15), app.debugDescription)
-            for _ in 0..<5 where !element.isHittable { app.swipeUp() }
-            XCTAssertTrue(element.isHittable, app.debugDescription)
+        func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+            guard element.waitForExistence(timeout: 15) else {
+                XCTFail("Missing control: " + app.debugDescription, file: file, line: line)
+                return
+            }
+            // A full swipe can jump past a short row. Move by at most a third
+            // of the viewport, without coasting, and correct in either direction.
+            let window = app.frame
+            for _ in 0..<10 {
+                let y = (element.frame.midY - window.minY) / window.height
+                if (0.24...0.80).contains(y) && element.isHittable { return }
+                let start: CGFloat = y > 0.5 ? 0.71 : 0.35
+                let delta = min(0.34, max(-0.34, 0.51 - y))
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: start))
+                let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: start + delta))
+                from.press(forDuration: 0.06, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
+            }
+            XCTAssertTrue(element.isHittable, app.debugDescription, file: file, line: line)
         }
         let picker = app.buttons["development-picker"]
         let choice = item("development-choice-")
@@ -110,7 +124,9 @@ final class WorkoutFlowTests: XCTestCase {
         let detail = app.descendants(matching: .any)["development-suggestion-detail"]
         reveal(detail)
         tap(detail)
-        tapEnabled(app.buttons["development-start"])
+        let start = app.buttons["development-start"]
+        reveal(start)
+        tapEnabled(start)
         let finish = app.buttons["finish-workout"]
         XCTAssertTrue(finish.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(finish.isEnabled)
@@ -1218,10 +1234,15 @@ final class WorkoutFlowTests: XCTestCase {
             // UIKit places the caret at the tapped glyph. A tap beyond the final digit puts it at the end.
             tapField(atX: field.frame.maxX - 2)
             for _ in previous { tap(keys["Delete"]) }
-            let cleared = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "value == nil OR value == %@ OR value == %@", "", field.placeholderValue ?? ""),
-                object: field)
-            XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 5), .completed, field.debugDescription)
+            // Query one value per snapshot. A predicate containing three value
+            // lookups can time out on a busy simulator even after the field clears.
+            let placeholder = field.placeholderValue
+            let cleared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard field.exists else { return false }
+                let current = field.value as? String
+                return current == nil || current == "" || current == placeholder
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 20), .completed, field.debugDescription)
         }
         for character in text {
             tap(keys[String(character)])
