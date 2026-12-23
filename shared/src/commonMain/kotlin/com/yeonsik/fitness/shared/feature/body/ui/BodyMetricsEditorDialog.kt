@@ -98,7 +98,8 @@ private fun BodyMetricsEditorContent(
 
     BodyEditorSurface(
         onDismissRequest = onDismiss,
-        dismissible = !showDatePicker && !writing,
+        showDatePicker = showDatePicker,
+        writing = writing,
         title = { Text(if (editor.exists()) "체중 수정" else "체중 기록") },
         text = {
             if (!showDatePicker) BodyDialogBackGesture(onDismiss)
@@ -192,7 +193,8 @@ internal expect fun BodyDialogBackGesture(onBack: () -> Unit)
 @Composable
 internal expect fun BodyEditorSurface(
     onDismissRequest: () -> Unit,
-    dismissible: Boolean,
+    showDatePicker: Boolean,
+    writing: Boolean,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit,

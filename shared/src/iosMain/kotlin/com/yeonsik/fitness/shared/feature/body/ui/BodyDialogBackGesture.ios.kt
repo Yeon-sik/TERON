@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -26,13 +27,24 @@ internal actual fun BodyDialogBackGesture(onBack: () -> Unit) {
 @Composable
 internal actual fun BodyEditorSurface(
     onDismissRequest: () -> Unit,
-    dismissible: Boolean,
+    showDatePicker: Boolean,
+    writing: Boolean,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit,
     deleteButton: (@Composable () -> Unit)?
 ) {
+    // Disabling the first responder inside UIKitView.update can dismiss the keyboard
+    // during a Metal draw. Detach the input as a unit before showing the next scene.
+    // The caller retains the date and exact text if the write fails.
+    if (writing) {
+        BodyDialogBackGesture {}
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("체중 기록 반영 중…")
+        }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     // The keyboard can still be animating as the editor leaves composition.
     // Keep the sheet's root layer in the host, outside this conditional subtree.

@@ -12,13 +12,15 @@ internal actual fun BodyDialogBackGesture(onBack: () -> Unit) = Unit
 @Composable
 internal actual fun BodyEditorSurface(
     onDismissRequest: () -> Unit,
-    dismissible: Boolean,
+    showDatePicker: Boolean,
+    writing: Boolean,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit,
     deleteButton: (@Composable () -> Unit)?
 ) {
+    val dismissible = !showDatePicker && !writing
     AlertDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible),
