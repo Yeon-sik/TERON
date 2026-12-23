@@ -29,7 +29,10 @@ final class WorkoutFlowTests: XCTestCase {
 
     @MainActor
     func testDevelopmentSettingsPersistAndCancelKeepsTarget() {
+        // The development simulator phase restores the catalog checkpoint. Keep
+        // this test independent of the order in which other test classes run.
         let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         func openSettings() {
             tap(app.tabBars.buttons["기록"])
@@ -49,6 +52,92 @@ final class WorkoutFlowTests: XCTestCase {
         tap(goal)
         tap(app.buttons["취소"])
         XCTAssertTrue(summary.waitForExistence(timeout: 15))
+        tap(app.navigationBars["발전 설정"].buttons["닫기"])
+
+        func item(_ prefix: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+        }
+        func reveal(_ element: XCUIElement) {
+            XCTAssertTrue(element.waitForExistence(timeout: 15), app.debugDescription)
+            for _ in 0..<5 where !element.isHittable { app.swipeUp() }
+            XCTAssertTrue(element.isHittable, app.debugDescription)
+        }
+        let picker = app.buttons["development-picker"]
+        let choice = item("development-choice-")
+        let progress = item("development-progress-")
+        reveal(picker)
+        tap(picker)
+        XCTAssertTrue(choice.waitForExistence(timeout: 15))
+        if choice.value as? String == "선택됨" { tap(choice) }
+        tap(app.buttons["선택 저장"])
+        XCTAssertTrue(app.buttons["비교할 운동 고르기"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["기록"])
+        tap(app.buttons["record-section-발전"])
+        let empty = app.buttons["비교할 운동 고르기"]
+        reveal(empty)
+        tap(empty)
+        tap(choice)
+        tap(app.buttons["선택 저장"])
+        reveal(progress)
+        tap(progress)
+        let record = item("development-record-")
+        reveal(record)
+        let occurrence = String(record.identifier.dropFirst("development-record-".count))
+        tap(record)
+        XCTAssertTrue(app.descendants(matching: .any)["exercise-history-" + occurrence].waitForExistence(timeout: 15))
+        tap(app.navigationBars.buttons.firstMatch)
+        XCTAssertTrue(record.waitForExistence(timeout: 15))
+        tap(app.navigationBars.buttons.firstMatch)
+
+        let context = bodyControl(app, identifier: "development-context", label: "훈련 분포·기록 참고")
+        reveal(context)
+        tap(context)
+        let evidence = bodyControl(app, identifier: "development-evidence", label: "연구 근거로 추가 점검")
+        reveal(evidence)
+        tap(evidence)
+        XCTAssertTrue(app.staticTexts["development-evidence-loaded-0"].waitForExistence(timeout: 15), app.debugDescription)
+        tap(app.buttons["development-refresh-evidence"])
+        XCTAssertTrue(app.staticTexts["development-evidence-loaded-1"].waitForExistence(timeout: 15), app.debugDescription)
+        tap(app.navigationBars["연구 근거로 추가 점검"].buttons["닫기"])
+
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["기록"])
+        tap(app.buttons["record-section-발전"])
+        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        let detail = app.descendants(matching: .any)["development-suggestion-detail"]
+        reveal(detail)
+        tap(detail)
+        tapEnabled(app.buttons["development-start"])
+        let finish = app.buttons["finish-workout"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(finish.isEnabled)
+        let bench = app.descendants(matching: .any)["exercise-바벨 플랫 벤치 프레스"]
+        XCTAssertTrue(bench.waitForExistence(timeout: 15))
+        XCTAssertTrue(bench.label.contains("0/1세트"))
+        XCTAssertTrue(app.descendants(matching: .any)["exercise-머신 디클라인 체스트 프레스"].exists)
+        tap(app.buttons["진행 중 운동 삭제"])
+        tap(app.buttons["운동 삭제"])
+        waitUntilGone(finish)
+        app.terminate()
+    }
+
+    @MainActor
+    func testRootTabSwipesRespectHomeBoundary() {
+        let app = XCUIApplication()
+        app.launch()
+        let home = app.tabBars.buttons["메인"]
+        let fitness = app.tabBars.buttons["피트니스"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        XCTAssertTrue(home.isSelected)
+        app.swipeRight()
+        XCTAssertTrue(home.isSelected)
+        app.swipeLeft()
+        assertSelected(fitness)
+        app.swipeRight()
+        assertSelected(home)
         app.terminate()
     }
 

@@ -301,6 +301,10 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+      - name: Verify development settings, exercise evidence and suggested routine start
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        run: bash scripts/ios/test-workout-simulator.sh development
+
       - name: Import an Android backup through Files, repeat and reopen history
         if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
         run: bash scripts/ios/test-workout-simulator.sh import
