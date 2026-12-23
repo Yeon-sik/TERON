@@ -44,17 +44,16 @@ class WearableImportActivity : ComponentActivity() {
 /** Route wrapper owns Android navigation; the entry itself never opens a database. */
 @Composable
 fun WearableImportEntry(ownerId: String, recordId: String? = null, date: String? = null) {
-    WearableImportAction(ownerId, recordId, date) { open ->
-        OutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth()) {
-            Text(if (recordId == null) "밴드 운동·심박 가져오기" else "이 운동의 밴드 기록 가져오기·확인")
-        }
+    val open = wearableImportLauncher(ownerId, recordId)
+    OutlinedButton(onClick = { open(date) }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (recordId == null) "밴드 운동·심박 가져오기" else "이 운동의 밴드 기록 가져오기·확인")
     }
 }
 
 @Composable
-internal fun WearableImportAction(ownerId: String, recordId: String?, date: String?, content: @Composable (() -> Unit) -> Unit) {
+internal fun wearableImportLauncher(ownerId: String, recordId: String?): (String?) -> Unit {
     val context = LocalContext.current
-    content {
+    return { date ->
         context.startActivity(Intent(context, WearableImportActivity::class.java)
             .putExtra("owner", ownerId).putExtra("record", recordId).putExtra("date", date))
     }

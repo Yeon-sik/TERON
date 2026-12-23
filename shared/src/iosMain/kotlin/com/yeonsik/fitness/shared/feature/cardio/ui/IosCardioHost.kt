@@ -145,8 +145,7 @@ class IosCardioSessionHost(initial: CardioSessionSnapshot) {
                     var dError by remember { mutableStateOf<String?>(null) }
                     var bError by remember { mutableStateOf<String?>(null) }
                     val finish = mode == "finish"
-                    CardioMeasurementDialog(if (finish) current.activityLabel + " 완료" else "평균 심박수 수정",
-                        CardioDisplay.formatElapsed(elapsed), finish, current.canInputManualDistance, distance, dError,
+                    CardioMeasurementDialog(current, elapsed, finish, distance, dError,
                         bpm, bError, { distance = it; dError = null }, { bpm = it; bError = null }, onSave = {
                             val rate = runCatching { CardioManualDistanceInput.parseHeartRate(bpm) }
                             val meters = runCatching { if (finish && current.canInputManualDistance)
@@ -156,10 +155,8 @@ class IosCardioSessionHost(initial: CardioSessionSnapshot) {
                             if (rate.isSuccess && meters.isSuccess) send(mode, rate.getOrNull() ?: -1, meters.getOrNull() ?: Double.NaN)
                         }, onDismiss = { if (!saving) editor = null }, saving = saving)
                 }
-                if (discard) AlertDialog(onDismissRequest = { if (!saving) discard = false },
-                    title = { Text("유산소 기록 취소") }, text = { Text("이 운동의 시간과 GPS 경로가 삭제됩니다.") },
-                    confirmButton = { TextButton(onClick = { send("discard") }, enabled = !saving) { Text("기록 취소") } },
-                    dismissButton = { TextButton(onClick = { discard = false }, enabled = !saving) { Text("돌아가기") } })
+                if (discard) CardioCancellationDialog(CardioDisplay.cancellationMessage(current),
+                    onConfirm = { send("discard") }, onDismiss = { discard = false }, saving = saving)
             }
         }
     }

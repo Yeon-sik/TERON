@@ -29,11 +29,37 @@ fun interface DailyWorkoutLocalReader {
 
 data class LocalWorkoutReference(val date: String, val origin: WorkoutOrigin, val id: String)
 
+/** Immutable host snapshot. A record lookup must not guess between two dates or writers. */
+internal class DailyWorkoutSnapshotReader(
+    private val workoutsByDay: Map<String, List<DailyWorkoutSource>>
+) : DailyWorkoutLocalReader {
+    override fun read(day: WorkoutDay) = LocalDailyWorkouts(workoutsByDay[day.date.toString()].orEmpty())
+
+    override fun findRecord(recordId: String): LocalWorkoutReference? =
+        workoutsByDay.asSequence().flatMap { (date, entries) ->
+            entries.asSequence().filter { it.origin == WorkoutOrigin.FITNESS && it.id == recordId }
+                .map { LocalWorkoutReference(date, it.origin, it.id) }
+        }.singleOrNull()
+}
+
+internal data class WearableRefresh(val report: DailyWorkoutReport, val message: String)
+
 data class DailyWorkoutRecordReview(val sourceKey: String, val report: DailyWorkoutReport) {
     val entry: DailyWorkoutEntry? get() = report.entries.firstNotNullOfOrNull { it.forSource(sourceKey) }
     val decisions: List<DailyWorkoutDecision> get() = report.decisions.filter {
         (it.first == sourceKey && report.sources[it.second]?.origin?.isHealth == true) ||
             (it.second == sourceKey && report.sources[it.first]?.origin?.isHealth == true)
+    }
+
+    /** The record importer also allows an explicit same-day selection outside the suggested time interval. */
+    internal fun otherWatches(): List<DailyWorkoutSource> {
+        if (report.sources[sourceKey]?.origin != WorkoutOrigin.FITNESS) return emptyList()
+        val excluded = entry?.sessions.orEmpty().flatMap { it.sources }.mapTo(mutableSetOf()) { it.key }
+        decisions.forEach { excluded.add(it.first); excluded.add(it.second) }
+        val day = report.day.start.toEpochMilliseconds() until report.day.end.toEpochMilliseconds()
+        return report.entries.flatMap { it.sessions }.mapNotNull { it.sources.singleOrNull() }
+            .filter { it.origin.isHealth && it.key !in excluded && it.startMillis?.let(day::contains) == true }
+            .sortedByDescending { it.startMillis }
     }
 }
 
@@ -71,14 +97,41 @@ class DailyWorkoutRepository(
         result
     }
 
-    suspend fun saveWearables(day: WorkoutDay, records: DailyWearableRecords): DailyWorkoutReport = access {
-        val current = readDay(day)
+    private fun DailyWearableRecords.forDay(day: WorkoutDay): DailyWearableRecords {
         val start = day.start.toEpochMilliseconds()
         val end = day.end.toEpochMilliseconds()
-        val workouts = records.workouts.filter { it.startMillis?.let { time -> time in start until end } == true }
-        val sampleEnd = maxOf(end, workouts.mapNotNull { it.endMillis }.maxOrNull() ?: end)
-        val filtered = DailyWearableRecords(workouts, records.heartRateSamples.filter { it.timeMillis in start until sampleEnd }.distinct())
-        saveDay(day, current.copy(wearables = filtered, zone = day.zone.id))
+        val sessions = workouts.filter { it.origin.isHealth && it.startMillis?.let { time -> time in start until end } == true }
+            .associateBy { it.key }.values.toList()
+        val sampleEnd = maxOf(end, sessions.mapNotNull { it.endMillis }.maxOrNull() ?: end)
+        return DailyWearableRecords(sessions, heartRateSamples.filter {
+            it.timeMillis in start until sampleEnd && it.bpm.isFinite() && it.bpm > 0
+        }.distinct())
+    }
+
+    suspend fun saveWearables(day: WorkoutDay, records: DailyWearableRecords): DailyWorkoutReport = access {
+        saveDay(day, readDay(day).copy(wearables = records.forDay(day), zone = day.zone.id))
+    }
+
+    // A provider may hide a data type without disclosing whether authorization was denied.
+    // An empty read is not a deletion instruction for previously imported measurements.
+    internal suspend fun refreshWearables(day: WorkoutDay, records: DailyWearableRecords?): WearableRefresh = access {
+        val current = readDay(day)
+        val incoming = records?.forDay(day)
+        if (incoming == null || incoming.workouts.isEmpty() && incoming.heartRateSamples.isEmpty()) {
+            return@access WearableRefresh(report(day, current),
+                "읽을 수 있는 워치 기록이 없습니다. 날짜와 건강 앱 권한을 확인해 주세요.")
+        }
+        val previous = current.wearables.takeIf { current.zone == day.zone.id } ?: DailyWearableRecords()
+        val snapshot = DailyWearableRecords(
+            workouts = incoming.workouts.ifEmpty { previous.workouts },
+            heartRateSamples = incoming.heartRateSamples.ifEmpty { previous.heartRateSamples }
+        ).forDay(day)
+        val message = when {
+            incoming.workouts.isEmpty() -> "심박만 불러왔습니다. 기존 운동 기록은 유지됩니다."
+            incoming.heartRateSamples.isEmpty() -> "운동만 불러왔습니다. 기존 심박 기록은 유지됩니다."
+            else -> "워치 기록을 불러왔습니다."
+        }
+        WearableRefresh(saveDay(day, current.copy(wearables = snapshot, zone = day.zone.id)), message)
     }
 
     suspend fun decide(day: WorkoutDay, candidate: DailyWorkoutCandidate, same: Boolean): DailyWorkoutReport = access {
@@ -90,6 +143,16 @@ class DailyWorkoutRepository(
             "운동 기록이 변경되었습니다. 다시 불러온 뒤 확인해 주세요."
         }
         saveDay(day, current.copy(decisions = current.decisions + DailyWorkoutDecision(first, second, same)))
+    }
+
+    internal suspend fun linkSelectedWatch(day: WorkoutDay, sourceKey: String, watchKey: String): DailyWorkoutReport = access {
+        val current = readDay(day)
+        val review = DailyWorkoutRecordReview(sourceKey, report(day, current))
+        require(review.otherWatches().any { it.key == watchKey }) {
+            "다른 운동에 연결되었거나 변경된 워치 기록입니다. 다시 조회해 주세요."
+        }
+        val link = DailyWorkoutDecision(sourceKey, watchKey, true)
+        saveDay(day, current.copy(decisions = current.decisions + link))
     }
 
     suspend fun undo(day: WorkoutDay, decision: DailyWorkoutDecision): DailyWorkoutReport = access {
