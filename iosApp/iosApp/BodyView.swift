@@ -47,11 +47,14 @@ struct DisplaySettingsView: View {
 struct SettingsController: UIViewControllerRepresentable {
     let account: () -> Void
     let onFileAction: (SettingsFileAction) -> Void
+    let openInformation: () -> Void
+    let openSoma: (() -> Void)?
 
     func makeUIViewController(context: Context) -> UIViewController {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         return IosDisplaySettingsKt.makeDisplaySettingsViewController(
-            account: account, version: version ?? "확인할 수 없음", onFileAction: onFileAction
+            account: account, version: version ?? "확인할 수 없음", onFileAction: onFileAction,
+            openInformation: openInformation, openSoma: openSoma
         )
     }
 

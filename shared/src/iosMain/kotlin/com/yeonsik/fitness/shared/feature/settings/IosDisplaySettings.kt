@@ -57,7 +57,8 @@ internal fun IosFitnessTheme(content: @Composable () -> Unit) {
 }
 
 fun makeDisplaySettingsViewController(
-    account: () -> Unit, version: String, onFileAction: (SettingsFileAction) -> Unit
+    account: () -> Unit, version: String, onFileAction: (SettingsFileAction) -> Unit,
+    openInformation: () -> Unit, openSoma: (() -> Unit)?
 ): UIViewController = ComposeUIViewController {
     IosFitnessTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -76,11 +77,15 @@ fun makeDisplaySettingsViewController(
                 DisplaySettings(IosDisplaySettings.unit, IosDisplaySettings.theme.id,
                     IosDisplaySettings::selectUnit, IosDisplaySettings::selectTheme)
                 Text("데이터 관리", style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(openInformation, Modifier.fillMaxWidth()) { Text("활동 정보 검토함") }
                 SettingsFileGroups(
                     backupDetail = "iPhone 백업에는 운동·루틴·유산소 경로, 체중·키, 목표와 수분·준비도가 포함됩니다. Android 로컬 백업은 운동 전송 가져오기에서 열 수 있습니다.",
                     onAction = onFileAction
                 )
                 Text("계정 및 앱 정보", style = MaterialTheme.typography.titleMedium)
+                if (openSoma != null) {
+                    OutlinedButton(openSoma, Modifier.fillMaxWidth()) { Text("SOMA 계정 (개발 환경)") }
+                }
                 SettingsAppInformation("TERON", version, includeMeals = false)
             }
         }

@@ -23,6 +23,8 @@ struct SettingsFiles: View {
     let openImport: () -> Void
     @EnvironmentObject private var store: WorkoutStore
     @State private var restore = false
+    @State private var information = false
+    @State private var soma = false
     @State private var fleek = false
     @State private var preparing = false
     @State private var confirming = false
@@ -34,12 +36,15 @@ struct SettingsFiles: View {
     @State private var csv = false
 
     var body: some View {
-        SettingsController(account: account, onFileAction: select)
+        SettingsController(account: account, onFileAction: select, openInformation: { information = true },
+            openSoma: SomaDevelopment.enabled ? { soma = true } : nil)
             .disabled(preparing || confirming || exporting)
             .overlay {
                 if preparing { ProgressView("파일 준비 중").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) }
             }
             .navigationDestination(isPresented: $restore) { WorkoutImportView(mode: .restore) }
+            .navigationDestination(isPresented: $information) { InformationInboxView() }
+            .navigationDestination(isPresented: $soma) { SomaDevelopmentView() }
             .navigationDestination(isPresented: $fleek) { WorkoutImportView(mode: .fleek) }
             .alert("파일 내보내기", isPresented: $confirming) {
                 Button("취소", role: .cancel) { document = nil }
