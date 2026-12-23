@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yeonsik.fitnessapp.BuildConfig
 import com.yeonsik.fitnessapp.config.SupabaseConfig
 import com.yeonsik.fitnessapp.core.ui.AppCard
 import com.yeonsik.fitnessapp.core.ui.AppButton
@@ -107,28 +106,6 @@ internal fun semanticStatusForSync(label: String): FitnessSemanticStatus =
         UiState.VALIDATION_ERROR,
         UiState.DESTRUCTIVE_CONFIRMATION -> FitnessSemanticStatus.UNKNOWN
     }
-
-@Composable
-internal fun SettingsPrivacyCard() {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("개인정보·보안", style = MaterialTheme.typography.titleMedium)
-        SettingsSupportingText("내 계정의 기록을 관리합니다. 동기화는 직접 실행할 수 있습니다.")
-        SettingsSupportingText("비밀번호는 입력 중에도 가려서 표시합니다.")
-    }
-}
-
-@Composable
-internal fun SettingsAppInfoCard() {
-    Column(
-        Modifier.padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text("앱 정보", style = MaterialTheme.typography.titleMedium)
-        Text("FitnessApp", style = MaterialTheme.typography.bodyMedium)
-        SettingsSupportingText("버전 · " + BuildConfig.VERSION_NAME)
-        SettingsSupportingText("운동·체중·식단 기록을 로컬 우선으로 관리하는 앱입니다.")
-    }
-}
 
 @Composable
 internal fun SettingsSupportingText(text: String) {

@@ -1,5 +1,7 @@
 package com.yeonsik.fitnessapp.backup;
 
+import com.yeonsik.fitness.shared.feature.settings.SettingsRecordsCsv;
+
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -252,21 +254,7 @@ public final class LocalDataBackupService {
         BackupDatabaseStorage database = this.database;
         outputStream.write(UTF8_BOM);
         try (Writer writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8)) {
-            writeCsvHeader(
-                    writer,
-                    "\uAE30\uB85D \uC720\uD615",
-                    "\uB0A0\uC9DC",
-                    "\uC774\uB984",
-                    "\uBD84\uB958",
-                    "\uC9C0\uC18D \uC2DC\uAC04(\uCD08)",
-                    "\uC6B4\uB3D9\uB7C9(kg)",
-                    "\uCCB4\uC911(kg)",
-                    "\uCE7C\uB85C\uB9AC(kcal)",
-                    "\uB2E8\uBC31\uC9C8(g)",
-                    "\uD0C4\uC218\uD654\uBB3C(g)",
-                    "\uC9C0\uBC29(g)",
-                    "\uD3C9\uADE0 \uC2EC\uBC15\uC218"
-            );
+            writer.write(SettingsRecordsCsv.INSTANCE.getHeader());
             writeWorkoutSummaryRows(database, writer);
             writeMealSummaryRows(database, writer);
             writeWeightSummaryRows(database, writer);
@@ -1066,10 +1054,6 @@ public final class LocalDataBackupService {
         return payload;
     }
 
-    private static void writeCsvHeader(Writer writer, String... headers) throws IOException {
-        writeCsvRow(writer, (Object[]) headers);
-    }
-
     private static void writeCsvRow(Writer writer, Object... fields) throws IOException {
         for (int i = 0; i < fields.length; i++) {
             if (i > 0) {
@@ -1082,33 +1066,7 @@ public final class LocalDataBackupService {
     }
 
     static String escapeCsv(Object field) {
-        if (field == null) {
-            return "";
-        }
-        String value = String.valueOf(field);
-        // Spreadsheet readers can evaluate quoted cells too. Keep genuine numeric columns numeric.
-        if (!(field instanceof Number)) {
-            int start = 0;
-            while (start < value.length()) {
-                char c = value.charAt(start);
-                if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)
-                        && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT) {
-                    break;
-                }
-                start++;
-            }
-            if (start < value.length() && "=+-@＝＋－＠".indexOf(value.charAt(start)) >= 0) {
-                value = "'" + value;
-            }
-        }
-        boolean needsQuotes = value.contains(",")
-                || value.contains("\"")
-                || value.contains("\r")
-                || value.contains("\n");
-        if (!needsQuotes) {
-            return value;
-        }
-        return "\"" + value.replace("\"", "\"\"") + "\"";
+        return field == null ? "" : SettingsRecordsCsv.INSTANCE.field(String.valueOf(field), field instanceof Number);
     }
 
     private static Long nullableLong(Cursor cursor, int index) {

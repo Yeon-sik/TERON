@@ -28,6 +28,9 @@ import com.yeonsik.fitnessapp.core.ui.*
 import com.yeonsik.fitnessapp.data.*
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitness.shared.feature.settings.DisplaySettings
+import com.yeonsik.fitness.shared.feature.settings.SettingsAppInformation
+import com.yeonsik.fitness.shared.feature.settings.SettingsFileAction
+import com.yeonsik.fitness.shared.feature.settings.SettingsFileGroups
 import com.yeonsik.fitness.shared.feature.cardio.model.*
 import com.yeonsik.fitnessapp.feature.cardio.ui.*
 import com.yeonsik.fitnessapp.feature.development.ui.*
@@ -65,10 +68,6 @@ internal fun SettingsScreen(state: SettingsUiState, actions: SettingsScreenActio
     var advancedConnectionsVisible by rememberSaveable {
         mutableStateOf(!state.sharedConfig.isConnectionConfigured)
     }
-    var backupExpanded by rememberSaveable { mutableStateOf(false) }
-    var importExpanded by rememberSaveable { mutableStateOf(false) }
-    var exportExpanded by rememberSaveable { mutableStateOf(false) }
-    var informationExpanded by rememberSaveable { mutableStateOf(false) }
     val accountControlsEnabled = !state.isAccountOperationInProgress && !state.isManualSyncing
     AppHeader("설정", "계정과 기록 관리")
     SettingsStatusCard(
@@ -92,35 +91,15 @@ internal fun SettingsScreen(state: SettingsUiState, actions: SettingsScreenActio
             com.yeonsik.fitnessapp.integration.healthtrace.HealthHandoffActivity::class.java)
             .putExtra("theme", state.themeMode))
     }, modifier = Modifier.fillMaxWidth()) { Text("이전 건강 자료 내보내기") }
-    SettingsExpandableGroup(
-        title = "백업 및 복원",
-        summary = "기록을 파일로 보관하거나 복구",
-        expanded = backupExpanded,
-        onExpandedChange = { backupExpanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        SettingsAction("로컬 백업", actions::createLocalBackup)
-        SettingsAction("백업 복원", actions::restoreLocalBackup)
-    }
-    SettingsExpandableGroup(
-        title = "다른 앱 기록 가져오기",
-        summary = "FLEEK · 운동 전송 파일",
-        expanded = importExpanded,
-        onExpandedChange = { importExpanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        SettingsAction("FLEEK 가져오기", actions::openFleekDataImport, enabled = !state.isDataImporting)
-        SettingsAction("운동 전송 가져오기", actions::openWorkoutTransferImport, enabled = !state.isDataTransferInProgress)
-    }
-    SettingsExpandableGroup(
-        title = "파일 내보내기",
-        summary = "운동 전송 · CSV",
-        expanded = exportExpanded,
-        onExpandedChange = { exportExpanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        SettingsAction("운동 전송 내보내기", actions::exportWorkoutTransfer, enabled = !state.isDataTransferInProgress)
-        SettingsAction("CSV 내보내기", actions::exportRecordsCsv)
+    SettingsFileGroups(state.isDataImporting, state.isDataTransferInProgress) { action ->
+        when (action) {
+            SettingsFileAction.BACKUP -> actions.createLocalBackup()
+            SettingsFileAction.RESTORE -> actions.restoreLocalBackup()
+            SettingsFileAction.FLEEK -> actions.openFleekDataImport()
+            SettingsFileAction.IMPORT -> actions.openWorkoutTransferImport()
+            SettingsFileAction.TRANSFER -> actions.exportWorkoutTransfer()
+            SettingsFileAction.CSV -> actions.exportRecordsCsv()
+        }
     }
     if (state.isDataImporting && state.dataImportDetail.isNotBlank()) {
         Text("가져오기 상태 · " + state.dataImportDetail, style = MaterialTheme.typography.bodyMedium)
@@ -137,16 +116,7 @@ internal fun SettingsScreen(state: SettingsUiState, actions: SettingsScreenActio
                 .putExtra("theme", state.themeMode))
         }, modifier = Modifier.fillMaxWidth().testTag("settings-soma-account")) { Text("SOMA 계정 (개발 환경)") }
     }
-    SettingsExpandableGroup(
-        title = "개인정보 및 앱 정보",
-        summary = "기록 보관 안내 · 버전",
-        expanded = informationExpanded,
-        onExpandedChange = { informationExpanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        SettingsPrivacyCard()
-        SettingsAppInfoCard()
-    }
+    SettingsAppInformation("FitnessApp", BuildConfig.VERSION_NAME, includeMeals = true)
     AppOutlinedButton(
         onClick = { advancedConnectionsVisible = !advancedConnectionsVisible },
         Modifier.fillMaxWidth()

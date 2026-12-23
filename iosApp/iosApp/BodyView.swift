@@ -35,12 +35,24 @@ struct BodyView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
-struct DisplaySettingsView: UIViewControllerRepresentable {
+struct DisplaySettingsView: View {
     let account: () -> Void
     let openImport: () -> Void
 
+    var body: some View {
+        SettingsFiles(account: account, openImport: openImport)
+    }
+}
+
+struct SettingsController: UIViewControllerRepresentable {
+    let account: () -> Void
+    let onFileAction: (SettingsFileAction) -> Void
+
     func makeUIViewController(context: Context) -> UIViewController {
-        IosDisplaySettingsKt.makeDisplaySettingsViewController(account: account, openImport: openImport)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return IosDisplaySettingsKt.makeDisplaySettingsViewController(
+            account: account, version: version ?? "확인할 수 없음", onFileAction: onFileAction
+        )
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

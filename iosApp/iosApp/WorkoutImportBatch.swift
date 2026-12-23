@@ -8,10 +8,12 @@ struct WorkoutImportCount {
     var notes = 0
     var enrichedStrength = 0
     var enrichedCardio = 0
+    var tombstones = 0
     var cardioChanged: Bool { cardio + enrichedCardio > 0 }
-    var changed: Bool { workouts + routines + notes + enrichedStrength > 0 || cardioChanged }
+    var changed: Bool { workouts + routines + notes + enrichedStrength + tombstones > 0 || cardioChanged }
     var description: String {
         "근력 \(workouts)건 · 근력 보완 \(enrichedStrength)건 · 유산소 \(cardio)건 · 유산소 보완 \(enrichedCardio)건 · 루틴 \(routines)개 · 설정 메모 \(notes)개 · 중복 \(duplicates)건"
+            + (tombstones == 0 ? "" : " · 재가져오기 방지 \(tombstones)건")
     }
 }
 
@@ -20,6 +22,10 @@ struct WorkoutImportBatch: Sendable {
     var workouts: [LoggedWorkout] = []
     var cardio: [ImportedCardioWorkout] = []
     var setupNotes: [String: String] = [:]
+    var bodyPayload: String?
+    var developmentPayload: String?
+    var isLocalBackup = false
+    var removedIDs = Set<UUID>()
 
     func validated() throws -> Self {
         func unique(_ ids: [UUID]) throws {
@@ -30,7 +36,8 @@ struct WorkoutImportBatch: Sendable {
         try unique(routines.flatMap { $0.exercises.map(\.id) })
         try unique(workouts.flatMap { $0.exercises.map(\.id) })
         try unique(workouts.flatMap { $0.exercises.flatMap { $0.sets.map(\.id) } })
-        guard !workouts.isEmpty || !routines.isEmpty || !cardio.isEmpty || !setupNotes.isEmpty else {
+        guard !workouts.isEmpty || !routines.isEmpty || !cardio.isEmpty || !setupNotes.isEmpty ||
+              bodyPayload != nil || developmentPayload != nil else {
             throw WorkoutImportError("파일에 가져올 운동 기록이나 루틴이 없습니다.")
         }
         return self
@@ -47,6 +54,12 @@ struct WorkoutImportBatch: Sendable {
         var result = WorkoutImportCount()
         let localCardio = data.importedCardio ?? []
         let strength = data.history + [data.inProgress].compactMap { $0 }
+        let protectedIDs = Set(strength.map(\.id) + localCardio.map(\.id))
+        let tombstones = removedIDs.subtracting(protectedIDs).subtracting(data.removedImportedWorkouts ?? [])
+        if !tombstones.isEmpty {
+            data.removedImportedWorkouts = (data.removedImportedWorkouts ?? []).union(tombstones)
+            result.tombstones = tombstones.count
+        }
         guard Set(workouts.map(\.id)).isDisjoint(with: localCardio.map(\.id)),
               Set(cardio.map(\.id)).isDisjoint(with: strength.map(\.id)) else {
             throw WorkoutImportError("같은 운동 ID가 근력과 유산소 두 유형으로 들어왔습니다.")
@@ -54,6 +67,7 @@ struct WorkoutImportBatch: Sendable {
         let localRoutines = Dictionary(grouping: data.routines, by: \.id)
         for routine in routines {
             if let existing = localRoutines[routine.id]?.first {
+                if isLocalBackup { result.duplicates += 1; continue }
                 guard existing.importedID == routine.importedID else { throw WorkoutImportError("기존 루틴과 가져올 루틴의 ID가 충돌합니다.") }
                 result.duplicates += 1
             } else { data.routines.append(routine); result.routines += 1 }
@@ -64,6 +78,10 @@ struct WorkoutImportBatch: Sendable {
         for workout in workouts {
             if data.removedImportedWorkouts?.contains(workout.id) == true { result.duplicates += 1; continue }
             if let record = local[workout.id]?.first {
+                if isLocalBackup || (record.importSource == nil && workout.importSource?.app == "teron.ios") {
+                    result.duplicates += 1
+                    continue
+                }
                 guard let previous = record.importSource, let source = workout.importSource,
                       previous.owner == source.owner, previous.recordID == source.recordID,
                       previous.app == source.app ||
@@ -88,6 +106,7 @@ struct WorkoutImportBatch: Sendable {
         for entry in cardio {
             if data.removedImportedWorkouts?.contains(entry.id) == true { result.duplicates += 1; continue }
             if let index = imported[entry.id]?.first, let original = data.importedCardio?[index] {
+                if isLocalBackup { result.duplicates += 1; continue }
                 if let updated = try original.enrich(with: entry) {
                     data.importedCardio?[index] = updated
                     result.enrichedCardio += 1
@@ -142,26 +161,41 @@ private extension LoggedWorkout {
 }
 
 extension WorkoutStore {
+    // A local backup keeps the iPhone's UUIDs. Never replace existing native cardio with an import receipt.
+    func preparedForImport(_ batch: WorkoutImportBatch) throws -> WorkoutImportBatch {
+        guard cardio.ready, !cardio.working else { throw WorkoutError.dataUnavailable }
+        var result = batch
+        let local = Set((cardio.records.history + [cardio.records.active].compactMap { $0 }).map(\.id))
+        result.cardio.removeAll { local.contains($0.id) && (batch.isLocalBackup || $0.sourceApp == "teron.ios") }
+        result.removedIDs.subtract(local)
+        return result
+    }
+
     func preview(_ batch: WorkoutImportBatch) throws -> WorkoutImportCount {
+        let prepared = try preparedForImport(batch)
         guard var candidate = data, !isWorking else { throw WorkoutError.dataUnavailable }
         let imported = Set((candidate.importedCardio ?? []).map(\.id))
         let nativeCardio = Set((cardio.records.history + [cardio.records.active].compactMap { $0 }).map(\.id)).subtracting(imported)
-        guard nativeCardio.isDisjoint(with: batch.cardio.map(\.id) + batch.workouts.map(\.id)) else {
+        guard nativeCardio.isDisjoint(with: prepared.cardio.map(\.id) + prepared.workouts.map(\.id)) else {
             throw WorkoutImportError("가져올 운동 ID가 iPhone에서 기록한 유산소 운동과 겹칩니다.")
         }
-        return try batch.merge(into: &candidate, cardioCanStart: cardio.canStartStrength)
+        var preview = try prepared.merge(into: &candidate, cardioCanStart: cardio.canStartStrength)
+        preview.duplicates += batch.cardio.count - prepared.cardio.count
+        return preview
     }
 
     func importWorkouts(_ batch: WorkoutImportBatch) async throws -> WorkoutImportCount {
         let preview = try preview(batch)
         guard preview.changed else { return preview }
+        let prepared = try preparedForImport(batch)
         var imported = WorkoutImportCount()
         try await change(afterSave: { candidate in
             if imported.cardioChanged {
                 await self.cardio.load(imported: candidate.importedCardio ?? [], removed: candidate.removedImportedWorkouts ?? [])
             }
         }) { candidate in
-            imported = try batch.merge(into: &candidate, cardioCanStart: cardio.canStartStrength)
+            imported = try prepared.merge(into: &candidate, cardioCanStart: cardio.canStartStrength)
+            imported.duplicates += batch.cardio.count - prepared.cardio.count
         }
         return imported
     }
