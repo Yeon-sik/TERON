@@ -194,19 +194,14 @@ struct RecordInsightsView: View {
                     ExerciseStatistics(workouts: workouts, period: current, unit: unit)
                 }
                 card("일별 운동 시간 · 분") {
-                    Chart(current.days, id: \.day) { row in
-                        BarMark(x: .value("날짜", row.day), y: .value("분", row.minutes)).foregroundStyle(Color.fitnessAction)
-                    }.chartXAxis(.hidden).frame(height: 145)
+                    RecordChart(values: StatisticsChartProjection.shared.daily(period: current, weight: false, unit: unit),
+                                symbol: "분", bars: true)
                     endpoints(current)
                 }
                 if now.averageKg != nil {
                     card("체중 추이 · " + unit.symbol()) {
-                        Chart(current.days, id: \.day) { row in
-                            if let kg = row.kg {
-                                LineMark(x: .value("날짜", row.day), y: .value("체중", unit.fromKg(kilograms: kg.doubleValue)))
-                                PointMark(x: .value("날짜", row.day), y: .value("체중", unit.fromKg(kilograms: kg.doubleValue)))
-                            }
-                        }.chartXAxis(.hidden).frame(height: 145)
+                        RecordChart(values: StatisticsChartProjection.shared.daily(period: current, weight: true, unit: unit),
+                                    symbol: unit.symbol())
                         endpoints(current)
                     }
                 }
@@ -226,16 +221,12 @@ struct RecordInsightsView: View {
 
     @ViewBuilder private func weeklyCharts(_ period: RecordPeriod) -> some View {
         card("주별 운동 볼륨 · " + unit.symbol()) {
-            Chart(period.weeks, id: \.start) { week in
-                BarMark(x: .value("시작일", String(week.start.suffix(5))), y: .value("볼륨", unit.fromKg(kilograms: week.volumeKg)))
-                    .foregroundStyle(Color.fitnessAction)
-            }.frame(height: 155)
+            RecordChart(values: StatisticsChartProjection.shared.weekly(period: period, volume: true, unit: unit),
+                        symbol: unit.symbol(), bars: true)
         }
         card("주별 운동 횟수") {
-            Chart(period.weeks, id: \.start) { week in
-                BarMark(x: .value("시작일", String(week.start.suffix(5))), y: .value("횟수", Int(week.sessions)))
-                    .foregroundStyle(Color.fitnessAction)
-            }.frame(height: 155)
+            RecordChart(values: StatisticsChartProjection.shared.weekly(period: period, volume: false, unit: unit),
+                        symbol: "회", bars: true)
             Text("월요일부터 일요일까지 집계하며 선택 기간에 포함된 날짜만 표시합니다.")
                 .font(.subheadline).foregroundStyle(Color.fitnessMuted)
         }
@@ -280,13 +271,8 @@ private struct ExerciseStatistics: View {
             ForEach(data, id: \.performanceKey) { trend in
                 VStack(alignment: .leading, spacing: 6) {
                     LabeledContent(trend.exerciseName, value: trend.metricLabel + " · " + unit.symbol())
-                    Chart(trend.points, id: \.label) { point in
-                        if let kg = point.value?.doubleValue {
-                            let value = unit.fromKg(kilograms: kg)
-                            LineMark(x: .value("날짜", point.label), y: .value("기록", value))
-                            PointMark(x: .value("날짜", point.label), y: .value("기록", value))
-                        }
-                    }.chartXAxis(.hidden).frame(height: 116)
+                    RecordChart(values: StatisticsChartProjection.shared.entries(points: trend.points,
+                        startDate: period.start, endDate: period.end, weekly: false, massUnit: unit), symbol: unit.symbol())
                     if let first = trend.points.first, let last = trend.points.last {
                         HStack {
                             Text(first.label)
@@ -301,5 +287,97 @@ private struct ExerciseStatistics: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color.fitnessSurface, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// Numeric x positions keep real time gaps, even for sparse exercise samples.
+private struct RecordChart: View {
+    private struct Row: Identifiable {
+        let id: String
+        let x: Double
+        let value: Double?
+        let segment: Int
+    }
+
+    private let rows: [Row]
+    let symbol: String
+    let bars: Bool
+    @State private var selection: String?
+    @State private var expanded = false
+
+    init(values: [StatisticsChartEntry], symbol: String, bars: Bool = false) {
+        var segment = 0
+        rows = values.compactMap { entry in
+            guard let x = entry.fraction?.doubleValue else { return nil }
+            if !entry.connectsToPrevious { segment += 1 }
+            return Row(id: entry.label, x: x, value: entry.value?.doubleValue, segment: segment)
+        }
+        self.symbol = symbol
+        self.bars = bars
+    }
+
+    private func value(_ row: Row) -> String {
+        row.value.map { number($0) + " " + symbol } ?? "미기록"
+    }
+
+    private func toggle(_ row: Row) {
+        selection = row.id == selection ? nil : row.id
+    }
+
+    private var plot: some View {
+        Chart(rows) { row in
+            if let y = row.value {
+                if bars {
+                    BarMark(x: .value("날짜", row.x), y: .value(symbol, y))
+                        .foregroundStyle(Color.fitnessAction)
+                } else {
+                    LineMark(x: .value("날짜", row.x), y: .value(symbol, y),
+                             series: .value("연속 측정", row.segment)).foregroundStyle(Color.fitnessAction)
+                    PointMark(x: .value("날짜", row.x), y: .value(symbol, y)).foregroundStyle(Color.fitnessAction)
+                }
+            }
+            if selection == row.id {
+                RuleMark(x: .value("선택", row.x)).foregroundStyle(Color.secondary)
+            }
+        }
+        .chartXScale(domain: 0.0...1.0)
+        .chartXAxis(.hidden)
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { tap in
+                        let plotArea = geometry[proxy.plotAreaFrame]
+                        guard plotArea.contains(tap.location),
+                              let x: Double = proxy.value(atX: tap.location.x - plotArea.minX),
+                              let nearest = rows.min(by: { abs($0.x - x) < abs($1.x - x) }) else { return }
+                        toggle(nearest)
+                    })
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(height: 145)
+    }
+
+    var body: some View {
+        if rows.contains(where: { $0.value != nil }) {
+            plot
+            if let row = rows.first(where: { $0.id == selection }) {
+                Button { selection = nil } label: {
+                    LabeledContent(row.id, value: value(row))
+                }.accessibilityHint("선택 해제")
+            }
+            DisclosureGroup("날짜별 수치", isExpanded: $expanded) {
+                ForEach(rows) { row in
+                    Button { toggle(row) } label: {
+                        LabeledContent(row.id, value: value(row))
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == row.id ? .isSelected : [])
+                }
+            }
+        } else {
+            Text("이 기간에 기록이 없습니다.").foregroundStyle(Color.fitnessMuted)
+        }
     }
 }
