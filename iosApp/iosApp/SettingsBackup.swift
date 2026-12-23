@@ -9,14 +9,16 @@ struct SettingsBackup: Codable, Sendable {
     let workouts: WorkoutData
     let body: String
     let development: String
+    let information: InformationLedger?
 
-    init(workouts: WorkoutData, body: String, development: String, now: Date = Date()) {
+    init(workouts: WorkoutData, body: String, development: String, information: InformationLedger, now: Date = Date()) {
         format = "teron.ios-local-backup"
-        version = 1
+        version = 2
         exportedAt = now
         self.workouts = workouts
         self.body = body
         self.development = development
+        self.information = information
     }
 
     func encoded() throws -> Data {
@@ -29,9 +31,11 @@ struct SettingsBackup: Codable, Sendable {
     }
 
     func batch() throws -> WorkoutImportBatch {
-        guard format == "teron.ios-local-backup", version == 1, workouts.schemaVersion == WorkoutData.currentVersion else {
+        guard format == "teron.ios-local-backup", workouts.schemaVersion == WorkoutData.currentVersion,
+              (version == 1 && information == nil) || (version == 2 && information != nil) else {
             throw WorkoutImportError("지원하는 TERON iPhone 백업이 아닙니다. Android 파일은 운동 전송 가져오기에서 선택하세요.")
         }
+        try information?.validate()
         let strength = workouts.history + [workouts.inProgress].compactMap { $0 }
         let cardio = workouts.importedCardio ?? []
         let removed = workouts.removedImportedWorkouts ?? []
@@ -82,7 +86,7 @@ struct SettingsBackup: Codable, Sendable {
         }
         return try WorkoutImportBatch(routines: workouts.routines, workouts: strength, cardio: cardio,
             setupNotes: workouts.savedSetupNotes ?? [:], bodyPayload: body, developmentPayload: development,
-            isLocalBackup: true, removedIDs: removed).validated()
+            isLocalBackup: true, removedIDs: removed, information: information).validated()
     }
 
     private func validDate(_ date: Date?) -> Bool {

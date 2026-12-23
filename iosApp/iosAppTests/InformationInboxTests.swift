@@ -48,6 +48,113 @@ final class InformationInboxTests: XCTestCase {
         XCTAssertTrue(exported.contains("12345678901234567890.1200"))
     }
 
+    func testOnlyConfirmedLineagesSurviveBackupAndBlockReplayOnAnotherPhone() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = InformationInbox(file: dir.appendingPathComponent("source.json"))
+        _ = try await source.insert(original, ownerReviewed: true)
+        let parent = try InformationItem(original)
+        let correction = try ActivityInformation.shared.draft(newId: UUID().uuidString.lowercased(), original: parent.source)
+        _ = try await source.insert(correction, ownerReviewed: true, parent: parent.id)
+        try await source.saveDraft("private-draft", parent: parent.id)
+        let corrected = try InformationItem(correction)
+        let weight = try InformationMapping(kind: "weight", values: [
+            "date": "2020-05-15", "weight_kg": "73.125", "memo": "private-memo"
+        ])
+        let (receipt, _) = try await source.prepare(selected: corrected, mapping: weight, confirmed: true)
+        do {
+            _ = try await source.backup()
+            XCTFail("A pending owner write cannot be silently omitted or marked as applied.")
+        } catch {}
+        try await source.finish(receipt, saved: true)
+        let ledger = try await source.backup()
+        XCTAssertEqual(ledger.tokens.count, 1)
+        let archive = SettingsBackup(workouts: WorkoutData(), body: "{}", development: "{}", information: ledger)
+        let bytes = try archive.encoded()
+        let text = String(decoding: bytes, as: UTF8.self)
+        for secret in [parent.id, corrected.id, receipt.nativeID.uuidString, corrected.fingerprint, "테스트 관찰",
+                       "private-draft", "private-memo", "weight_kg", "73.125", "2020-05-15"] {
+            XCTAssertFalse(text.contains(secret))
+        }
+        let parsed = try JSONDecoder().decode(SettingsBackup.self, from: bytes).batch()
+        let incoming = try XCTUnwrap(parsed.information)
+        let url = dir.appendingPathComponent("phone.json")
+        let target = InformationInbox(file: url)
+        let additions = try await target.additions(incoming)
+        XCTAssertEqual(additions.count, 1)
+        do {
+            try await target.restore(incoming, expected: additions, ownerConfirmed: false)
+            XCTFail("A preview or missing owner confirmation must not write.")
+        } catch {}
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        try await target.restore(incoming, expected: additions, ownerConfirmed: true)
+        let reopened = InformationInbox(file: url)
+        let previous = try await reopened.load()
+        XCTAssertTrue(previous.records.isEmpty)
+        XCTAssertNil(previous.draft)
+        let remaining = try await reopened.additions(incoming)
+        XCTAssertTrue(remaining.isEmpty)
+        do {
+            try await reopened.restore(incoming, expected: additions, ownerConfirmed: true)
+            XCTFail("A stale preview must fail without changing existing protection.")
+        } catch {}
+        try await reopened.restore(incoming, expected: remaining, ownerConfirmed: true)
+        let reexport = try await reopened.backup()
+        XCTAssertEqual(reexport, ledger)
+        _ = try await reopened.insert(original, ownerReviewed: true)
+        _ = try await reopened.insert(correction, ownerReviewed: true, parent: parent.id)
+        let workout = try InformationMapping(kind: "workout", values: [
+            "date": "2020-05-15", "activity_name": "운동", "mode": "timed", "start_time": "11:00",
+            "duration_seconds": "600"
+        ])
+        let content = try await reopened.load()
+        for item in content.records {
+            XCTAssertTrue(content.restoredApproval(for: item))
+            for mapping in [weight, workout] {
+                do {
+                    _ = try await reopened.prepare(selected: item, mapping: mapping, confirmed: true)
+                    XCTFail("Restored lineage must block both kinds even after native deletion.")
+                } catch {}
+            }
+        }
+        // A local full receipt wins over an incoming token and cannot be replaced by a merge.
+        let more = InformationLedger(Set(ledger.tokens + [InformationLedger.token(root: "another")]))
+        let missing = try await source.additions(more)
+        XCTAssertEqual(missing.count, 1)
+        try await source.restore(more, expected: missing, ownerConfirmed: true)
+        let kept = try await source.load()
+        XCTAssertEqual(kept.draft, "private-draft")
+        XCTAssertEqual(kept.records.first?.receipt?.fingerprint, receipt.fingerprint)
+        XCTAssertNotNil(kept.records.first?.receipt?.appliedAt)
+        let combined = try await source.backup()
+        XCTAssertEqual(combined, more)
+    }
+
+    func testFailedApprovalCannotCreateBackupProtectionAndDamagedLocalLedgerIsNotOverwritten() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("inbox.json")
+        let inbox = InformationInbox(file: url)
+        _ = try await inbox.insert(original, ownerReviewed: true)
+        let item = try InformationItem(original)
+        let mapping = try InformationMapping(kind: "weight", values: ["date": "2020-05-15", "weight_kg": "70"])
+        let (receipt, _) = try await inbox.prepare(selected: item, mapping: mapping, confirmed: true)
+        try await inbox.finish(receipt, saved: false)
+        let empty = try await inbox.backup()
+        XCTAssertTrue(empty.tokens.isEmpty)
+        let token = InformationLedger.token(root: item.id)
+        let ledger = InformationLedger([token])
+        try await inbox.restore(ledger, expected: [token], ownerConfirmed: true)
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let damaged = Data(text.replacingOccurrences(of: token, with: "damaged").utf8)
+        try damaged.write(to: url, options: .atomic)
+        do {
+            try await inbox.restore(ledger, expected: [token], ownerConfirmed: true)
+            XCTFail("A damaged local journal must not be replaced.")
+        } catch {}
+        XCTAssertEqual(try Data(contentsOf: url), damaged)
+    }
+
     @MainActor
     func testInterruptedWorkoutCommitIsRecoverableAndCorrectionCannotDoubleCount() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

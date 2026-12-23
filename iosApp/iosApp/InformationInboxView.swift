@@ -82,13 +82,55 @@ struct InformationReceipt: Codable, Equatable, Sendable {
     }
 }
 
+/// Only domain-separated lineage tokens leave the inbox. The checksum detects damage,
+/// not authorship. Restoration still requires the user's confirmation of file ownership.
+struct InformationLedger: Codable, Equatable, Sendable {
+    let owner: String
+    let tokens: [String]
+    private let checksum: String
+
+    private static func digest(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func token(root: String) -> String {
+        digest("teron.ios-local.reviewed-lineage.v1|\(root)")
+    }
+
+    init(_ entries: Set<String>) {
+        owner = "ios-local"
+        tokens = entries.sorted()
+        checksum = Self.digest("teron.ios-local.reviewed-ledger.v1|" + tokens.joined(separator: "|"))
+    }
+
+    func validate() throws {
+        guard owner == "ios-local", tokens.allSatisfy({ token in
+            token.utf8.count == 64 && token.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+        }), self == InformationLedger(Set(tokens)) else {
+            throw InformationError("활동 검토함 중복 방지 정보의 소유자나 내용이 올바르지 않습니다.")
+        }
+    }
+}
+
 struct InformationFile: Codable, Sendable {
-    let version: Int
+    var version: Int
     let owner: String
     var records: [InformationItem]
     var draft: String?
     var draftParent: String?
+    var restored: InformationLedger?
     static var empty: Self { Self(version: 1, owner: "ios-local", records: []) }
+
+    func restoredApproval(for item: InformationItem) -> Bool {
+        guard let restored else { return false }
+        var cursor = item
+        for _ in 0..<64 {
+            guard let parent = cursor.parent else { return restored.tokens.contains(InformationLedger.token(root: cursor.id)) }
+            guard let next = records.first(where: { $0.id == parent }) else { return false }
+            cursor = next
+        }
+        return false
+    }
 }
 
 // Local receipt journal. A crash between owner-file and inbox writes leaves a visible,
@@ -112,10 +154,12 @@ actor InformationInbox {
         do { raw = try Data(contentsOf: path) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return .empty }
         let content = try JSONDecoder().decode(InformationFile.self, from: raw)
-        guard content.version == 1, content.owner == "ios-local",
+        guard (content.version == 1 && content.restored == nil) || (content.version == 2 && content.restored != nil),
+              content.owner == "ios-local",
               Set(content.records.map(\.id)).count == content.records.count else {
             throw InformationError("이 기기의 검토함 형식과 소유자를 확인해 주세요.")
         }
+        try content.restored?.validate()
         return content
     }
 
@@ -166,6 +210,60 @@ actor InformationInbox {
         try save(data)
     }
 
+    private func verifiedRoot(_ item: InformationItem, in items: [String: InformationItem]) throws -> String {
+        var cursor = item
+        var visited = Set<String>()
+        while true {
+            guard visited.insert(cursor.id).inserted, visited.count <= 64 else {
+                throw InformationError("정정 관계가 순환하거나 너무 깁니다.")
+            }
+            _ = try cursor.verified()
+            guard let parent = cursor.parent else { break }
+            guard let next = items[parent] else { throw InformationError("정정 대상 원문을 먼저 가져오세요.") }
+            cursor = next
+        }
+        return cursor.id
+    }
+
+    private func approvedTokens(in data: InformationFile) throws -> Set<String> {
+        var tokens = Set(data.restored?.tokens ?? [])
+        let items = Dictionary(uniqueKeysWithValues: data.records.map { ($0.id, $0) })
+        for item in data.records {
+            guard let receipt = item.receipt else { continue }
+            guard receipt.appliedAt != nil else {
+                throw InformationError("활동 검토함에서 중단된 반영을 먼저 확인한 후 다시 시도하세요.")
+            }
+            let root = try verifiedRoot(item, in: items)
+            var expected = InformationReceipt(item: item, root: root, mapping: receipt.mapping)
+            expected.appliedAt = receipt.appliedAt
+            guard expected == receipt, tokens.insert(InformationLedger.token(root: root)).inserted else {
+                throw InformationError("활동 검토함의 원문과 반영 내역을 확인해 주세요.")
+            }
+        }
+        return tokens
+    }
+
+    func backup() throws -> InformationLedger {
+        try InformationLedger(approvedTokens(in: load()))
+    }
+
+    func additions(_ incoming: InformationLedger) throws -> Set<String> {
+        try incoming.validate()
+        return try Set(incoming.tokens).subtracting(approvedTokens(in: load()))
+    }
+
+    func restore(_ incoming: InformationLedger, expected: Set<String>, ownerConfirmed: Bool) throws {
+        guard ownerConfirmed else { throw InformationError("본인의 iPhone 백업인지 확인해 주세요.") }
+        try incoming.validate()
+        var data = try load()
+        let additions = try Set(incoming.tokens).subtracting(approvedTokens(in: data))
+        guard additions == expected else { throw InformationError("검토함이 바뀌었습니다. 백업을 다시 선택하세요.") }
+        guard !additions.isEmpty else { return }
+        data.version = 2
+        data.restored = InformationLedger(additions.union(data.restored?.tokens ?? []))
+        try save(data)
+    }
+
     func prepare(selected: InformationItem, mapping: InformationMapping, confirmed: Bool) throws -> (InformationReceipt, Bool) {
         guard confirmed else { throw InformationError("실제 기록과 통계에 반영할 내용을 확인하세요.") }
         let checked = try InformationMapping(kind: mapping.kind, values: mapping.values)
@@ -179,20 +277,12 @@ actor InformationInbox {
             throw InformationError("보관한 자료는 검토 대기로 돌린 뒤 반영하세요.")
         }
         let item = data.records[index]
-        let items = Dictionary(uniqueKeysWithValues: data.records.map { ($0.id, $0) })
-        var cursor = item
-        var visited = Set<String>()
-        while true {
-            guard visited.insert(cursor.id).inserted, visited.count <= 64 else {
-                throw InformationError("정정 관계가 순환하거나 너무 깁니다.")
-            }
-            _ = try cursor.verified()
-            guard let parent = cursor.parent else { break }
-            guard let next = items[parent] else { throw InformationError("정정 대상 원문을 먼저 가져오세요.") }
-            cursor = next
+        let root = try verifiedRoot(item, in: Dictionary(uniqueKeysWithValues: data.records.map { ($0.id, $0) }))
+        guard data.restored?.tokens.contains(InformationLedger.token(root: root)) != true else {
+            throw InformationError("백업에 이미 반영된 원문 또는 정정 계열입니다. 실제 기록을 확인하세요.")
         }
-        let receipt = InformationReceipt(item: item, root: cursor.id, mapping: checked)
-        if let existing = data.records.compactMap(\.receipt).first(where: { $0.root == cursor.id }) {
+        let receipt = InformationReceipt(item: item, root: root, mapping: checked)
+        if let existing = data.records.compactMap(\.receipt).first(where: { $0.root == root }) {
             guard receipt == existing else {
                 throw InformationError("같은 원문 또는 정정 계열이 이미 반영되었거나 처리 중입니다. 실제 기록을 확인하세요.")
             }
@@ -305,7 +395,8 @@ enum InformationWriter {
                   data.importedCardio?.contains(where: { $0.id == row.id }) != true else {
                 throw InformationError("같은 ID의 기록이 있습니다.")
             }
-            data.history.insert(row, at: 0)
+            data.history.append(row)
+            data.sortWorkoutHistory()
         }
     }
 }
@@ -407,7 +498,7 @@ struct InformationInboxView: View {
     @ViewBuilder private var list: some View {
         Section {
             Text("이 iPhone의 활동·운동·체중 자료를 보관합니다. 검토 상태를 바꿔도 실제 기록과 통계에는 반영되지 않습니다.")
-            Text("결제·상품·수면·복용은 각 소유 앱에서 관리하세요. 이 기기 검토함과 반영 내역은 백업 및 동기화 대상에서 제외됩니다.")
+            Text("결제·상품·수면·복용은 각 소유 앱에서 관리하세요. iPhone 백업에는 검토함에서 반영을 마친 자료의 중복 방지 식별자만 포함됩니다. 원문·초안·반영 양식은 이 기기에만 남습니다.")
                 .font(.footnote).foregroundStyle(.secondary)
             Button("새 활동 기록") {
                 run {
@@ -500,6 +591,8 @@ struct InformationInboxView: View {
                         confirmApply = true
                     }.disabled(item.status == .archived)
                 }
+            } else if snapshot.restoredApproval(for: item) {
+                Text("iPhone 백업에서 반영 이력을 복원했습니다. 이 원문과 정정 자료는 다시 반영할 수 없습니다.")
             } else if item.status == .archived {
                 Text("보관한 자료는 검토 대기로 돌린 뒤 반영하세요.")
             } else {

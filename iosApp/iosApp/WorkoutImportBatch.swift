@@ -26,6 +26,7 @@ struct WorkoutImportBatch: Sendable {
     var developmentPayload: String?
     var isLocalBackup = false
     var removedIDs = Set<UUID>()
+    var information: InformationLedger?
 
     func validated() throws -> Self {
         func unique(_ ids: [UUID]) throws {
