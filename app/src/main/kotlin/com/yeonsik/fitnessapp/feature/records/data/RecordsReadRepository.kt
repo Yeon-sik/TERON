@@ -12,6 +12,7 @@ import com.yeonsik.fitness.shared.feature.records.model.RecordsWorkoutSummary
 import com.yeonsik.fitness.shared.feature.workout.api.WorkoutReadApi
 import java.time.LocalDate
 import java.time.YearMonth
+import com.yeonsik.fitness.shared.feature.records.model.RecordPresentation
 
 /** Composes the Records read model from the owning feature read ports. */
 class RecordsReadRepository(
@@ -29,10 +30,9 @@ class RecordsReadRepository(
         val currentDay = LocalDate.parse(today.trim())
         val first = month.atDay(1)
         val last = month.atEndOfMonth()
-        val calendarStart = first.minusDays((first.dayOfWeek.value - 1).toLong())
-        val calendarEnd = calendarStart.plusDays(CALENDAR_CELL_COUNT - 1L)
-        val calendarStartText = calendarStart.toString()
-        val calendarEndText = calendarEnd.toString()
+        val dates = RecordPresentation.calendarDays(first.toString())
+        val calendarStartText = dates.first()
+        val calendarEndText = dates.last()
 
         val sessions = workouts.completedSessionSummaries(
             scope, calendarStartText, calendarEndText
@@ -45,8 +45,7 @@ class RecordsReadRepository(
             .groupBy { it.date }
         val mealsByDate = meals.mealSummaries(scope, calendarStartText, calendarEndText)
             .groupBy { it.date }
-        val dayDetailsByDate = (0 until CALENDAR_CELL_COUNT).associate { offset ->
-            val date = calendarStart.plusDays(offset.toLong()).toString()
+        val dayDetailsByDate = dates.associate { date ->
             date to RecordsDayDetail(
                 date = date,
                 workouts = workoutsByDate[date].orEmpty().map { session ->
@@ -66,8 +65,7 @@ class RecordsReadRepository(
                 meals = mealsByDate[date].orEmpty()
             )
         }
-        val calendarDays = (0 until CALENDAR_CELL_COUNT).map { offset ->
-            val date = calendarStart.plusDays(offset.toLong()).toString()
+        val calendarDays = dates.map { date ->
             val detail = dayDetailsByDate.getValue(date)
             RecordsCalendarDay(
                 date = date,
@@ -99,6 +97,6 @@ class RecordsReadRepository(
     }
 
     private companion object {
-        const val CALENDAR_CELL_COUNT = 42
+        const val CALENDAR_CELL_COUNT = RecordPresentation.calendarCellCount
     }
 }
