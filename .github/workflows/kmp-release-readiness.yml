@@ -56,6 +56,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Check shared module boundaries and Xcode target membership
+        run: node --test scripts/tests/platform-boundaries.test.mjs
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:

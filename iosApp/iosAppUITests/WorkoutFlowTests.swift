@@ -27,6 +27,31 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
 
+    @MainActor
+    func testDevelopmentSettingsPersistAndCancelKeepsTarget() {
+        let app = XCUIApplication()
+        app.launch()
+        func openSettings() {
+            tap(app.tabBars.buttons["기록"])
+            tap(app.buttons["record-section-발전"])
+            tap(app.buttons["progress-settings"])
+        }
+        openSettings()
+        let goal = app.descendants(matching: .any)["progress-goal"]
+        tap(goal)
+        tap(app.buttons["progress-save"])
+        let summary = app.staticTexts["근비대 · 주 3회 · 가슴"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 15), app.debugDescription)
+        app.terminate()
+        app.launch()
+        openSettings()
+        XCTAssertTrue(summary.waitForExistence(timeout: 15))
+        tap(goal)
+        tap(app.buttons["취소"])
+        XCTAssertTrue(summary.waitForExistence(timeout: 15))
+        app.terminate()
+    }
+
     @MainActor func testPrepareTransfer() { auditLaunch("dark").terminate() }
     @MainActor func testAuditRoutesDark() { auditMemo("dark") }
     @MainActor func testAuditRoutesLight() { auditMemo("light") }
