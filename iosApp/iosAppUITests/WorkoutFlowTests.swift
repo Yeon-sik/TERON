@@ -1086,8 +1086,13 @@ final class WorkoutFlowTests: XCTestCase {
         assertSelected(bodyControl(app, identifier: "display-dark", label: "어둡게"))
         tap(recordsTab)
         let weightRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "records-weight-entry-")).firstMatch
-        XCTAssertTrue(weightRow.waitForExistence(timeout: 15), app.debugDescription)
-        for _ in 0..<2 where !weightRow.isHittable { app.swipeUp() }
+        let daySummary = app.staticTexts["records-day-counts"]
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "체중 기록"), object: daySummary)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed, app.debugDescription)
+        // SwiftUI List materializes the weight row below the six-week calendar only after scrolling.
+        for _ in 0..<3 where !weightRow.isHittable { app.swipeUp() }
+        XCTAssertTrue(weightRow.isHittable, app.debugDescription)
+        XCTAssertFalse(app.staticTexts["records-empty-day"].exists)
         XCTAssertEqual(weightRow.value as? String, "102.1kg")
         audit("weight-records", theme: "dark", app: app, showing: weightRow)
         tap(weightRow)

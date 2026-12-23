@@ -285,11 +285,10 @@ struct WorkoutHistoryView: View {
             if weightReadFailed {
                 Button("체중 기록을 읽지 못했습니다. 다시 불러오기") { weightRevision += 1 }
             }
-            Section(month.selectedKey + " 상세") {
-                if selected.isEmpty && !remoteDay.contains(where: \.isWorkout) {
-                    Text("운동 기록이 없습니다.").foregroundStyle(Color.fitnessMuted)
-                }
-                workoutRows(selected)
+            if !selected.isEmpty {
+                Section(month.selectedKey + " 상세") { workoutRows(selected) }
+            } else if weightSnapshot != nil && weightRows.isEmpty && remoteDay.isEmpty {
+                Section(month.selectedKey + " 상세") { noRecords }
             }
             if !weightRows.isEmpty {
                 Section("체중 기록") {
@@ -438,13 +437,19 @@ struct WorkoutHistoryView: View {
         .background(Color.fitnessBackground)
     }
 
+    private var noRecords: some View {
+        Text("선택한 날짜에 저장된 기록이 없습니다.").foregroundStyle(Color.fitnessMuted)
+            .accessibilityIdentifier("records-empty-day")
+    }
+
     private func dayDetails(_ key: String, records: [WorkoutHistoryRecord], remote: [MemoRecord],
                             weights: [BodyWeightRow]) -> some View {
         NavigationStack {
             List {
-                Section(key) {
-                    if records.isEmpty && !remote.contains(where: \.isWorkout) { Text("운동 기록이 없습니다.").foregroundStyle(Color.fitnessMuted) }
-                    workoutRows(records, inSheet: true)
+                if !records.isEmpty {
+                    Section(key) { workoutRows(records, inSheet: true) }
+                } else if weightSnapshot != nil && weights.isEmpty && remote.isEmpty {
+                    Section(key) { noRecords }
                 }
                 Section("체중 기록") {
                     if weightReadFailed {
