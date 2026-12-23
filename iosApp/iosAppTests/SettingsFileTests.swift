@@ -25,7 +25,13 @@ final class SettingsFileTests: XCTestCase {
         let sets = try XCTUnwrap(imported.workouts.first).exercises.flatMap(\.sets)
         XCTAssertEqual(sets.first?.unit, .lb)
         XCTAssertEqual(sets.first?.inputWeight, 100)
-        XCTAssertEqual(sets.last?.assistedWeightKg, 15.87573295)
+        let original = try XCTUnwrap(workout.exercises.flatMap(\.sets).last?.assistedWeightKg)
+        let assisted = try XCTUnwrap(sets.last)
+        XCTAssertEqual(assisted.unit, .lb)
+        XCTAssertEqual(assisted.inputWeight, 35)
+        // The Android fixture stores the binary Double product of 35 lb and 0.45359237.
+        XCTAssertEqual(try XCTUnwrap(assisted.assistedWeightKg), original)
+        XCTAssertEqual(original, 15.87573295, accuracy: original.ulp)
         XCTAssertThrowsError(try SettingsTransfer.encode(history: [missing], cardio: [], importedCardio: []))
     }
 
