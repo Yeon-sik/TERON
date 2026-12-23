@@ -18,6 +18,7 @@
 		A11A00010000000000000009 /* WorkoutCloudSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000012 /* WorkoutCloudSession.swift */; };
 		A11A00010000000000000070 /* MemoRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000070 /* MemoRecords.swift */; };
 		A11A00010000000000000071 /* RecordInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000071 /* RecordInsightsView.swift */; };
+		A11A0001000000000000008F /* AppleHealthWorkoutReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008F /* AppleHealthWorkoutReader.swift */; };
 		A11A0001000000000000008E /* NativeProductTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008E /* NativeProductTabs.swift */; };
 		A11A0001000000000000008B /* InformationInboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008B /* InformationInboxView.swift */; };
 		A11A00010000000000000089 /* SomaDevelopment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000089 /* SomaDevelopment.swift */; };
@@ -74,6 +75,7 @@
 		A11A00020000000000000012 /* WorkoutCloudSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCloudSession.swift; sourceTree = "<group>"; };
 		A11A00020000000000000070 /* MemoRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoRecords.swift; sourceTree = "<group>"; };
 		A11A00020000000000000071 /* RecordInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordInsightsView.swift; sourceTree = "<group>"; };
+		A11A0002000000000000008F /* AppleHealthWorkoutReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleHealthWorkoutReader.swift; sourceTree = "<group>"; };
 		A11A0002000000000000008E /* NativeProductTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeProductTabs.swift; sourceTree = "<group>"; };
 		A11A0002000000000000008B /* InformationInboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InformationInboxView.swift; sourceTree = "<group>"; };
 		A11A00020000000000000089 /* SomaDevelopment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SomaDevelopment.swift; sourceTree = "<group>"; };
@@ -152,6 +154,7 @@
 				A11A00020000000000000012 /* WorkoutCloudSession.swift */,
 				A11A00020000000000000070 /* MemoRecords.swift */,
 				A11A00020000000000000071 /* RecordInsightsView.swift */,
+				A11A0002000000000000008F /* AppleHealthWorkoutReader.swift */,
 				A11A0002000000000000008E /* NativeProductTabs.swift */,
 				A11A0002000000000000008B /* InformationInboxView.swift */,
 				A11A00020000000000000089 /* SomaDevelopment.swift */,
@@ -308,6 +311,7 @@
 				A11A00010000000000000009 /* WorkoutCloudSession.swift in Sources */,
 				A11A00010000000000000070 /* MemoRecords.swift in Sources */,
 				A11A00010000000000000071 /* RecordInsightsView.swift in Sources */,
+				A11A0001000000000000008F /* AppleHealthWorkoutReader.swift in Sources */,
 				A11A0001000000000000008E /* NativeProductTabs.swift in Sources */,
 				A11A0001000000000000008B /* InformationInboxView.swift in Sources */,
 				A11A00010000000000000089 /* SomaDevelopment.swift in Sources */,
