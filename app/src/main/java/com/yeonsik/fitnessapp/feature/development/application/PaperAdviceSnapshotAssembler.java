@@ -1,6 +1,7 @@
 package com.yeonsik.fitnessapp.feature.development.application;
 
 import com.yeonsik.fitness.shared.core.account.AccountScope;
+import com.yeonsik.fitness.shared.feature.development.TrainingEvidenceRules;
 import com.yeonsik.fitness.shared.feature.body.api.BodyMetricsReadApi;
 import com.yeonsik.fitness.shared.feature.body.model.BodyReadEntry;
 import com.yeonsik.fitness.shared.feature.body.model.BodyWeightWindow;
@@ -30,7 +31,6 @@ import java.util.Set;
 public final class PaperAdviceSnapshotAssembler {
     private static final int RECENT_WINDOW_DAYS = 14;
     private static final int DECISION_WINDOW_DAYS = 7;
-    private static final int MIN_WEIGHT_DAYS_PER_WINDOW = 4;
 
     private final WorkoutReadApi workouts;
     private final MealReadApi meals;
@@ -89,7 +89,7 @@ public final class PaperAdviceSnapshotAssembler {
         BodyWeightWindow previousWeight = body.weightWindow(
                 scope, previousWeightStart.toString(), previousWeightEnd.toString()
         );
-        Double weeklyWeightChangePct = weeklyWeightChangePct(currentWeight, previousWeight);
+        Double weeklyWeightChangePct = TrainingEvidenceRules.INSTANCE.weeklyWeightChangePct(currentWeight, previousWeight);
         Map<String, Double> hardSets = recentHardSets(
                 scope, decisionStart.toString(), safeDate.toString()
         );
@@ -177,17 +177,6 @@ public final class PaperAdviceSnapshotAssembler {
         dates.addAll(body.dates(scope, startDate, endDate));
         dates.addAll(development.checkInDates(scope, startDate, endDate));
         return dates.size();
-    }
-
-    private static Double weeklyWeightChangePct(BodyWeightWindow current, BodyWeightWindow previous) {
-        if (current.getRecordedDays() < MIN_WEIGHT_DAYS_PER_WINDOW
-                || previous.getRecordedDays() < MIN_WEIGHT_DAYS_PER_WINDOW
-                || current.getAverageKg() == null
-                || previous.getAverageKg() == null
-                || previous.getAverageKg() <= 0) {
-            return null;
-        }
-        return ((current.getAverageKg() - previous.getAverageKg()) / previous.getAverageKg()) * 100d;
     }
 
     private static String requireOwner(String value) {

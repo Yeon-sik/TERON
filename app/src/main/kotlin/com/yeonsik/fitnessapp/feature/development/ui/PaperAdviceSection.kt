@@ -13,7 +13,7 @@ import com.yeonsik.fitnessapp.core.ui.AppSpacing
 import com.yeonsik.fitnessapp.core.ui.OrbLoadingStatus
 import com.yeonsik.fitnessapp.development.PaperAdvice
 import com.yeonsik.fitnessapp.development.PaperAdviceAssessment
-import java.util.Locale
+import com.yeonsik.fitness.shared.feature.development.TrainingEvidenceRules
 
 private val paperAdviceLoadingMessages = listOf(
     "분석 결과를 정리하고 있어요",
@@ -78,11 +78,7 @@ private fun PaperAdviceCard(advice: PaperAdvice) {
             verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
         ) {
             Text(advice.titleKo, fontWeight = FontWeight.Bold)
-            Text(
-                "상태 · " + statusLabel(advice.status) +
-                    " · 분류 " + advice.category +
-                    " · ID " + advice.adviceId
-            )
+            Text(TrainingEvidenceRules.statusLine(advice.status.name, advice.category, advice.adviceId))
             Text("관찰된 기록", fontWeight = FontWeight.Bold)
             Text(advice.observationKo)
             Text("근거 참조", fontWeight = FontWeight.Bold)
@@ -93,25 +89,9 @@ private fun PaperAdviceCard(advice: PaperAdvice) {
             }
             Text("제한사항", fontWeight = FontWeight.Bold)
             Text(advice.limitationKo)
-            Text("질적 신뢰도 · " + confidenceLabel(advice.confidence))
+            Text("질적 신뢰도 · " + TrainingEvidenceRules.confidenceLabel(advice.confidence))
             Text("검토 후보 · 다음 행동", fontWeight = FontWeight.Bold)
             Text(advice.recommendationKo)
         }
     }
-}
-
-private fun statusLabel(status: PaperAdvice.Status): String = when (status) {
-    PaperAdvice.Status.ACTIONABLE -> "행동 검토 가능"
-    PaperAdvice.Status.INFORMATIONAL -> "정보 제공"
-    PaperAdvice.Status.INSUFFICIENT_DATA -> "데이터 부족"
-    PaperAdvice.Status.SAFETY_REVIEW -> "안전 검토 우선"
-}
-
-private fun confidenceLabel(confidence: String): String = when (
-    confidence.trim().lowercase(Locale.ROOT)
-) {
-    "high" -> "높음"
-    "moderate" -> "중간"
-    "low" -> "낮음"
-    else -> "알 수 없음"
 }

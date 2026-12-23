@@ -108,7 +108,7 @@ private struct ProgressReportContents: View {
             }
             Divider()
             DisclosureGroup("훈련 분포·기록 참고", isExpanded: $showingDistribution) {
-                MuscleDistributionView(report: report, workouts: workouts)
+                MuscleDistributionView(report: report, workouts: workouts, unit: unit)
             }
             .accessibilityIdentifier("development-context")
         }
@@ -257,6 +257,7 @@ private struct ExerciseProgressView: View {
 private struct MuscleDistributionView: View {
     let report: TrainingProgress
     let workouts: [LoggedWorkout]
+    let unit: MassUnit
 
     var body: some View {
         let maximum = report.bodyParts.reduce(Int32(1)) { max($0, max($1.currentSets, $1.previousSets)) }
@@ -284,8 +285,135 @@ private struct MuscleDistributionView: View {
                 ProgressEvidenceLink(label: "비교에 연결할 기록 확인 · \(evidence.exerciseName)",
                                      session: evidence, workouts: workouts)
             }
+            Divider()
+            TrainingEvidenceButton(day: report.windowEnd, workouts: workouts, unit: unit)
         }
         .padding(.top, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// The statistics screen also contains remote summary rows. Use only the local
+// workout stores that belong to the same owner as body and development settings.
+private struct TrainingEvidenceButton: View {
+    @EnvironmentObject private var cardio: CardioTracker
+    let day: String
+    let workouts: [LoggedWorkout]
+    let unit: MassUnit
+    @State private var reviewing = false
+
+    private var completedDates: [String] {
+        let formatter = WorkoutHistoryRecord.dayFormatter()
+        let strength = workouts.filter { $0.completedAt != nil }.map { $0.formattedRecordDay(formatter) }
+        let cardioDates = cardio.records.history.filter { !$0.isActive }.map {
+            $0.sourceDate ?? formatter.string(from: $0.startedAt)
+        }
+        return strength + cardioDates
+    }
+
+    var body: some View {
+        Button {
+            reviewing = true
+        } label: {
+            Label("연구 근거로 추가 점검", systemImage: "doc.text.magnifyingglass")
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("development-evidence")
+        .sheet(isPresented: $reviewing) {
+            TrainingEvidenceSheet(day: day, workoutDates: completedDates, unit: unit)
+        }
+    }
+}
+
+private struct TrainingEvidenceSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let day: String
+    let workoutDates: [String]
+    let unit: MassUnit
+    @State private var result: TrainingEvidenceReport?
+    @State private var failed = false
+    @State private var revision = 0
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let result {
+                    evidenceReport(result)
+                } else if failed {
+                    VStack(spacing: 12) {
+                        Text("기록을 읽지 못해 점검을 완료하지 못했습니다.")
+                        Button("다시 불러오기") { revision += 1 }
+                    }
+                } else {
+                    ProgressView("기록을 확인하고 있어요")
+                }
+            }
+            .navigationTitle("연구 근거로 추가 점검")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } }
+            }
+            .task(id: revision) {
+                failed = false
+                do {
+                    let response = try await IosDevelopmentKt.loadTrainingEvidence(
+                        day: day, workoutDates: workoutDates, unit: unit)
+                    if !Task.isCancelled { result = response }
+                } catch {
+                    if !Task.isCancelled { failed = true }
+                }
+            }
+        }
+    }
+
+    private func evidenceReport(_ report: TrainingEvidenceReport) -> some View {
+        List {
+            Section("기록 현황") {
+                Text("\(report.recentStart) – \(report.day) · 최근 관찰 \(report.recentDataDays)일")
+                LabeledContent("운동 기록", value: "\(report.workoutDays)일")
+                LabeledContent("최근 체중", value: report.latestWeight ?? "미기록")
+                LabeledContent("체중 기록", value: "\(report.weightDays)일")
+                LabeledContent("컨디션 기록", value: "\(report.conditionDays)일")
+                Text("이 기기의 운동·체중·컨디션 기록을 사용합니다. 수면과 에너지 점수는 미기록으로 둡니다.")
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
+            }
+            Section("판단에 사용한 기록") {
+                LabeledContent("최근 7일 준비도 2 이하", value: "\(report.lowReadinessDays)일")
+                weightWindow("최근 7일", report.currentWindow)
+                weightWindow("이전 7일", report.previousWindow)
+                Text("체중 변화율은 두 기간 모두 4일 이상 체중을 기록했을 때만 비교합니다.")
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
+            }
+            if report.cards.isEmpty {
+                Text("현재 입력에서 표시할 검토 후보가 없습니다.")
+            }
+            ForEach(report.cards, id: \.adviceId) { card in
+                Section {
+                    Text(card.titleKo).font(.headline)
+                    Text(card.statusLine).font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                    evidenceText("관찰된 기록", card.observationKo)
+                    evidenceText("근거 참조", card.evidenceRefs.isEmpty
+                        ? "연결된 source ref가 없습니다." : card.evidenceRefs.joined(separator: ", "))
+                    evidenceText("제한사항", card.limitationKo)
+                    LabeledContent("질적 신뢰도", value: card.confidenceLabel)
+                    evidenceText("검토 후보 · 다음 행동", card.recommendationKo)
+                }
+            }
+        }
+        .textSelection(.enabled)
+    }
+
+    private func evidenceText(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.bold())
+            Text(text)
+        }
+    }
+
+    private func weightWindow(_ title: String, _ window: BodyWeightWindow) -> some View {
+        let value = window.averageKg.map {
+            WorkoutDisplayNumbers.shared.withUnit(kilograms: $0.doubleValue, unit: unit)
+        } ?? "미기록"
+        return LabeledContent(title, value: "\(value) · \(window.recordedDays)일")
     }
 }

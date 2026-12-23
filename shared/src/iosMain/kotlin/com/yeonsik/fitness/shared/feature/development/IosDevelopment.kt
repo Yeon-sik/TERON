@@ -36,6 +36,11 @@ internal class IosDevelopmentRepository(private val file: NSURL) {
         data.targets[scope.ownerId] to data.daily[scope.ownerId]?.get(day)
     }
 
+    fun readWindow(scope: AccountScope, start: String, end: String) = locked {
+        val data = load()
+        data.targets[scope.ownerId] to data.daily[scope.ownerId].orEmpty().filterKeys { it in start..end }
+    }
+
     fun saveTarget(scope: AccountScope, target: TrainingTarget) = locked {
         val data = load()
         write(data.copy(targets = data.targets + (scope.ownerId to target)))
@@ -131,3 +136,13 @@ suspend fun loadTrainingSettings(day: String, unit: MassUnit): TrainingSettings 
     TrainingSettings(day, unit, target, checkIn, body.bodyProfile(local).heightCm?.toString().orEmpty(),
         body.bodyMetricForDate(local, day))
 }
+
+@Throws(Exception::class)
+suspend fun loadTrainingEvidence(day: String, workoutDates: List<String>, unit: MassUnit): TrainingEvidenceReport =
+    withContext(Dispatchers.Default) {
+        val first = TrainingEvidenceRules.recentStart(day)
+        val (goal, checks) = IosDevelopmentRepository().readWindow(local, first, day)
+        val body = IosBodyMetricsRepository()
+        TrainingEvidenceRules.report(day, workoutDates, body.weightEntries(local, first, day),
+            body.latestBodyMetricOnOrBefore(local, day), goal, checks, unit)
+    }
