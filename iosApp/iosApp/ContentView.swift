@@ -930,6 +930,8 @@ private struct ExerciseSetEditor: View {
 }
 
 private struct SetTableController: UIViewControllerRepresentable {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let store: WorkoutStore
     // Session notes and linked partners can change without changing this exercise.
     // Pass the value so SwiftUI updates the embedded editor for those writes too.
@@ -970,8 +972,11 @@ private struct SetTableController: UIViewControllerRepresentable {
                 duration: set.durationSeconds.map { String($0) } ?? "", untouched: !set.hasSetInput)
         }
         host.update(rows: rows, recordType: exercise.recordTypeID, allowedLoadStates: exercise.catalog?.allowedLoadStates ?? [])
-        host.updatePresentation(name: exercise.name, imageId: exercise.presentation.fitnessImageID ?? "",
-                                metadata: exercise.presentation.fitnessMetadata)
+        let id = exercise.presentation.fitnessImageID ?? ""
+        let play = phase == .active && !reduceMotion && workout.completedAt == nil
+        let durations = play ? (OrdinaryExerciseCatalog.frameDurations[id] ?? []) : []
+        host.updatePresentation(name: exercise.name, imageId: id, metadata: exercise.presentation.fitnessMetadata,
+                                frameDurations: durations.map { KotlinInt(value: $0) })
         context.coordinator.structure.host.update(
             members: workout.structureMembers, setup: exercise.setupNote ?? "",
             condition: workout.sessionNote ?? "",

@@ -28,6 +28,10 @@ final class WorkoutStructureStoreTests: XCTestCase {
         for id in ["chest_barbell_flat_bench_press", "chest_machine_decline_chest_press", "abs_bodyweight_plank"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: id, ofType: "png", inDirectory: "WorkoutSummary"))
             XCTAssertNotNil(UIImage(contentsOfFile: path), id)
+            let frames = try XCTUnwrap(OrdinaryExerciseCatalog.frameDurations[id])
+            XCTAssertEqual(frames, [1000, 1000])
+            let next = try XCTUnwrap(Bundle.main.path(forResource: id, ofType: "png", inDirectory: "WorkoutSummary/Motion/1"))
+            XCTAssertNotNil(UIImage(contentsOfFile: next), id)
         }
     }
 

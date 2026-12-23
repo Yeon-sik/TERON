@@ -70,7 +70,10 @@ class IosSetEditorHost(private val decimalSeparator: String) {
     private var writing by mutableStateOf(false)
     private var error by mutableStateOf<String?>(null)
 
-    fun updatePresentation(name: String, imageId: String, metadata: String) {
+    private var frameDurations by mutableStateOf(emptyList<Int>())
+
+    fun updatePresentation(name: String, imageId: String, metadata: String, frameDurations: List<Int>) {
+        this.frameDurations = frameDurations
         this.name = name
         this.imageId = imageId
         this.metadata = metadata
@@ -111,7 +114,7 @@ class IosSetEditorHost(private val decimalSeparator: String) {
                     .padding(horizontal = FitnessSpacing.page, vertical = FitnessSpacing.small),
                     verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)) {
                     if (!showingOptions) {
-                        ExerciseIllustration(name, imageId)
+                        ExerciseIllustration(name, imageId, frameDurations)
                         Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FitnessCard(Modifier.fillMaxWidth()) {
@@ -178,11 +181,12 @@ class IosSetEditorHost(private val decimalSeparator: String) {
 }
 
 @Composable
-private fun ExerciseIllustration(name: String, imageId: String) {
+private fun ExerciseIllustration(name: String, imageId: String, durations: List<Int>) {
     val path = remember(imageId) { exerciseImagePath(imageId) } ?: return
     var enlarged by remember(path) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
-        ExerciseImage(path, name, Modifier.fillMaxWidth().height(110.dp), MaterialTheme.colorScheme.background)
+        ExerciseImage(path, name, Modifier.fillMaxWidth().height(110.dp), MaterialTheme.colorScheme.background,
+            if (enlarged) emptyList() else durations)
         TextButton(onClick = { enlarged = true }, modifier = Modifier.align(Alignment.BottomEnd)) {
             Text("확대")
         }
@@ -190,7 +194,7 @@ private fun ExerciseIllustration(name: String, imageId: String) {
     if (enlarged) AlertDialog(
         onDismissRequest = { enlarged = false },
         title = { Text(name) },
-        text = { ExerciseImage(path, name, Modifier.fillMaxWidth().aspectRatio(1f)) },
+        text = { ExerciseImage(path, name, Modifier.fillMaxWidth().aspectRatio(1f), durations = durations) },
         confirmButton = { TextButton(onClick = { enlarged = false }) { Text("닫기") } }
     )
 }

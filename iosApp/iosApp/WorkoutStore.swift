@@ -38,6 +38,7 @@ enum OrdinaryExerciseCatalog {
         let familyName: String
         let familyEnglishName: String
         let isFamilyPreview: Bool?
+        let frameDurationsMs: [Int32]?
         let metadata: OrdinaryExerciseMetadata
         let primaryPartID: String
         let equipmentVariant: String
@@ -45,6 +46,10 @@ enum OrdinaryExerciseCatalog {
         let exactAliases: [String]
         let legacyIDs: [String]
         let setupVariants: [[String]]
+    }
+
+    static let frameDurations: [String: [Int32]] = entries.reduce(into: [:]) { result, entry in
+        result[entry.metadata.id] = entry.frameDurationsMs
     }
 
     static let familyImageIDs: [String: String] = entries.reduce(into: [:]) { images, entry in

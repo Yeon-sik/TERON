@@ -1,4 +1,4 @@
-"""Package the Android runtime catalog's canonical presets and matching first frames for iOS."""
+"""Package the Android runtime catalog's canonical presets and approved exercise frames for iOS."""
 import json
 import re
 import shutil
@@ -96,7 +96,13 @@ def package(assets, destination):
         image = next((images[key] for key in [identifier, *entry["legacyIDs"]]
                       if images.get(key, {}).get("frames")), None)
         if image:
-            shutil.copyfile(pictures / image["frames"][0]["file"], destination / (identifier + ".png"))
+            # Lists and completed workouts only read frame zero. No image is regenerated.
+            frames = image["frames"]
+            entry["frameDurationsMs"] = [max(1, int(frame.get("durationMs", 1000))) for frame in frames]
+            for index, frame in enumerate(frames):
+                target = destination if index == 0 else destination / "Motion" / str(index)
+                target.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(pictures / frame["file"], target / (identifier + ".png"))
             family = entry["familyID"]
             keys = (image["exerciseId"], image["slug"], *image.get("lookupKeys", []))
             if family not in previews or defaults.get(family) in keys:

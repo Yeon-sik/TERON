@@ -15,7 +15,7 @@
 | `ROUTINE_ADD` | 한글·영문 검색, 최근 사용순·이름순, 기구·부위, 근육 지도, 변형 선택과 추가 대기 | CatalogIndex, CatalogFilterRows, CatalogMuscleMap, IosCatalogPicker | 실제 기기에서 앞·뒷면 터치와 경계선 hit test |
 | `ROUTINE_DETAIL` | 복제·이름 변경·삭제, 이력, 추가, 빈 루틴 시작 차단 | RoutinePreview, RoutineView, IosExerciseHistory | 자유 운동과 저장 루틴 구분, 원본 ID와 순서 보존 |
 | `WORKOUT_SESSION` | 진행 중 쓰기, 종목 이동·추가, 메모, 휴식, 워치 검토, 완료·취소 | ActiveWorkoutView, WorkoutStore, RecordWatchPanel | 강제 종료 후 재개, 빠른 저장 순서 |
-| `WORKOUT_EXERCISE_DETAIL` | 단위·횟수·시간·RIR, 드롭·그룹, 직전 세트 참조, 교체, 메모 | IosSetEditor, SetTableController, WorkoutSetGuidance | 부하 불일치와 포커스, 검수 이미지 첫 프레임과 Android 동작 프레임의 차이 |
+| `WORKOUT_EXERCISE_DETAIL` | 단위·횟수·시간·RIR, 드롭·그룹, 직전 세트 참조, 교체, 메모 | IosSetEditor, SetTableController, WorkoutSetGuidance | 부하 불일치와 포커스, 운동 중에만 검수 프레임을 재생하고 목록·기록과 iOS 동작 줄이기에서는 정지 |
 | `WORKOUT_EXERCISE_ADD` | 추가·교체·수동 종목 연결 구분, 동일 preset 처리 | CatalogBrowser, CatalogSelection, RoutineCatalogController | 취소 시 원본과 작성 중인 세트 보존 |
 | `WORKOUT_SUMMARY` | 부위·세트·볼륨·시간, 이전 루틴 비교, 상세 열기·루틴 저장 | CompletedWorkoutSummary, WorkoutCompletionSummaryView | 완료 직후와 재조회 합계 대조 |
 | `CARDIO_SESSION` | 실내 거리·심박, GPS, 일시정지·재개·취소와 완료 | CardioSessionSnapshot, CardioTracking, IosCardioHost | Android 서비스 알림과 iOS 백그라운드 위치 수명·복귀는 별도 검증 |
