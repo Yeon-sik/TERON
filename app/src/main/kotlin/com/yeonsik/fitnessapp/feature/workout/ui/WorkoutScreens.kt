@@ -696,12 +696,6 @@ private fun WorkoutSetEditor(
         }
     }
     val doneAction = KeyboardActions(onDone = { saveCurrentSet(completed); focus.clearFocus() })
-    val previousDraft = previousSet?.let {
-        workoutSetDraftValues(it, recordType, inputUnit, allowedLoadStates, loadState)
-    }
-    val precedingDraft = precedingSet?.let {
-        workoutSetDraftValues(it, recordType, inputUnit, allowedLoadStates, loadState)
-    }
     val fillDraft: (WorkoutSetDraftValues) -> Unit = { values ->
         weight = values.load
         reps = values.reps
@@ -878,27 +872,8 @@ private fun WorkoutSetEditor(
                     )
                 }
                 if (isCurrent) {
-                    Text(if (previousSet != null)
-                        "지난 ${previousDate.ifBlank { "기록" }} - ${set.setIndex}세트 - " +
-                            workoutSetReferenceLabel(previousSet, recordType, inputUnit, compact = true)
-                        else "같은 번호·유형의 지난 완료 값이 없습니다.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, softWrap = false,
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                            .testTag("workout-set-reference-${set.id}"))
-                    if (previousSet != null && previousDraft == null) {
-                        Text("부하 방식이 달라 직접 입력해야 합니다.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (precedingDraft != null && precedingSet != null) {
-                        TextButton(onClick = { fillDraft(precedingDraft) }, enabled = !saving,
-                            modifier = Modifier.heightIn(min = FitnessSpacing.touch).testTag("workout-set-fill-preceding-${set.id}"),
-                            contentPadding = PaddingValues(horizontal = 4.dp)) {
-                            Text("직전 ${precedingSet.setIndex}세트 값으로 채우기 · " +
-                                workoutSetReferenceLabel(precedingSet, recordType, inputUnit),
-                                style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
+                    WorkoutSetReference(set, previousSet, previousDate, precedingSet, recordType,
+                        inputUnit, allowedLoadStates, loadState, enabled = !saving, onFill = fillDraft)
                 }
             }
         }
