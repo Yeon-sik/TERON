@@ -48,7 +48,7 @@ extension WorkoutCloudCredentials {
 
 @MainActor
 final class MemoStore: ObservableObject {
-    static let project = "https://ntuusosrowlgdsyvpqbf.supabase.co"
+    nonisolated static let project = "https://ntuusosrowlgdsyvpqbf.supabase.co"
     @Published private(set) var account = WorkoutCloudSession.current(memo: true)
     @Published private(set) var records: [MemoRecord] = []
     @Published private(set) var busy = false
@@ -113,18 +113,16 @@ final class MemoStore: ObservableObject {
         }
     }
 
-    func login(key: String, email: String, password: String) {
-        perform {
-            try await WorkoutCloudSession.memo.signIn(project: Self.project, key: key, email: email, password: password)
-            self.reload()
-            self.message = "로그인했습니다. 서버 기록을 불러오거나 기기 기록을 함께 보낼 수 있습니다."
-        }
+    func signedIn() {
+        reload()
+        if account != nil { message = "로그인했습니다. 서버 기록을 불러오거나 기기 기록을 함께 보낼 수 있습니다." }
     }
 
     func logout() {
         perform {
             try await WorkoutCloudSession.memo.signOut()
             self.reload()
+            self.message = "로그아웃했습니다. 저장된 연결과 이 기기의 원래 업로드 계정은 유지됩니다."
         }
     }
 
@@ -187,9 +185,8 @@ struct MemoAccountView: View {
     }
     @EnvironmentObject private var memo: MemoStore
     @EnvironmentObject private var store: WorkoutStore
-    @State private var key = ""
-    @State private var email = ""
-    @State private var password = ""
+    @State private var accountBusy = false
+    @State private var confirmingLogout = false
     @State private var confirm = false
 
     var body: some View {
@@ -203,25 +200,22 @@ struct MemoAccountView: View {
                 Section(account.email) {
                     Button("서버 기록 불러오기") { memo.sync(upload: false, store: store) }
                     Button("운동·체중 보내고 불러오기") { confirm = true }
-                    Button("로그아웃") { memo.logout() }
+                    Button("로그아웃") { confirmingLogout = true }
+                        .confirmationDialog("Memo 계정에서 로그아웃할까요?",
+                            isPresented: $confirmingLogout, titleVisibility: .visible) {
+                                Button("로그아웃", role: .destructive) { memo.logout() }
+                            } message: {
+                                Text("\(account.email)\n이 기기의 Memo 세션만 지웁니다. 연결 설정, 기록 전송 계정과 Fitness 로그인은 유지됩니다.")
+                            }
                 }
                 Text("기록 탭에서 날짜를 선택해 운동·식단·체중을 확인하세요. 서버 기록은 조회 전용입니다. 기기에서 삭제한 기록은 서버에서 자동 삭제되지 않습니다.")
             } else {
-                Section("Android와 같은 Memo 계정") {
-                    Text(MemoStore.project).font(.caption).textSelection(.enabled)
-                    if Self.bundledKey == nil {
-                        SecureField("Memo Publishable 또는 anon 키", text: $key)
-                    }
-                    TextField("이메일", text: $email).keyboardType(.emailAddress)
-                    SecureField("비밀번호", text: $password)
-                    Button("로그인") {
-                        memo.login(key: Self.bundledKey ?? key, email: email, password: password)
-                        password = ""
-                        key = ""
-                    }.disabled((Self.bundledKey == nil && key.isEmpty) || email.isEmpty || password.isEmpty)
-                }.textInputAutocapitalization(.never).autocorrectionDisabled()
+                Section("Personal OS 공통 DB · Memo 계정") {
+                    CloudConnectionForm(session: .memo, fixedProject: MemoStore.project,
+                        bundledKey: Self.bundledKey, busy: $accountBusy, onSignedIn: memo.signedIn)
+                }
             }
-            if memo.busy { ProgressView("처리 중") }
+            if memo.busy || accountBusy { ProgressView("처리 중") }
             if !memo.message.isEmpty { Text(memo.message) }
             if memo.account != nil && !memo.records.isEmpty {
                 NavigationLink("서버 원본 보기 · \(memo.records.count)건") {
@@ -233,7 +227,9 @@ struct MemoAccountView: View {
                 }
             }
         }
-        .disabled(memo.busy)
+        .disabled(memo.busy || accountBusy)
+        .interactiveDismissDisabled(memo.busy || accountBusy)
+        .navigationBarBackButtonHidden(accountBusy)
         .navigationTitle("Memo 기록 동기화")
         .confirmationDialog("이 기기의 기록을 \(memo.account?.email ?? "")에 연결할까요?", isPresented: $confirm, titleVisibility: .visible) {
             Button("연결하고 동기화") { memo.sync(upload: true, store: store) }
