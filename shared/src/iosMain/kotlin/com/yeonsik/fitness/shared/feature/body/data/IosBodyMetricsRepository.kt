@@ -26,6 +26,28 @@ import platform.Foundation.writeToURL
 class IosBodyMetricsRepository internal constructor(private val file: NSURL) : BodyMetricsRepositoryApi {
     constructor() : this(bodyStoreUrl())
 
+    /** Unlike manual entry, a reviewed observation may never replace an existing date. */
+    internal fun insertReviewedWeight(
+        scope: AccountScope, nativeId: String, date: String, weightKg: Double, memo: String, retry: Boolean
+    ) = withStorage {
+        val stored = load()
+        val owner = stored.owner(scope)
+        val day = requireRecordDate(date)
+        val kg = requireBodyWeight(weightKg)
+        require(nativeId.isNotBlank())
+        val existing = owner.entries.firstOrNull { it.id == nativeId }
+        if (existing != null) {
+            require(retry && existing.date == day && existing.weightKg == kg && existing.memo == memo.trim()) {
+                "이미 반영했거나 수정한 체중입니다. 체중 기록에서 확인하세요."
+            }
+            return@withStorage
+        }
+        require(owner.entries.none { it.date == day }) { "같은 날짜에 체중 기록이 있습니다. 기존 체중 화면에서 정정하세요." }
+        val order = stored.writeOrder + 1
+        val entry = StoredEntry(nativeId, day, kg, memo.trim(), order)
+        save(stored.withOwner(scope, owner.copy(entries = owner.entries + entry), order))
+    }
+
     override fun addBodyMetric(
         scope: AccountScope, date: String, weightKg: Double, memo: String
     ): String = withStorage {

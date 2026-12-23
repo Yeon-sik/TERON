@@ -26,6 +26,27 @@ import kotlin.test.assertNull
 @OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
 class IosBodyMetricsRepositoryTest {
     @Test
+    fun reviewedWeightIsInsertOnlyAndCanRecoverAnIdenticalWriteForTheSameOwner() = withStoreFile { file ->
+        val scope = AccountScope("ios-local")
+        val other = AccountScope("other")
+        val day = "2026-09-13"
+        val repo = IosBodyMetricsRepository(file)
+        repo.addBodyMetric(other, day, 70.0, "other")
+        repo.insertReviewedWeight(scope, "native", day, 62.3, "source", retry = false)
+        val reopened = IosBodyMetricsRepository(file)
+        reopened.insertReviewedWeight(scope, "native", day, 62.3, "source", retry = true)
+        assertFailsWith<IllegalArgumentException> {
+            reopened.insertReviewedWeight(scope, "new", day, 70.0, "conflict", retry = false)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            reopened.insertReviewedWeight(scope, "native", day, 60.0, "changed", retry = true)
+        }
+        assertEquals(1, reopened.bodyMetricEntriesForDate(scope, day).size)
+        assertEquals(62.3, reopened.bodyMetricForDate(scope, day)?.weightKg)
+        assertEquals(70.0, reopened.bodyMetricForDate(other, day)?.weightKg)
+    }
+
+    @Test
     fun backupProjectsOneOwnerAndMergePreservesExistingRows() = withStoreFile { source ->
         val scope = AccountScope("ios-local")
         val other = AccountScope("another")
