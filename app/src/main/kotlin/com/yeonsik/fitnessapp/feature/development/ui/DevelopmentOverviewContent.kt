@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yeonsik.fitness.shared.feature.development.TrainingProgressAnalyzer
+import com.yeonsik.fitness.shared.feature.development.TrainingSetAdvisor
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutProgressSession
 import com.yeonsik.fitnessapp.core.ui.*
@@ -50,8 +51,7 @@ internal fun DevelopmentOverviewContent(
     val training = state.training
     val followed = state.followedKeys.mapNotNull { key -> training?.exercises?.find { it.key == key } }
     val guidance = state.guidance
-    val nextTraining = guidance?.training?.firstOrNull { it.exerciseKey in state.followedKeys }
-        ?: guidance?.training?.firstOrNull()
+    val nextTraining = guidance?.let { TrainingSetAdvisor.next(it.training, state.followedKeys) }
     val selectedExercise = training?.exercises?.find { it.key == selectedExerciseKey }
     val selectedAdvice = (guidance?.nutrition.orEmpty() + listOfNotNull(guidance?.recovery))
         .find { it.id == selectedAdviceId }

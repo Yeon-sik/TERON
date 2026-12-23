@@ -4,6 +4,7 @@ import com.yeonsik.fitness.shared.core.account.AccountScope
 import com.yeonsik.fitness.shared.feature.body.data.IosBodyMetricsRepository
 import com.yeonsik.fitness.shared.feature.body.model.BodyReadEntry
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
+import com.yeonsik.fitnessapp.feature.development.model.DevelopmentCheckInSummary
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
@@ -146,3 +147,9 @@ suspend fun loadTrainingEvidence(day: String, workoutDates: List<String>, unit: 
         TrainingEvidenceRules.report(day, workoutDates, body.weightEntries(local, first, day),
             body.latestBodyMetricOnOrBefore(local, day), goal, checks, unit)
     }
+
+@Throws(Exception::class)
+suspend fun loadTrainingReadiness(day: String): DevelopmentCheckInSummary = withContext(Dispatchers.Default) {
+    val (_, entries) = IosDevelopmentRepository().readWindow(local, TrainingSetAdvisor.recoveryStart(day), day)
+    TrainingSetAdvisor.readiness(day, entries)
+}

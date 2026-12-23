@@ -9,11 +9,3 @@ data class DevelopmentCheckInStats(
     val recordedDays: Int,
     val lowEnergyOrReadinessDays: Int
 )
-
-data class DevelopmentCheckInSummary(
-    val averageSleepHours: Double?,
-    val sleepRecordedDays: Int,
-    val lowEnergyOrReadinessDays: Int,
-    val latestEnergyScore: Int?,
-    val latestReadinessScore: Int?
-)
