@@ -61,3 +61,43 @@ test("Swift sources are compiled by their own Xcode target", () => {
     assert.deepEqual(sourceFiles.sort(), expected.sort(), dir)
   }
 })
+
+test("each Android screen is accounted for once in the parity review", () => {
+  const routeFile = "app/src/main/java/com/yeonsik/fitnessapp/state/FitnessScreen.java"
+  const source = readFileSync(routeFile, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")
+  const body = source.match(/\benum\s+FitnessScreen\s*\{([^};]+)/)?.[1]
+  assert(body)
+  const routes = body.split(",").map(route => route.trim()).filter(Boolean)
+  assert(routes.length > 0)
+  const review = readFileSync("docs/architecture/ANDROID_IOS_PARITY.md", "utf8")
+  const rows = [...review.matchAll(/^\| \x60([A-Z_]+)\x60 \| ([^\n]+)/gm)]
+  assert.deepEqual(rows.map(row => row[1]).sort(), routes.sort())
+  for (const [, name, detail] of rows) {
+    const cells = detail.split("|").map(value => value.trim()).filter(Boolean)
+    assert.equal(cells.length, 3, name)
+  }
+})
+
+test("health SDKs stay in native readers and permission hosts", () => {
+  const approved = new Set([
+    "integration/wearable/WearableImportActivity.kt",
+    "integration/wearable/HealthConnectWorkoutReader.kt",
+    "feature/dailyworkout/AndroidDailyWorkoutDialog.kt",
+    "feature/dailyworkout/HealthConnectDailyWorkoutReader.kt"
+  ])
+  for (const dir of ["app/src/main", "shared/src/androidMain"]) {
+    for (const ext of [".kt", ".java"]) {
+      for (const file of sources(dir, ext)) {
+        const names = imports(readFileSync(file, "utf8"))
+        if (!names.some(name => name.startsWith("androidx.health.connect."))) continue
+        const relative = file.replaceAll("\\", "/").split("/com/yeonsik/fitnessapp/").at(-1)
+        assert(approved.has(relative), file)
+      }
+    }
+  }
+  for (const file of sources("iosApp/iosApp", ".swift")) {
+    if (imports(readFileSync(file, "utf8")).includes("HealthKit")) {
+      assert.equal(file, join("iosApp/iosApp", "AppleHealthWorkoutReader.swift"))
+    }
+  }
+})
