@@ -129,6 +129,9 @@ struct RecordInsightsView: View {
     let section: RecordSection
     let records: [MemoRecord]
     @Binding var date: Date
+    let workouts: [LoggedWorkout]
+    let refreshRecords: () -> Void
+    private var unit: MassUnit { IosDisplaySettings.shared.unit }
     @State private var length = 30
 
     var body: some View {
@@ -148,6 +151,7 @@ struct RecordInsightsView: View {
                     Text(current.start + " – " + current.end).font(.subheadline).foregroundStyle(Color.fitnessMuted)
                 }
                 if section == .progress {
+                    DevelopmentSettings(refreshRecords: refreshRecords)
                     card("이전 \(length)일과 비교") {
                         Text("이전 기간  →  선택 기간").font(.subheadline).foregroundStyle(Color.fitnessMuted)
                         LabeledContent("운동한 날", value: "\(before.activeDays)일  →  \(now.activeDays)일")
@@ -178,7 +182,15 @@ struct RecordInsightsView: View {
                             LabeledContent("단백질 · \(now.proteinCount)건", value: now.proteinCount > 0 ? number(now.protein) + " g" : "미기록")
                         }
                     }
+                    card("이전 기간과 비교") {
+                        Text(prior.start + " – " + prior.end).foregroundStyle(Color.fitnessMuted)
+                        LabeledContent("운동 횟수", value: "\(before.sessions)회 → \(now.sessions)회")
+                        LabeledContent("운동 기록 일수", value: "\(before.activeDays)일 → \(now.activeDays)일")
+                        LabeledContent("운동 볼륨", value: volume(before) + " → " + volume(now))
+                        LabeledContent("평균 체중", value: average(before) + " → " + average(now))
+                    }
                     weeklyCharts(current)
+                    ExerciseStatistics(workouts: workouts, period: current, unit: unit)
                 }
                 card("일별 운동 시간 · 분") {
                     Chart(current.days, id: \.day) { row in
@@ -187,11 +199,11 @@ struct RecordInsightsView: View {
                     endpoints(current)
                 }
                 if now.averageKg != nil {
-                    card("체중 추이 · kg") {
+                    card("체중 추이 · " + unit.symbol()) {
                         Chart(current.days, id: \.day) { row in
                             if let kg = row.kg {
-                                LineMark(x: .value("날짜", row.day), y: .value("kg", kg.doubleValue))
-                                PointMark(x: .value("날짜", row.day), y: .value("kg", kg.doubleValue))
+                                LineMark(x: .value("날짜", row.day), y: .value("체중", unit.fromKg(kilograms: kg.doubleValue)))
+                                PointMark(x: .value("날짜", row.day), y: .value("체중", unit.fromKg(kilograms: kg.doubleValue)))
                             }
                         }.chartXAxis(.hidden).frame(height: 145)
                         endpoints(current)
@@ -203,10 +215,18 @@ struct RecordInsightsView: View {
         }.background(Color.fitnessBackground)
     }
 
+    private func volume(_ totals: RecordTotals) -> String {
+        totals.sessions == 0 ? "미기록" : mass(totals.volumeKg)
+    }
+
+    private func average(_ totals: RecordTotals) -> String {
+        totals.averageKg.map { mass($0.doubleValue) } ?? "미기록"
+    }
+
     @ViewBuilder private func weeklyCharts(_ period: RecordPeriod) -> some View {
-        card("주별 운동 볼륨 · kg") {
+        card("주별 운동 볼륨 · " + unit.symbol()) {
             Chart(period.weeks, id: \.start) { week in
-                BarMark(x: .value("시작일", String(week.start.suffix(5))), y: .value("kg", week.volumeKg))
+                BarMark(x: .value("시작일", String(week.start.suffix(5))), y: .value("볼륨", unit.fromKg(kilograms: week.volumeKg)))
                     .foregroundStyle(Color.fitnessAction)
             }.frame(height: 155)
         }
@@ -231,5 +251,54 @@ struct RecordInsightsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(18)
         .background(Color.fitnessSurface, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+private struct ExerciseStatistics: View {
+    let workouts: [LoggedWorkout]
+    let period: RecordPeriod
+    let unit: MassUnit
+
+    private var trends: [StatisticsPerformanceTrend] {
+        let formatter = WorkoutHistoryRecord.dayFormatter()
+        let points = workouts.flatMap { workout -> [WorkoutExercisePerformancePoint] in
+            let day = workout.formattedRecordDay(formatter)
+            guard day >= period.start && day <= period.end else { return [] }
+            return StatisticsTrends.shared.session(day: day, exercises: workout.summaryExercises)
+        }
+        return StatisticsTrends.shared.performanceTrends(points: points)
+    }
+
+    var body: some View {
+        let data = trends
+        VStack(alignment: .leading, spacing: 12) {
+            Text("종목별 변화").font(.headline)
+            if data.isEmpty {
+                Text("이 기간에 표시할 종목 기록이 없습니다.").foregroundStyle(Color.fitnessMuted)
+            }
+            ForEach(data, id: \.performanceKey) { trend in
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent(trend.exerciseName, value: trend.metricLabel + " · " + unit.symbol())
+                    Chart(trend.points, id: \.label) { point in
+                        if let kg = point.value?.doubleValue {
+                            let value = unit.fromKg(kilograms: kg)
+                            LineMark(x: .value("날짜", point.label), y: .value("기록", value))
+                            PointMark(x: .value("날짜", point.label), y: .value("기록", value))
+                        }
+                    }.chartXAxis(.hidden).frame(height: 116)
+                    if let first = trend.points.first, let last = trend.points.last {
+                        HStack {
+                            Text(first.label)
+                            Spacer()
+                            if let kg = last.value?.doubleValue { Text(mass(kg)) }
+                            Text(last.label)
+                        }.font(.footnote.monospacedDigit()).foregroundStyle(Color.fitnessMuted)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color.fitnessSurface, in: RoundedRectangle(cornerRadius: 16))
     }
 }

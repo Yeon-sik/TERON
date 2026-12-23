@@ -5,8 +5,7 @@ import com.yeonsik.fitness.shared.feature.body.api.BodyMetricsReadApi
 import com.yeonsik.fitness.shared.feature.meal.api.MealReadApi
 import com.yeonsik.fitnessapp.feature.statistics.api.StatisticsReadApi
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsComparisonMetric
-import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsPerformanceMetric
-import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsPerformanceTrend
+import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsTrends
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsPeriod
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsPeriodWindow
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsSnapshot
@@ -14,7 +13,6 @@ import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsTrendPoint
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsValueKind
 import com.yeonsik.fitnessapp.feature.statistics.model.StatisticsDataSufficiency
 import com.yeonsik.fitness.shared.feature.workout.api.WorkoutReadApi
-import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExercisePerformancePoint
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutReadSessionSummary
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -83,7 +81,7 @@ class StatisticsReadRepository(
             window = window,
             workoutVolumeTrend = weeklyWorkoutTrend(currentSessions, currentStart, currentEnd) { it.totalVolumeKg },
             workoutFrequencyTrend = weeklyWorkoutTrend(currentSessions, currentStart, currentEnd) { 1.0 },
-            exercisePerformanceTrends = performanceTrends(currentPerformance),
+            exercisePerformanceTrends = StatisticsTrends.performanceTrends(currentPerformance),
             bodyWeightTrend = weightTrend(currentWeights),
             comparison = comparison(
                 currentSessions,
@@ -150,54 +148,6 @@ class StatisticsReadRepository(
                 )
             }
     }
-
-    private fun performanceTrends(
-        points: List<WorkoutExercisePerformancePoint>
-    ): List<StatisticsPerformanceTrend> =
-        points.groupBy { it.performanceKey }
-            .mapNotNull { (key, rows) ->
-                val hasE1rm = rows.any { it.estimatedOneRepMaxKg?.isFinite() == true }
-                val hasVolume = rows.any { it.volumeKg?.isFinite() == true }
-                val metric = when {
-                    hasE1rm -> StatisticsPerformanceMetric.ESTIMATED_ONE_REP_MAX
-                    hasVolume -> StatisticsPerformanceMetric.SESSION_VOLUME
-                    else -> return@mapNotNull null
-                }
-                val formatter = DateTimeFormatter.ofPattern("M/d", Locale.KOREA)
-                val trendPoints = rows
-                    .mapNotNull { row -> row.date.toLocalDateOrNull()?.let { it to row } }
-                    .groupBy({ it.first }, { it.second })
-                    .toSortedMap()
-                    .map { (date, dayRows) ->
-                        val value = when (metric) {
-                            StatisticsPerformanceMetric.ESTIMATED_ONE_REP_MAX ->
-                                dayRows.mapNotNull { it.estimatedOneRepMaxKg }
-                                    .filter { it.isFinite() }
-                                    .maxOrNull()
-                            StatisticsPerformanceMetric.SESSION_VOLUME ->
-                                dayRows.mapNotNull { it.volumeKg }
-                                    .filter { it.isFinite() }
-                                    .takeIf { it.isNotEmpty() }
-                                    ?.sum()
-                        }
-                        StatisticsTrendPoint(
-                            label = date.format(formatter),
-                            value = value,
-                            date = date.toString()
-                        )
-                    }
-                if (trendPoints.isEmpty()) return@mapNotNull null
-                StatisticsPerformanceTrend(
-                    performanceKey = key,
-                    exerciseName = rows.maxByOrNull { it.date }?.exerciseName
-                        ?.ifBlank { "운동" } ?: "운동",
-                    metric = metric,
-                    points = trendPoints
-                )
-            }
-            .sortedWith(compareByDescending<StatisticsPerformanceTrend> { it.points.size }
-                .thenBy { it.exerciseName })
-            .take(MAX_PERFORMANCE_TRENDS)
 
     private fun comparison(
         currentSessions: List<WorkoutReadSessionSummary>,
@@ -273,7 +223,4 @@ class StatisticsReadRepository(
     private fun String.isBetween(start: LocalDate, end: LocalDate): Boolean =
         toLocalDateOrNull()?.let { it in start..end } == true
 
-    private companion object {
-        const val MAX_PERFORMANCE_TRENDS = 3
-    }
 }
