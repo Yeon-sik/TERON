@@ -189,6 +189,14 @@ struct LoggedSet: Codable, Identifiable, Sendable {
         }
     }
 
+    // Shared WorkoutSet uses zero for absent quantities. Preserve explicit zero inputs
+    // at the Swift boundary so an automatic suggestion never overwrites a saved value.
+    var hasSetInput: Bool {
+        isCompleted || inputWeight != nil || weightKg != nil || reps != nil || rir != nil ||
+            durationSeconds != nil || assistedWeightKg != nil || addedWeightKg != nil ||
+            distanceMeters != nil || loadStateID != nil || sourceSetID != nil
+    }
+
     func pendingCopy(id: UUID, parentID: UUID?) -> LoggedSet {
         var copy = self
         copy.id = id
@@ -484,7 +492,18 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
-    func startWorkout(routineID: UUID?, startedAt: Date = Date(), plannedEnd: Date? = nil, recordedDay: String? = nil) async throws {
+    func startWorkout(routineID: UUID?, startedAt: Date = Date(), plannedEnd: Date? = nil, recordedDay: String? = nil,
+                      proposal: WorkoutSetCountProposal? = nil) async throws {
+        let readiness: DevelopmentCheckInSummary?
+        if let proposal {
+            let formatter = WorkoutHistoryRecord.dayFormatter()
+            guard plannedEnd == nil, recordedDay == nil, routineID?.uuidString == proposal.routineId,
+                  formatter.string(from: startedAt) == proposal.referenceDate,
+                  formatter.string(from: Date()) == proposal.referenceDate else { throw DevelopmentStartError() }
+            readiness = try await IosDevelopmentKt.loadTrainingReadiness(day: proposal.referenceDate)
+        } else {
+            readiness = nil
+        }
         guard cardio.canStartStrength else { throw WorkoutError.workoutInProgress }
         if let plannedEnd {
             let minutes = plannedEnd.timeIntervalSince(startedAt) / 60
@@ -503,6 +522,13 @@ final class WorkoutStore: ObservableObject {
                     data.newOccurrence($0, routineExerciseID: $0.id, useHistory: plannedEnd == nil)
                 }
             )
+            if let proposal {
+                guard let routine, let readiness else { throw DevelopmentStartError() }
+                let day = WorkoutHistoryRecord.dayFormatter().string(from: Date())
+                let plan = try ProgressReportSource.pendingSets(proposal, for: routine, history: data.history,
+                                                                day: day, readiness: readiness)
+                workout.exercises[plan.target].sets = plan.sets
+            }
             workout.plannedEnd = plannedEnd
             workout.manualDay = recordedDay
             data.applySetupNotes(&workout)

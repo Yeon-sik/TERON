@@ -2,6 +2,32 @@ import Charts
 import SwiftUI
 import YeonsikShared
 
+enum DevelopmentWorkoutRoute {
+    case active
+    case prepare(UUID?)
+}
+
+private enum DevelopmentRouteKey: EnvironmentKey {
+    static let defaultValue: @MainActor (DevelopmentWorkoutRoute) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var openDevelopmentWorkout: @MainActor (DevelopmentWorkoutRoute) -> Void {
+        get { self[DevelopmentRouteKey.self] }
+        set { self[DevelopmentRouteKey.self] = newValue }
+    }
+}
+
+extension Notification.Name {
+    static let trainingReadinessChanged = Notification.Name("trainingReadinessChanged")
+}
+
+struct DevelopmentStartError: LocalizedError {
+    var errorDescription: String? {
+        "기록이나 루틴이 바뀌었습니다. 오늘의 운동 제안을 다시 확인해 주세요."
+    }
+}
+
 enum ProgressReportSource {
     // Canonical catalog variants use the same (family, variant) pair as Android.
     // Ambiguous aliases and manually named exercises stay available as evidence only.
@@ -43,6 +69,50 @@ enum ProgressReportSource {
         }
         return analyzer.build(day: day, sessions: sessions, completedDates: dates)
     }
+
+    // A routine can be renamed or reordered after a report is displayed. Resolve by
+    // canonical family, variant, load and record type, without guessing from a name.
+    static func targetIndex(in routine: WorkoutRoutine, sample: DevelopmentPerformanceSample) -> Int? {
+        let session = sample.session
+        guard let key = session.performanceKey, session.routineId == routine.id.uuidString else { return nil }
+        let matching = routine.exercises.indices.filter { index in
+            let row = routine.exercises[index]
+            guard let variant = row.fitnessImageID.flatMap({ variants[$0] }) else { return false }
+            return TrainingProgressSource.shared.key(family: variant.first, variant: variant.last,
+                load: session.loadState, type: row.recordTypeID, group: nil) == key
+        }
+        return matching.count == 1 ? matching.first : nil
+    }
+
+    static func pendingSets(_ proposal: WorkoutSetCountProposal, for routine: WorkoutRoutine,
+                            history: [LoggedWorkout], day: String, readiness: DevelopmentCheckInSummary) throws
+        -> (target: Int, sets: [LoggedSet]) {
+        let current = report(workouts: history, day: day)
+        guard let sample = TrainingSetAdvisor.shared.confirmedSample(report: current, checkIn: readiness, proposal: proposal),
+              let target = targetIndex(in: routine, sample: sample),
+              let workout = history.first(where: { $0.id.uuidString == proposal.sourceRecordId }),
+              let exercise = workout.exercises.first(where: { $0.id.uuidString == proposal.sourceExerciseId })
+        else { throw DevelopmentStartError() }
+
+        // The progress projection partitions by load state. The whole source
+        // occurrence must belong to that partition, including completed warmups.
+        let completed = exercise.sets.filter(\.isCompleted)
+        guard completed.count == sample.session.sets.count else { throw DevelopmentStartError() }
+        let normal = try sample.normalSets.map { row -> LoggedSet in
+            guard let set = completed.first(where: { $0.id.uuidString == row.id }),
+                  let kg = row.loadKg?.doubleValue, kg.isFinite else { throw DevelopmentStartError() }
+            let hasInput = set.inputWeight != nil && set.inputUnitMissing != true
+            return LoggedSet(unit: hasInput ? set.unit : .kg, inputWeight: hasInput ? set.inputWeight : kg,
+                weightKg: set.weightKg, reps: set.reps, assistedWeightKg: set.assistedWeightKg,
+                addedWeightKg: set.addedWeightKg, loadStateID: exercise.loadState(for: set))
+        }
+        guard let last = normal.last else { throw DevelopmentStartError() }
+        let count = Int(proposal.normalSetCount)
+        var result = Array(normal.prefix(count))
+        if count > result.count { result.append(last.pendingCopy(id: UUID(), parentID: nil)) }
+        guard result.count == count else { throw DevelopmentStartError() }
+        return (target, result)
+    }
 }
 
 struct ProgressReportView: View {
@@ -67,10 +137,36 @@ private struct ProgressReportContents: View {
     @State private var followed = UserDefaults.standard.stringArray(forKey: ProgressReportContents.preference)
     @State private var choosing = false
     @State private var showingDistribution = false
+    @State private var readiness: DevelopmentCheckInSummary?
+    @State private var loadFailed = false
+    @State private var revision = 0
+    @Environment(\.openDevelopmentWorkout) private var openWorkout
 
     var body: some View {
         let keys = analyzer.followed(exercises: report.exercises, stored: followed)
+        let suggestions = TrainingSetAdvisor.shared.suggestions(exercises: report.exercises,
+                                                               day: report.windowEnd, checkIn: readiness)
         VStack(alignment: .leading, spacing: 14) {
+            if report.exercises.isEmpty {
+                Text("운동을 완료하면 세트 구성을 제안해요.").font(.headline)
+                Button("루틴에서 준비") { openWorkout(.prepare(nil)) }
+                    .frame(minHeight: 44)
+            } else if loadFailed {
+                Text("준비도 기록을 읽지 못해 운동 제안을 불러오지 못했습니다.")
+                Button("다시 불러오기") { revision += 1 }
+            } else if readiness == nil {
+                ProgressView("운동 제안 확인 중")
+            } else if let next = TrainingSetAdvisor.shared.next(suggestions: suggestions, followed: keys),
+                      let item = report.exercises.first(where: { $0.key == next.exerciseKey }) {
+                WorkoutSuggestionView(suggestion: next, progress: item, detailed: false)
+                NavigationLink {
+                    ExerciseProgressView(progress: item, workouts: workouts, unit: unit, suggestion: next)
+                } label: {
+                    Label("제안 이유와 기록 보기", systemImage: "chevron.right").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("development-suggestion-detail")
+            }
+            Divider()
             HStack {
                 Text("운동 변화").font(.headline)
                 Spacer()
@@ -89,7 +185,8 @@ private struct ProgressReportContents: View {
                 ForEach(keys, id: \.self) { key in
                     if let progress = report.exercises.first(where: { $0.key == key }) {
                         NavigationLink {
-                            ExerciseProgressView(progress: progress, workouts: workouts, unit: unit)
+                            ExerciseProgressView(progress: progress, workouts: workouts, unit: unit,
+                                suggestion: readiness == nil ? nil : suggestions.first { $0.exerciseKey == key })
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 6) {
@@ -103,6 +200,7 @@ private struct ProgressReportContents: View {
                             }.contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("development-progress-" + progress.key)
                     }
                 }
             }
@@ -114,12 +212,98 @@ private struct ProgressReportContents: View {
         }
         .padding(16)
         .background(Color.fitnessSurface, in: RoundedRectangle(cornerRadius: 18))
+        .onReceive(NotificationCenter.default.publisher(for: .trainingReadinessChanged)) { _ in revision += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in revision += 1 }
+        .task(id: revision) {
+            readiness = nil
+            loadFailed = false
+            do {
+                let value = try await IosDevelopmentKt.loadTrainingReadiness(day: report.windowEnd)
+                if !Task.isCancelled { readiness = value }
+            } catch {
+                if !Task.isCancelled { loadFailed = true }
+            }
+        }
         .sheet(isPresented: $choosing) {
             ProgressExercisePicker(exercises: report.exercises, initial: keys) { pending in
                 guard analyzer.canSave(exercises: report.exercises, keys: pending) else { return }
                 UserDefaults.standard.set(pending, forKey: Self.preference)
                 followed = pending
                 choosing = false
+            }
+        }
+    }
+}
+
+private struct WorkoutSuggestionView: View {
+    let suggestion: DevelopmentSetSuggestion
+    let progress: DevelopmentExerciseProgress
+    let detailed: Bool
+    @EnvironmentObject private var store: WorkoutStore
+    @Environment(\.openDevelopmentWorkout) private var openWorkout
+    @State private var starting = false
+    @State private var failure: String?
+
+    private var routine: WorkoutRoutine? {
+        let id = progress.comparison.current.session.routineId
+        return store.data?.routines.first { $0.id.uuidString == id }
+    }
+
+    var body: some View {
+        let sample = progress.comparison.current
+        VStack(alignment: .leading, spacing: 10) {
+            if !detailed {
+                Text("다음 운동").font(.headline)
+                Text(suggestion.exerciseName)
+            }
+            Text(ProgressPresentationKt.developmentSetSummary(suggestion: suggestion))
+                .font(.title3.bold())
+            Text(suggestion.reason)
+            if detailed {
+                Text("제안 이유").font(.headline)
+                ForEach(suggestion.evidence, id: \.self) { Text($0).font(.subheadline) }
+                Text("최근 기록을 바탕으로 한 앱의 조정 제안이에요. 몸 상태에 맞게 바꿔도 괜찮아요.")
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
+            }
+            if store.data?.inProgress != nil {
+                Button("진행 중인 운동 이어하기") { openWorkout(.active) }
+                    .frame(minHeight: 44)
+            } else if let proposal = suggestion.proposal, let routine,
+                      proposal.referenceDate == WorkoutHistoryRecord.dayFormatter().string(from: Date()),
+                      ProgressReportSource.targetIndex(in: routine, sample: sample) != nil {
+                Text("\(routine.name) · 이 종목의 일반 본세트만 이번 운동에 준비해요. 이전 중량과 반복수는 운동 중 바꿀 수 있어요.")
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                Button {
+                    start(proposal, routine: routine)
+                } label: {
+                    Text(starting ? "운동 준비 중…" : "이 구성으로 루틴 시작")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(starting || store.isWorking)
+                .accessibilityIdentifier("development-start")
+            } else {
+                Text("세트 자동 적용 없이 루틴에서 준비해 주세요.")
+                    .font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                Button("루틴에서 준비") { openWorkout(.prepare(routine?.id)) }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("development-prepare")
+            }
+            if let failure { Text(failure).foregroundStyle(.red).font(.subheadline) }
+        }
+    }
+
+    private func start(_ proposal: WorkoutSetCountProposal, routine: WorkoutRoutine) {
+        guard !starting else { return }
+        starting = true
+        failure = nil
+        Task { @MainActor in
+            defer { starting = false }
+            do {
+                try await store.startWorkout(routineID: routine.id, proposal: proposal)
+                openWorkout(.active)
+            } catch {
+                failure = error.localizedDescription
             }
         }
     }
@@ -160,6 +344,7 @@ private struct ProgressExercisePicker: View {
                             }
                         }
                     }
+                    .accessibilityIdentifier("development-choice-" + item.key)
                     .accessibilityValue(checked ? "선택됨" : "선택 안 됨")
                     .disabled(!analyzer.selectable(pending: pending, key: item.key))
                 }
@@ -189,6 +374,7 @@ private struct ProgressEvidenceLink: View {
             } label: {
                 Text(label).frame(minHeight: 44)
             }
+            .accessibilityIdentifier("development-record-" + session.exerciseOccurrenceId)
         }
     }
 }
@@ -197,6 +383,7 @@ private struct ExerciseProgressView: View {
     let progress: DevelopmentExerciseProgress
     let workouts: [LoggedWorkout]
     let unit: MassUnit
+    let suggestion: DevelopmentSetSuggestion?
     @State private var historyOpen = false
 
     var body: some View {
@@ -204,6 +391,10 @@ private struct ExerciseProgressView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(ProgressPresentationKt.sessionContext(session: comparison.current.session))
+                if let suggestion {
+                    WorkoutSuggestionView(suggestion: suggestion, progress: progress, detailed: true)
+                    Divider()
+                }
                 Text(ProgressPresentationKt.comparisonHeadline(comparison: comparison, unit: unit)).font(.headline)
                 if comparison.state == .comparable {
                     Text(ProgressPresentationKt.comparisonBasis(comparison: comparison, unit: unit))
@@ -351,6 +542,14 @@ private struct TrainingEvidenceSheet: View {
             .navigationTitle("연구 근거로 추가 점검")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if result != nil {
+                        Button("다시 불러오기") {
+                            result = nil
+                            revision += 1
+                        }.accessibilityIdentifier("development-refresh-evidence")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } }
             }
             .task(id: revision) {
@@ -376,6 +575,7 @@ private struct TrainingEvidenceSheet: View {
                 LabeledContent("컨디션 기록", value: "\(report.conditionDays)일")
                 Text("이 기기의 운동·체중·컨디션 기록을 사용합니다. 수면과 에너지 점수는 미기록으로 둡니다.")
                     .font(.subheadline).foregroundStyle(Color.fitnessMuted)
+                    .accessibilityIdentifier("development-evidence-loaded-\(revision)")
             }
             Section("판단에 사용한 기록") {
                 LabeledContent("최근 7일 준비도 2 이하", value: "\(report.lowReadinessDays)일")

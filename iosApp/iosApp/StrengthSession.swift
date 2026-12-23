@@ -54,10 +54,19 @@ extension WorkoutData {
         }
     }
 
-    func activeHistory(for exercise: LoggedExercise, in workout: LoggedWorkout) -> ActiveExerciseHistory {
+    func activeHistory(for exercise: LoggedExercise, in workout: LoggedWorkout)
+        -> (activity: ActiveExerciseHistory, previous: WorkoutExerciseHistory?) {
         let titles = Dictionary(uniqueKeysWithValues: history.map { ($0.id.uuidString, $0.title) })
-        return WorkoutExerciseHistoryRules.shared.active(entries: exerciseHistory(exercise.presentation),
-            titles: titles, throughDay: workout.formattedRecordDay(WorkoutHistoryRecord.dayFormatter()))
+        let entries = exerciseHistory(exercise.presentation)
+        let day = workout.formattedRecordDay(WorkoutHistoryRecord.dayFormatter())
+        let activity = WorkoutExerciseHistoryRules.shared.active(entries: entries, titles: titles, throughDay: day)
+        // iOS stores the start instant, not Room's created_at. Exclude later same-day sessions
+        // when entering a past workout without narrowing the all-time bests above.
+        let later = Set(history.lazy.filter { $0.startedAt >= workout.startedAt }.map { $0.id.uuidString })
+        let previous = entries.filter {
+            $0.recordId != workout.id.uuidString && ($0.date < day || ($0.date == day && !later.contains($0.recordId)))
+        }.max { $0.date < $1.date }
+        return (activity, previous)
     }
 
     mutating func sortWorkoutHistory() {

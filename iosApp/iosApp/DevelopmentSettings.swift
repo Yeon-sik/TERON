@@ -188,7 +188,9 @@ private struct ProgressEditorForm: View {
                 switch kind {
                 case .profile: try await settings.saveProfile(height: height, weight: weight)
                 case .goal: try await settings.saveTarget(objective: objective, weekly: weekly, focus: focus)
-                case .condition: try await settings.saveCheckIn(water: water, readiness: readiness)
+                case .condition:
+                    try await settings.saveCheckIn(water: water, readiness: readiness)
+                    NotificationCenter.default.post(name: .trainingReadinessChanged, object: nil)
                 }
                 saved()
             } catch { failure = error.localizedDescription }

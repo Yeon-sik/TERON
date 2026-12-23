@@ -95,6 +95,44 @@ final class WorkoutStructureStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testSetReferenceUsesEarlierMatchingSessionAndPreservesSparseSetIdentity() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var completed = LoggedSet(unit: .lb, inputWeight: 100, weightKg: 45.359237,
+            reps: 10, rir: 2, completed: true, loadStateID: "external_load")
+        completed.sourceIndex = 3
+        completed.setTypeID = "warmup"
+        let saved = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Bench", sets: [completed])
+        let current = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Bench", sets: [LoggedSet(unit: .kg)])
+        func session(_ day: String, seconds: TimeInterval, exercise: LoggedExercise) -> LoggedWorkout {
+            let instant = start.addingTimeInterval(seconds)
+            return LoggedWorkout(id: UUID(), routineID: nil, title: "Session", startedAt: instant, completedAt: instant,
+                                 exercises: [exercise], manualDay: day)
+        }
+        let prior = session("2026-03-02", seconds: -20, exercise: saved)
+        var active = session("2026-03-02", seconds: 0, exercise: current)
+        active.completedAt = nil
+        var unrelated = saved
+        unrelated.manualRecordType = "time"
+        var data = WorkoutData()
+        data.history = [session("2026-03-03", seconds: 100, exercise: saved),
+                        session("2026-03-02", seconds: 1, exercise: saved),
+                        session("2026-03-02", seconds: -1, exercise: unrelated),
+                        session("2026-03-02", seconds: -10, exercise: current), prior]
+        let reference = try XCTUnwrap(data.activeHistory(for: current, in: active).previous)
+        XCTAssertEqual(reference.recordId, prior.id.uuidString)
+        let source = try XCTUnwrap(reference.sets.first)
+        XCTAssertEqual(source.setIndex, 3)
+        XCTAssertEqual(source.setType.id, "warmup")
+        XCTAssertEqual(source.inputLoadUnit, .lb)
+        XCTAssertEqual(source.inputLoadValue?.doubleValue, 100)
+        XCTAssertFalse(try XCTUnwrap(current.sets.first).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, inputWeight: 0).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, reps: 0).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, durationSeconds: 0).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, loadStateID: "bodyweight").hasSetInput)
+    }
+
+    @MainActor
     func testSessionComparisonUsesOnlyEarlierWorkoutsAndRespectsManualRecordDay() throws {
         let routineID = UUID()
         func session(_ day: String, _ seconds: TimeInterval, routine: UUID? = nil) -> LoggedWorkout {

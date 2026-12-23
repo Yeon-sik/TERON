@@ -21,6 +21,11 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.yeonsik.fitness.shared.feature.settings.IosDisplaySettings
 import com.yeonsik.fitness.shared.feature.settings.IosFitnessTheme
 import com.yeonsik.fitnessapp.feature.workout.ui.WorkoutActiveExerciseHistory
+import com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSetDraftValues
+import com.yeonsik.fitnessapp.feature.workout.ui.WorkoutSetReference
+import com.yeonsik.fitnessapp.feature.workout.ui.initialWorkoutSetSuggestion
+import com.yeonsik.fitnessapp.feature.workout.ui.precedingCompletedWorkoutSet
+import com.yeonsik.fitnessapp.feature.workout.ui.previousWorkoutSet
 import com.yeonsik.fitness.shared.feature.exercise.model.LoadState
 import com.yeonsik.fitness.shared.feature.workout.model.*
 import com.yeonsik.fitnessapp.core.ui.FitnessCard
@@ -29,14 +34,18 @@ import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 import platform.UIKit.UIViewController
 
 data class IosSetRow(
-    val id: String, val unit: MassUnit, val weight: String, val reps: String, val rir: String,
-    val completed: Boolean, val storedLoad: Double?, val storedKg: Double?,
-    val duration: String, val loadStateId: String?, val setTypeId: String?
-)
+    val source: WorkoutSet, val unit: MassUnit, val weight: String, val reps: String, val rir: String,
+    val storedKg: Double?, val duration: String, val untouched: Boolean
+) {
+    val id get() = source.id
+    val completed get() = source.isCompleted
+}
 
 private data class SetText(val weight: String, val reps: String, val rir: String, val unit: MassUnit,
                            val duration: String, val state: LoadState?)
-private fun IosSetRow.text() = SetText(weight, reps, rir, unit, duration, LoadState.fromId(loadStateId))
+private fun IosSetRow.text() = SetText(weight, reps, rir, unit, duration, source.loadState)
+private fun WorkoutSetDraftValues.text(unit: MassUnit, separator: String) =
+    SetText(load.replace(".", separator), reps, rir, unit, duration, loadState)
 
 interface IosSetWriteReply {
     fun finish(error: String?)
@@ -57,6 +66,7 @@ class IosSetEditorHost(private val decimalSeparator: String) {
     private var type by mutableStateOf(StrengthRecordType.WEIGHT_REPS)
     private var allowedStates by mutableStateOf(emptyList<LoadState>())
     private val drafts = mutableStateMapOf<String, SetText>()
+    private var selectedId by mutableStateOf<String?>(null)
     private var writing by mutableStateOf(false)
     private var error by mutableStateOf<String?>(null)
 
@@ -74,6 +84,7 @@ class IosSetEditorHost(private val decimalSeparator: String) {
         this.rows = rows
         val ids = rows.mapTo(mutableSetOf()) { it.id }
         drafts.keys.toList().filterNot(ids::contains).forEach(drafts::remove)
+        selectedId = selectedId?.takeIf(ids::contains)
     }
 
     private fun write(onSuccess: () -> Unit = {}, action: (IosSetWriteReply) -> Unit) {
@@ -90,7 +101,7 @@ class IosSetEditorHost(private val decimalSeparator: String) {
     }
 
     fun controller(storage: IosSetEditorStorage, options: IosWorkoutStructureHost,
-                   structure: IosWorkoutStructureStorage, history: ActiveExerciseHistory,
+                   structure: IosWorkoutStructureStorage, history: ActiveExerciseHistory, previous: WorkoutExerciseHistory?,
                    onExercise: (String) -> Unit): UIViewController = ComposeUIViewController {
         IosFitnessTheme {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -108,7 +119,7 @@ class IosSetEditorHost(private val decimalSeparator: String) {
                             verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
                             // Keep one copy of native note and rest editors across both modes.
                             options.Controls(structure, if (showingOptions) null else type)
-                            if (!showingOptions) SetTable(storage)
+                            if (!showingOptions) SetTable(storage, previous)
                         }
                     }
                     if (!showingOptions) {
@@ -121,8 +132,10 @@ class IosSetEditorHost(private val decimalSeparator: String) {
     }
 
     @Composable
-    private fun SetTable(storage: IosSetEditorStorage) {
+    private fun SetTable(storage: IosSetEditorStorage, previous: WorkoutExerciseHistory?) {
         val columns = workoutSetInputColumns(type.id, hasLoadState = false)
+        val selected = selectedId ?: rows.firstOrNull { !it.completed }?.id ?: rows.lastOrNull()?.id
+        val saved = remember(rows) { rows.map { it.source } }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val minimum = columns.minimumWidth * scale
@@ -133,14 +146,25 @@ class IosSetEditorHost(private val decimalSeparator: String) {
                     WorkoutSetTableHeader(fitted)
                     rows.forEachIndexed { index, row ->
                         key(row.id) {
+                            val current = selected == row.id
                             SetRowEditor(row, drafts[row.id], index + 1, fitted, type, allowedStates, writing, decimalSeparator,
                                 OrdinarySetRules.canRemove(rows.size, index + 1L, index == 0),
-                                onEdit = { drafts[row.id] = it },
+                                previous = previousWorkoutSet(previous, row.source), previousDate = previous?.date.orEmpty(),
+                                current = current,
+                                preceding = if (current) precedingCompletedWorkoutSet(saved, row.source.setIndex) else null,
+                                onSelect = { selectedId = row.id },
+                                onEdit = { selectedId = row.id; drafts[row.id] = it },
                                 onCancel = { drafts.remove(row.id) },
                                 onInvalid = { error = "중량은 0 이상의 숫자, 횟수·시간·RIR은 0 이상의 정수로 입력하세요." },
                                 onRemove = { write { storage.remove(row.id, it) } },
                                 onSave = { entry, unit ->
-                                    write({ drafts.remove(row.id) }) { storage.save(row.id, entry, unit, it) }
+                                    write({
+                                        drafts.remove(row.id)
+                                        if (entry.completed && !row.completed && current) {
+                                            selectedId = rows.firstOrNull { !it.completed && it.source.setIndex > row.source.setIndex }?.id
+                                                ?: rows.firstOrNull { !it.completed && it.id != row.id }?.id ?: row.id
+                                        }
+                                    }) { storage.save(row.id, entry, unit, it) }
                                 })
                         }
                     }
@@ -148,7 +172,7 @@ class IosSetEditorHost(private val decimalSeparator: String) {
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        FitnessOutlinedButton(onClick = { write { storage.add(it) } },
+        FitnessOutlinedButton(onClick = { write({ selectedId = null }) { storage.add(it) } },
             enabled = !writing, modifier = Modifier.fillMaxWidth().testTag("add-set")) { Text("세트 추가") }
     }
 }
@@ -175,21 +199,26 @@ private fun ExerciseIllustration(name: String, imageId: String) {
 private fun SetRowEditor(
     row: IosSetRow, draft: SetText?, number: Int, columns: WorkoutSetInputColumns, type: StrengthRecordType,
     allowed: List<LoadState>, writing: Boolean, separator: String, canRemove: Boolean,
+    previous: WorkoutSet?, previousDate: String, current: Boolean, preceding: WorkoutSet?, onSelect: () -> Unit,
     onEdit: (SetText) -> Unit, onCancel: () -> Unit, onInvalid: () -> Unit, onRemove: () -> Unit,
     onSave: (WorkoutSetInput, MassUnit) -> Unit
 ) {
-    val text = draft ?: row.text()
+    // Suggestions stay in the editor. Only an explicit save or completion writes to the owner.
+    val suggestion = remember(row, previous, type, allowed) {
+        if (row.untouched) initialWorkoutSetSuggestion(row.source, previous, type.id, row.unit, allowed) else null
+    }
+    val text = draft ?: suggestion?.text(row.unit, separator) ?: row.text()
     val (weight, reps, rir, unit) = text
     val dirty = draft != null
     var menu by remember { mutableStateOf(false) }
     val description = "${number}세트"
-    val setType = WorkoutSetType.fromId(row.setTypeId)
+    val setType = row.source.setType
     var loadMenu by remember { mutableStateOf(false) }
     val save: (Boolean) -> Unit = { completed ->
         if (!writing) {
-            val sameLoad = unit == row.unit && text.state == LoadState.fromId(row.loadStateId)
+            val sameLoad = unit == row.unit && text.state == row.source.loadState
             val entry = StrengthSetRules.read(type, text.state, weight.replace(separator, "."), reps, text.duration, rir, unit,
-                if (sameLoad) row.weight.replace(separator, ".") else "", row.storedLoad, row.storedKg, completed)
+                if (sameLoad) row.weight.replace(separator, ".") else "", row.source.inputLoadValue, row.storedKg, completed)
             if (entry == null) onInvalid() else onSave(entry, unit)
         }
     }
@@ -198,13 +227,14 @@ private fun SetRowEditor(
         { onEdit(text.copy(weight = it)) }, { onEdit(text.copy(reps = it)) },
         { onEdit(text.copy(duration = it)) }, { onEdit(text.copy(rir = it)) },
         KeyboardActions.Default, KeyboardActions.Default, enabled = !writing)
-    val keyboard = remember(fields.fieldLabels) { SetKeyboard(fields.fieldLabels) { finish() } }
+    val select by rememberUpdatedState(onSelect)
+    val keyboard = remember(fields.fieldLabels) { SetKeyboard(fields.fieldLabels, onFocus = { select() }) { finish() } }
     CompositionLocalProvider(LocalSetKeyboard provides keyboard) {
         WorkoutSetTableRow(columns,
             fields = fields,
             setContent = {
                 Box {
-                    TextButton(onClick = { menu = true }, enabled = !writing, contentPadding = PaddingValues(0.dp),
+                    TextButton(onClick = { onSelect(); menu = true }, enabled = !writing, contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.testTag("menu-set-$number").semantics { contentDescription = "$description 설정" }) {
                         Text(setType.marker.ifBlank { number.toString() })
                     }
@@ -226,7 +256,7 @@ private fun SetRowEditor(
             removeContent = { WorkoutSetRemoveButton("$description 삭제", canRemove && !writing, onRemove, Modifier.testTag("remove-set-$number")) }
         )
         if (allowed.size > 1) Box {
-            TextButton(onClick = { loadMenu = true }, enabled = !writing, modifier = Modifier.testTag("load-set-$number")
+            TextButton(onClick = { onSelect(); loadMenu = true }, enabled = !writing, modifier = Modifier.testTag("load-set-$number")
                 .semantics { contentDescription = "$description 부하 방식" }) {
                 Text("부하 · ${text.state?.displayNameKo ?: "미지정"}")
             }
@@ -238,6 +268,10 @@ private fun SetRowEditor(
                     })
                 }
             }
+        }
+        if (current) {
+            WorkoutSetReference(row.source, previous, previousDate, preceding, type.id, unit, allowed, text.state,
+                enabled = !writing, onFill = { onEdit(it.text(unit, separator)) })
         }
     }
 }

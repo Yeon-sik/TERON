@@ -121,6 +121,17 @@ private struct WorkoutTabs: View {
                 .environmentObject(store)
                 .environmentObject(cardio)
                 .environmentObject(memo)
+                .environment(\.openDevelopmentWorkout, { route in
+                    select(.fitness)
+                    switch route {
+                    case .active: path = [.strength, .active]
+                    case .prepare(let id):
+                        path = [.strength]
+                        if let id, store.data?.routines.contains(where: { $0.id == id }) == true {
+                            path.append(.routine(id))
+                        }
+                    }
+                })
         }
         .ignoresSafeArea()
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
@@ -936,7 +947,7 @@ private struct SetTableController: UIViewControllerRepresentable {
         let structure = context.coordinator.structure
         let history = (store.data ?? WorkoutData()).activeHistory(for: exercise, in: workout)
         return host.controller(storage: context.coordinator, options: structure.host, structure: structure,
-                               history: history) { value in
+                               history: history.activity, previous: history.previous) { value in
             if let id = UUID(uuidString: value) { selectExercise(id) }
         }
     }
@@ -946,18 +957,17 @@ private struct SetTableController: UIViewControllerRepresentable {
             controller.view.endEditing(true)
             host.showingOptions = showingOptions
         }
-        let rows = exercise.sets.map { set in
+        let rows = exercise.sets.enumerated().map { index, set in
             let state = exercise.loadState(for: set)
             let kg = set.canonicalLoadKg(state: state, recordType: exercise.recordTypeID)
             let load = (set.inputUnitMissing == true ? nil : set.inputWeight) ?? kg.map { set.unit.sharedUnit.fromKg(kilograms: $0) }
             let weight = load.map {
                 $0.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
             } ?? ""
-            return IosSetRow(id: set.id.uuidString, unit: set.unit.sharedUnit, weight: weight,
+            return IosSetRow(source: exercise.summarySet(set, number: index + 1), unit: set.unit.sharedUnit, weight: weight,
                 reps: set.reps.map { String($0) } ?? "", rir: set.rir.map { String($0) } ?? "",
-                completed: set.isCompleted, storedLoad: set.inputWeight.map { KotlinDouble(value: $0) },
                 storedKg: kg.map { KotlinDouble(value: $0) },
-                duration: set.durationSeconds.map { String($0) } ?? "", loadStateId: state, setTypeId: set.setTypeID)
+                duration: set.durationSeconds.map { String($0) } ?? "", untouched: !set.hasSetInput)
         }
         host.update(rows: rows, recordType: exercise.recordTypeID, allowedLoadStates: exercise.catalog?.allowedLoadStates ?? [])
         host.updatePresentation(name: exercise.name, imageId: exercise.presentation.fitnessImageID ?? "",

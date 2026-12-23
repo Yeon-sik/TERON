@@ -114,21 +114,25 @@ extension LoggedWorkout {
 }
 
 extension LoggedExercise {
+    func summarySet(_ set: LoggedSet, number: Int) -> WorkoutSet {
+        IosWorkoutSummaryKt.iosSummarySet(id: set.id.uuidString, index: Int32(clamping: number),
+            weightKg: set.weightKg.map { KotlinDouble(value: $0) },
+            inputWeight: set.inputWeight.map { KotlinDouble(value: $0) },
+            unit: set.inputUnitMissing == true || set.inputWeight == nil ? nil : set.unit.sharedUnit,
+            reps: set.reps.map { KotlinInt(value: $0) }, rir: set.rir.map { KotlinInt(value: Int32(clamping: $0)) },
+            completed: set.isCompleted, duration: set.durationSeconds.map { KotlinInt(value: $0) },
+            distance: set.distanceMeters.map { KotlinDouble(value: $0) }, rest: set.restSeconds.map { KotlinInt(value: $0) },
+            assistedKg: set.assistedWeightKg.map { KotlinDouble(value: $0) },
+            addedKg: set.addedWeightKg.map { KotlinDouble(value: $0) },
+            loadState: self.loadState(for: set), setType: set.setTypeID, dropParent: set.dropParentSetID?.uuidString,
+            storedVolumeKg: set.storedVolumeKg.map { KotlinDouble(value: $0) })
+    }
+
     func summaryExercise(order: Int) -> WorkoutSessionExercise {
         let linked = self.linkedCatalogID.flatMap { OrdinaryExerciseCatalog.byID[$0] }
         let displayMetadata = self.catalog ?? linked
         let rows = self.sets.enumerated().map { index, set in
-            IosWorkoutSummaryKt.iosSummarySet(id: set.id.uuidString, index: Int32(clamping: set.sourceIndex ?? (index + 1)),
-                weightKg: set.weightKg.map { KotlinDouble(value: $0) },
-                inputWeight: set.inputWeight.map { KotlinDouble(value: $0) },
-                unit: set.inputUnitMissing == true || set.inputWeight == nil ? nil : set.unit.sharedUnit,
-                reps: set.reps.map { KotlinInt(value: $0) }, rir: set.rir.map { KotlinInt(value: Int32(clamping: $0)) },
-                completed: set.isCompleted, duration: set.durationSeconds.map { KotlinInt(value: $0) },
-                distance: set.distanceMeters.map { KotlinDouble(value: $0) }, rest: set.restSeconds.map { KotlinInt(value: $0) },
-                assistedKg: set.assistedWeightKg.map { KotlinDouble(value: $0) },
-                addedKg: set.addedWeightKg.map { KotlinDouble(value: $0) },
-                loadState: self.loadState(for: set), setType: set.setTypeID, dropParent: set.dropParentSetID?.uuidString,
-                storedVolumeKg: set.storedVolumeKg.map { KotlinDouble(value: $0) })
+            summarySet(set, number: set.sourceIndex ?? (index + 1))
         }
         return IosWorkoutSummaryKt.iosSummaryExercise(id: self.id.uuidString,
             exerciseId: displayMetadata?.id ?? self.sourceExerciseID ?? "manual",
