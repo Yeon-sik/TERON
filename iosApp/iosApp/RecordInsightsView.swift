@@ -152,6 +152,7 @@ struct RecordInsightsView: View {
                 }
                 if section == .progress {
                     DevelopmentSettings(refreshRecords: refreshRecords)
+                    ProgressReportView(workouts: workouts, day: day, unit: unit)
                     card("이전 \(length)일과 비교") {
                         Text("이전 기간  →  선택 기간").font(.subheadline).foregroundStyle(Color.fitnessMuted)
                         LabeledContent("운동한 날", value: "\(before.activeDays)일  →  \(now.activeDays)일")

@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.workout.data
 
+import com.yeonsik.fitness.shared.feature.workout.model.TrainingProgressSource
 import com.yeonsik.fitnessapp.feature.workout.model.SummaryMuscle
 import com.yeonsik.fitnessapp.feature.workout.model.summaryMuscleLabels
 import android.content.Context
@@ -961,10 +962,6 @@ class WorkoutRoomStorage(
                 for ((loadState, rows) in completed.groupBy { it.loadState }) {
                     val identity = exercise.familyIdentity
                     val unloaded = type == FitnessRecordContract.REPS_ONLY || type == FitnessRecordContract.TIME
-                    val identityKey = ExercisePerformanceKey.of(identity, loadState)?.stableValue()
-                        ?: identity?.takeIf { unloaded && it.hasVariantIdentity() }?.let {
-                            "${it.familyId}|${it.canonicalVariantKey}|unloaded"
-                        }
                     val groupType = exercise.groupType.takeIf { exercise.supersetGroupId != null }
                     result += WorkoutProgressSession(
                         recordId = record.id,
@@ -975,7 +972,9 @@ class WorkoutRoomStorage(
                         exerciseName = exercise.name.ifBlank { "운동" },
                         bodyPart = exercise.uiPart,
                         recordType = type,
-                        performanceKey = identityKey?.let { "$it|$type|${groupType?.id ?: "single"}" },
+                        performanceKey = TrainingProgressSource.key(
+                            identity?.familyId, identity?.canonicalVariantKey, loadState, type, groupType
+                        ),
                         loadState = loadState,
                         groupType = groupType,
                         sets = rows.map { set ->

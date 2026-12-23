@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.development.ui
 
+import com.yeonsik.fitness.shared.feature.development.TrainingProgressAnalyzer
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.LiveData
@@ -182,11 +183,7 @@ class DevelopmentViewModel @JvmOverloads constructor(
                 }
                 val preferences = runCatching { trackingRepository?.followedExerciseKeys(scope) }
                 val exercises = training.getOrNull()?.exercises.orEmpty()
-                val available = exercises.map { it.key }.toSet()
-                val stored = preferences.getOrNull()
-                val selected = stored?.filter { it in available }
-                val followed = if (stored == null || stored.isNotEmpty() && selected.isNullOrEmpty())
-                    exercises.take(3).map { it.key } else selected.orEmpty()
+                val followed = TrainingProgressAnalyzer.followed(exercises, preferences.getOrNull())
                 mainHandler.post {
                     if (request == reportRequestVersion && reportIdentity == (scope.ownerId to date)) {
                         mutableState.value = DevelopmentUiState.Ready(scope.ownerId, report,
@@ -218,9 +215,8 @@ class DevelopmentViewModel @JvmOverloads constructor(
 
     fun followExercises(scope: AccountScope, keys: List<String>) {
         val state = mutableState.value as? DevelopmentUiState.Ready ?: return
-        if (state.ownerId != scope.ownerId || keys.size > 5 || keys.distinct().size != keys.size) return
-        val available = state.training?.exercises.orEmpty().map { it.key }.toSet()
-        if (keys.any { it !in available }) return
+        if (state.ownerId != scope.ownerId ||
+            !TrainingProgressAnalyzer.canSave(state.training?.exercises.orEmpty(), keys)) return
         val request = ++trackingRequestVersion
         val reportRequest = reportRequestVersion
         mutableState.value = state.copy(followedKeys = keys.toList(), trackingMessage = null)
