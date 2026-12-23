@@ -38,7 +38,7 @@ public final class WorkoutTransferCodec {
             putNullable(root, "exportedAt", document.exportedAt);
             JSONArray workouts = new JSONArray();
             for (Session session : document.sessions) {
-                workouts.put(encodeSession(session, document.formatVersion));
+                workouts.put(encodeSession(session, document.formatVersion, document.sourceApp));
             }
             root.put("workouts", workouts);
             return root.toString();
@@ -88,8 +88,19 @@ public final class WorkoutTransferCodec {
         }
     }
 
-    private static JSONObject encodeSession(Session session, int version) throws Exception {
+    private static JSONObject encodeSession(Session session, int version, String defaultSource) throws Exception {
         JSONObject object = new JSONObject();
+        if (version >= V2) {
+            // The v2 reader already accepts these session fields. A re-export may contain multiple
+            // writers and cardio summaries without any cardio_<activity> exercise marker.
+            if (!session.sourceApp.equals(defaultSource)) object.put("sourceApp", session.sourceApp);
+            if ("cardio".equals(session.workoutType)) {
+                object.put("workoutType", session.workoutType);
+                putNullable(object, "category", session.category);
+                putNullable(object, "durationSeconds", session.durationSeconds);
+            }
+            if (needsExplicitDate(session)) object.put("date", session.date);
+        }
         object.put("sourceRecordId", session.sourceRecordId);
         putNullable(object, "status", session.status);
         putNullable(object, "title", session.title);
@@ -558,6 +569,14 @@ public final class WorkoutTransferCodec {
             return true;
         }
         return first.equals(second);
+    }
+
+    private static boolean needsExplicitDate(Session session) {
+        try {
+            return !session.date.equals(resolveDate(null, session.startedAt));
+        } catch (IllegalArgumentException missingOrInvalidStart) {
+            return true;
+        }
     }
 
     private static String resolveDate(String explicitDate, String startedAt) {

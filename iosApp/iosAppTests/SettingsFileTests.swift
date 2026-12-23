@@ -17,7 +17,7 @@ final class SettingsFileTests: XCTestCase {
             ])
         let cardio = CardioLog(activityID: "walking", environmentID: "outdoor", title: "걷기",
             startedAt: workout.startedAt, status: "completed", durationMillis: 75_000)
-        let output = try SettingsTransfer.encode(history: [workout, missing], cardio: [cardio])
+        let output = try SettingsTransfer.encode(history: [workout, missing], cardio: [cardio], importedCardio: [])
         XCTAssertTrue(output.summary.contains("근력 1건은 제외"))
         let imported = try AndroidWorkoutImport.read(output.bytes)
         XCTAssertEqual(imported.workouts.map(\.id), [workout.id])
@@ -26,7 +26,71 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertEqual(sets.first?.unit, .lb)
         XCTAssertEqual(sets.first?.inputWeight, 100)
         XCTAssertEqual(sets.last?.assistedWeightKg, 15.87573295)
-        XCTAssertThrowsError(try SettingsTransfer.encode(history: [missing], cardio: []))
+        XCTAssertThrowsError(try SettingsTransfer.encode(history: [missing], cardio: [], importedCardio: []))
+    }
+
+    func testReexportKeepsNonUuidCardioReceiptAndUsesCurrentMeasurementsOnly() throws {
+        let source: AndroidRow = ["format": "yeonsik.workout-transfer", "formatVersion": 2,
+            "sourceApp": "yeonsik.fitnessapp",
+            "workouts": [["sourceApp": "legacy.runner", "sourceRecordId": "session-071",
+                           "date": "2026-10-02", "workoutType": "cardio", "category": "walking",
+                           "durationSeconds": 19, "exercises": [AndroidRow]()] as AndroidRow]]
+        let first = try AndroidWorkoutImport.read(JSONSerialization.data(withJSONObject: source))
+        let receipt = try XCTUnwrap(first.cardio.first)
+        var log = receipt.record
+        log.durationMillis = 87_000
+        let strength = try fixture()
+        let output = try SettingsTransfer.encode(history: [strength], cardio: [log], importedCardio: [receipt])
+        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: output.bytes) as? AndroidRow)
+        let exported = try XCTUnwrap(try document.objects("workouts").last)
+        XCTAssertEqual(try exported.string("sourceApp"), "legacy.runner")
+        XCTAssertEqual(try exported.string("sourceRecordId"), "session-071")
+        XCTAssertEqual(try exported.integer("durationSeconds"), 87)
+        XCTAssertEqual(try exported.string("date"), "2026-10-02")
+        XCTAssertNil(exported["startedAt"])
+        XCTAssertNil(exported["sourceOwnerID"])
+        XCTAssertNil(exported["user_id"])
+        let received = try AndroidWorkoutImport.read(output.bytes)
+        XCTAssertEqual(received.cardio.first?.id, receipt.id)
+        XCTAssertEqual(received.cardio.first?.record.activityID, "walking")
+        XCTAssertEqual(received.workouts.first?.importSource?.recordID, strength.importSource?.recordID)
+        XCTAssertEqual(received.workouts.first?.importSource?.app, strength.importSource?.app)
+        var local = WorkoutData()
+        _ = try received.merge(into: &local, cardioCanStart: true)
+        XCTAssertEqual(try received.merge(into: &local, cardioCanStart: true).duplicates, 2)
+        let wrong = ImportedCardioWorkout(sourceRecordID: receipt.sourceRecordID, sourceOwnerID: "other",
+            sourceApp: receipt.sourceApp, record: log, points: [])
+        XCTAssertThrowsError(try SettingsTransfer.encode(history: [], cardio: [log], importedCardio: [wrong]))
+        XCTAssertThrowsError(try SettingsTransfer.encode(history: [], cardio: [log], importedCardio: [receipt, receipt]))
+    }
+
+    @MainActor
+    func testAndroidEchoOfNativeIosRecordsDoesNotDuplicateEitherStore() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = WorkoutFileRepository(url: directory.appendingPathComponent("workouts.json"))
+        var strength = try fixture()
+        strength.importSource = nil
+        var local = WorkoutData()
+        local.history = [strength]
+        try await file.save(local)
+        let tracker = CardioTracker(databaseDirectory: directory)
+        let store = WorkoutStore(repository: file, cardio: tracker)
+        await store.load()
+        let walking = CardioLog(activityID: "walking", environmentID: "outdoor", title: "걷기",
+            startedAt: strength.startedAt, status: "completed", durationMillis: 90_000)
+        let saved = await tracker.savePast(walking)
+        XCTAssertTrue(saved)
+        let payload = try SettingsTransfer.encode(history: [strength], cardio: [walking], importedCardio: [])
+        var echo = try XCTUnwrap(JSONSerialization.jsonObject(with: payload.bytes) as? AndroidRow)
+        echo["sourceApp"] = "yeonsik.fitnessapp"
+        let returned = try AndroidWorkoutImport.read(JSONSerialization.data(withJSONObject: echo))
+        XCTAssertEqual(returned.cardio.first?.record.activityID, "walking")
+        XCTAssertEqual(try store.preview(returned).duplicates, 2)
+        let result = try await store.importWorkouts(returned)
+        XCTAssertFalse(result.changed)
+        XCTAssertEqual(store.data?.history.map(\.id), [strength.id])
+        XCTAssertEqual(tracker.records.history.map(\.id), [walking.id])
     }
 
     func testCsvProtectsFormulaAndIncludesWeightAndCardio() throws {
@@ -63,7 +127,8 @@ final class SettingsFileTests: XCTestCase {
         original.routines = [routine]
         original.inProgress = workout
         original.removedImportedWorkouts = [UUID()]
-        let archive = SettingsBackup(workouts: original, body: "{}", development: #"{"target":null,"daily":{}}"#)
+        let archive = SettingsBackup(workouts: original, body: "{}", development: #"{"target":null,"daily":{}}"#,
+                                     information: InformationLedger([]))
         let bytes = try archive.encoded()
         let batch = try JSONDecoder().decode(SettingsBackup.self, from: bytes).batch()
         var local = WorkoutData()
@@ -76,7 +141,35 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertFalse(try batch.merge(into: &reloaded, cardioCanStart: true).changed)
         XCTAssertEqual(reloaded.routines.first?.name, "로컬에서 변경")
         original.routines.append(routine)
-        XCTAssertThrowsError(try SettingsBackup(workouts: original, body: "{}", development: "{}").batch())
+        XCTAssertThrowsError(try SettingsBackup(workouts: original, body: "{}", development: "{}",
+                                               information: InformationLedger([])).batch())
+    }
+
+    func testBackupRejectsMissingDamagedOrForeignLedgerAndIdentifiesLegacyFormat() throws {
+        let ledger = InformationLedger([InformationLedger.token(root: "fixture")])
+        let archive = SettingsBackup(workouts: WorkoutData(), body: "{}", development: "{}", information: ledger)
+        let bytes = try archive.encoded()
+        var root = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let saved = try XCTUnwrap(root["information"] as? [String: Any])
+        func batch(_ object: [String: Any]) throws -> WorkoutImportBatch {
+            try JSONDecoder().decode(SettingsBackup.self, from: JSONSerialization.data(withJSONObject: object)).batch()
+        }
+        let invalidChanges: [(String, Any)] = [
+            ("owner", "other"), ("checksum", "broken"),
+            ("tokens", ledger.tokens + ledger.tokens), ("tokens", [String]())
+        ]
+        for (key, value) in invalidChanges {
+            var bad = saved
+            bad[key] = value
+            root["information"] = bad
+            XCTAssertThrowsError(try batch(root))
+        }
+        root["information"] = nil
+        XCTAssertThrowsError(try batch(root))
+        root["version"] = 1
+        XCTAssertNil(try batch(root).information)
+        root["information"] = saved
+        XCTAssertThrowsError(try batch(root))
     }
 
     func testSnapshotDoesNotPauseLiveCardioOrProjectAwayGpsData() async throws {

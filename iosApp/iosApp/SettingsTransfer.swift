@@ -30,7 +30,8 @@ enum SettingsTransfer {
         return item
     }
 
-    static func encode(history: [LoggedWorkout], cardio: [CardioLog]) throws -> Export {
+    static func encode(history: [LoggedWorkout], cardio: [CardioLog],
+                       importedCardio: [ImportedCardioWorkout]) throws -> Export {
         let stamp = ISO8601DateFormatter()
         stamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let formatter = WorkoutHistoryRecord.dayFormatter()
@@ -39,6 +40,9 @@ enum SettingsTransfer {
         // Android resolves every exercise against the runtime catalog before importing any session.
         // Omit an entire session if a manual exercise is unlinked, never a subset of its sets.
         for workout in history {
+            if let origin = workout.importSource, origin.owner != AndroidWorkoutImport.owner {
+                throw WorkoutImportError("다른 사용자의 근력 기록은 전송할 수 없습니다.")
+            }
             var exercises = [AndroidRow]()
             for (index, exercise) in workout.exercises.enumerated() {
                 guard let id = exercise.catalog?.id ?? exercise.linkedCatalogID,
@@ -65,8 +69,17 @@ enum SettingsTransfer {
             rows.append(row)
         }
         let strengthCount = rows.count
+        // Use the live SQLite measurements and only the original identity from the import receipt.
+        // Non-UUID source keys cannot be recovered by converting the iPhone's local UUID to text.
+        let receipts = Dictionary(grouping: importedCardio, by: \.id)
         for log in cardio {
-            var row: AndroidRow = ["sourceApp": "teron.ios", "sourceRecordId": log.id.uuidString,
+            let matches = receipts[log.id] ?? []
+            guard matches.count <= 1, matches.allSatisfy({ $0.sourceOwnerID == AndroidWorkoutImport.owner }) else {
+                throw WorkoutImportError("유산소 기록 소유자와 원본 식별자를 확인해 주세요.")
+            }
+            let origin = matches.first
+            var row: AndroidRow = ["sourceApp": origin?.sourceApp ?? "teron.ios",
+                "sourceRecordId": origin?.sourceRecordID ?? log.id.uuidString,
                 "date": log.sourceDate ?? formatter.string(from: log.startedAt), "title": log.title,
                 "workoutType": "cardio", "category": log.activityID ?? "other",
                 "status": "completed", "exercises": [AndroidRow]()]

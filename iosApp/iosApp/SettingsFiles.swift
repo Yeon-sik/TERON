@@ -83,19 +83,26 @@ struct SettingsFiles: View {
                 let output: SettingsTransfer.Export
                 if action == .backup {
                     name = "teron-ios-backup-" + day
+                    let approved = try await InformationInbox.local.backup()
+                    guard let current = store.data, !store.isWorking else { throw WorkoutError.dataUnavailable }
+                    data = current
                     data.importedCardio = try await store.cardio.backup(imported: data.importedCardio ?? [])
                     let snapshot = data
                     let bytes = try await Task.detached(priority: .userInitiated) {
                         try SettingsBackup(workouts: snapshot, body: SettingsBodyFiles.shared.snapshot(),
-                            development: SettingsBodyFiles.shared.development()).encoded()
+                            development: SettingsBodyFiles.shared.development(), information: approved).encoded()
                     }.value
+                    guard try await InformationInbox.local.backup() == approved else {
+                        throw InformationError("백업 중 활동 검토함이 바뀌었습니다. 다시 시도하세요.")
+                    }
                     output = SettingsTransfer.Export(bytes: bytes, summary:
-                        "TERON iPhone 전용 백업\n근력·루틴·세트·메모, 유산소와 GPS 경로, 체중·키, 목표·수분·준비도를 보관합니다. 진행 중 유산소는 일시 정지 상태로 복원됩니다. 계정, 동기화 설정, 건강 앱 원본과 하루 운동 검토 내역은 제외합니다.")
+                        "TERON iPhone 전용 백업\n근력·루틴·세트·메모, 유산소와 GPS 경로, 체중·키, 목표·수분·준비도를 보관합니다. 진행 중 유산소는 일시 정지 상태로 복원됩니다. 활동 검토함은 중복 방지 식별자 \(approved.tokens.count)건만 포함합니다. 검토함 원문·초안·반영 양식, 계정, 동기화 설정, 건강 앱 원본과 하루 운동 검토 내역은 제외합니다.")
                 } else if action == .transfer {
                     name = "yeonsik-workout-transfer-" + day
                     let history = data.history
+                    let importedCardio = data.importedCardio ?? []
                     output = try await Task.detached(priority: .userInitiated) {
-                        try SettingsTransfer.encode(history: history, cardio: cardio)
+                        try SettingsTransfer.encode(history: history, cardio: cardio, importedCardio: importedCardio)
                     }.value
                 } else {
                     name = "fitness-os-records-" + day

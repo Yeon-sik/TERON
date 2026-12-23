@@ -88,6 +88,58 @@ class WorkoutTransferRoomImportTest {
     }
 
     @Test
+    fun reexportKeepsSourcePairAcrossRoomOwnersAndMixedWorkoutTypes() {
+        val incoming = JSONObject(historicalJson())
+        val rows = incoming.getJSONArray("workouts")
+        rows.getJSONObject(0).put("sourceApp", "teron.ios").put("date", "2026-10-02")
+        rows.put(JSONObject().apply {
+            put("sourceApp", "fitness")
+            put("sourceRecordId", "history-fixture")
+            put("date", "2026-10-04")
+            put("workoutType", "cardio")
+            put("category", "walking")
+            put("durationSeconds", 87)
+            put("status", "completed")
+            put("exercises", org.json.JSONArray())
+        })
+        assertEquals(2, transfer.importJson(incoming.toString()).importedSessions)
+        val localIds = room.workoutRoomDao().transferRecords(scope.ownerId).map { it.id }
+        val exported = transfer.exportJson()
+        assertTrue(localIds.none { exported.contains(it) })
+        assertTrue(!exported.contains(scope.ownerId))
+        val decoded = WorkoutTransferCodec.decode(exported)
+        val strength = decoded.sessions.single { it.sourceApp == "teron.ios" }
+        val cardio = decoded.sessions.single { it.sourceApp == "fitness" }
+        assertEquals("history-fixture", strength.sourceRecordId)
+        assertEquals("history-fixture", cardio.sourceRecordId)
+        assertEquals("2026-10-02", strength.date)
+        assertEquals(2, strength.exercises.size)
+        assertEquals("2026-10-04", cardio.date)
+        assertEquals("cardio", cardio.workoutType)
+        assertEquals("walking", cardio.category)
+        assertEquals(87, cardio.durationSeconds)
+        assertTrue(cardio.exercises.isEmpty())
+        assertEquals(2, transfer.importJson(exported).skippedDuplicateSessions)
+
+        val other = WorkoutTransferService(WorkoutInterchangeRepository(room, context), "second-room-owner")
+        assertEquals(2, other.importJson(exported).importedSessions)
+        val returned = other.exportJson()
+        assertEquals(2, transfer.importJson(returned).skippedDuplicateSessions)
+        assertEquals(2, room.workoutRoomDao().transferRecords(scope.ownerId).size)
+        assertEquals(2, room.workoutRoomDao().transferRecords("second-room-owner").size)
+    }
+
+    @Test
+    fun oldPackageNameAndIosFitnessAliasMatchButAnotherWriterRemainsIndependent() {
+        val original = JSONObject(historicalJson()).put("sourceApp", "yeonsik.fitnessapp")
+        assertEquals(1, transfer.importJson(original.toString()).importedSessions)
+        val echoed = original.put("sourceApp", "fitness")
+        assertEquals(1, transfer.importJson(echoed.toString()).skippedDuplicateSessions)
+        assertEquals(1, transfer.importJson(historicalJson()).importedSessions)
+        assertEquals(2, room.workoutRoomDao().transferRecords(scope.ownerId).size)
+    }
+
+    @Test
     fun importedHistoryIsAvailableWhenRecordingTheNextWorkout() {
         transfer.importJson(historicalJson())
         val historyRecord = room.workoutRoomDao().transferRecords(scope.ownerId).single()
