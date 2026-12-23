@@ -32,9 +32,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yeonsik.fitness.shared.core.ui.fitnessTypography
 import com.yeonsik.fitnessapp.core.ui.FitnessComposeTheme
 import com.yeonsik.fitnessapp.core.ui.FitnessRecordMarkerColors
 import com.yeonsik.fitnessapp.core.ui.FitnessUiTokens
@@ -401,6 +401,7 @@ class HomeTodayHeroUiTest {
             assertTrue("Protein target must appear before current intake",
                 targets.single().boundsInRoot.bottom <= currents.single().boundsInRoot.top + 1f)
         }
+        val detailSize = fitnessTypography().bodySmall.fontSize
         listOf("home-hero-protein-current", "home-hero-protein-target").forEach { tag ->
             val nodes = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue("$tag must be present", nodes.isNotEmpty())
@@ -415,7 +416,7 @@ class HomeTodayHeroUiTest {
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
                 val text = layouts.single()
-                assertEquals("$tag must use the workout volume font size", 12.sp, text.layoutInput.style.fontSize)
+                assertEquals("$tag must use the shared detail font size", detailSize, text.layoutInput.style.fontSize)
                 assertFalse("$tag must wrap without losing characters", text.hasVisualOverflow)
                 val parentTag = generateSequence(node.parent) { it.parent }
                     .any { it.config.contains(SemanticsProperties.TestTag) &&
