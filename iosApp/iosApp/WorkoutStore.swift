@@ -38,6 +38,7 @@ enum OrdinaryExerciseCatalog {
         let familyName: String
         let familyEnglishName: String
         let isFamilyPreview: Bool?
+        let frameDurationsMs: [Int32]?
         let metadata: OrdinaryExerciseMetadata
         let primaryPartID: String
         let equipmentVariant: String
@@ -45,6 +46,10 @@ enum OrdinaryExerciseCatalog {
         let exactAliases: [String]
         let legacyIDs: [String]
         let setupVariants: [[String]]
+    }
+
+    static let frameDurations: [String: [Int32]] = entries.reduce(into: [:]) { result, entry in
+        result[entry.metadata.id] = entry.frameDurationsMs
     }
 
     static let familyImageIDs: [String: String] = entries.reduce(into: [:]) { images, entry in
@@ -187,6 +192,14 @@ struct LoggedSet: Codable, Identifiable, Sendable {
             reps = try fields.decodeIfPresent(Int32.self, forKey: .reps)
             isCompleted = try fields.decode(Bool.self, forKey: .isCompleted)
         }
+    }
+
+    // Shared WorkoutSet uses zero for absent quantities. Preserve explicit zero inputs
+    // at the Swift boundary so an automatic suggestion never overwrites a saved value.
+    var hasSetInput: Bool {
+        isCompleted || inputWeight != nil || weightKg != nil || reps != nil || rir != nil ||
+            durationSeconds != nil || assistedWeightKg != nil || addedWeightKg != nil ||
+            distanceMeters != nil || loadStateID != nil || sourceSetID != nil
     }
 
     func pendingCopy(id: UUID, parentID: UUID?) -> LoggedSet {
@@ -484,7 +497,18 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
-    func startWorkout(routineID: UUID?, startedAt: Date = Date(), plannedEnd: Date? = nil, recordedDay: String? = nil) async throws {
+    func startWorkout(routineID: UUID?, startedAt: Date = Date(), plannedEnd: Date? = nil, recordedDay: String? = nil,
+                      proposal: WorkoutSetCountProposal? = nil) async throws {
+        let readiness: DevelopmentCheckInSummary?
+        if let proposal {
+            let formatter = WorkoutHistoryRecord.dayFormatter()
+            guard plannedEnd == nil, recordedDay == nil, routineID?.uuidString == proposal.routineId,
+                  formatter.string(from: startedAt) == proposal.referenceDate,
+                  formatter.string(from: Date()) == proposal.referenceDate else { throw DevelopmentStartError() }
+            readiness = try await IosDevelopmentKt.loadTrainingReadiness(day: proposal.referenceDate)
+        } else {
+            readiness = nil
+        }
         guard cardio.canStartStrength else { throw WorkoutError.workoutInProgress }
         if let plannedEnd {
             let minutes = plannedEnd.timeIntervalSince(startedAt) / 60
@@ -494,12 +518,22 @@ final class WorkoutStore: ObservableObject {
             guard data.inProgress == nil else { throw WorkoutError.workoutInProgress }
             let routine = data.routines.first { $0.id == routineID }
             if routineID != nil && routine == nil { throw WorkoutError.routineUnavailable }
+            if let routine, !RoutinePreview.shared.canStart(exerciseCount: Int32(clamping: routine.exercises.count)) {
+                throw WorkoutError.invalidRoutine
+            }
             var workout = LoggedWorkout(
                 id: UUID(), routineID: routineID, title: routine?.name ?? "루틴 없이 운동", startedAt: startedAt,
                 completedAt: nil, exercises: (routine?.exercises ?? []).map {
                     data.newOccurrence($0, routineExerciseID: $0.id, useHistory: plannedEnd == nil)
                 }
             )
+            if let proposal {
+                guard let routine, let readiness else { throw DevelopmentStartError() }
+                let day = WorkoutHistoryRecord.dayFormatter().string(from: Date())
+                let plan = try ProgressReportSource.pendingSets(proposal, for: routine, history: data.history,
+                                                                day: day, readiness: readiness)
+                workout.exercises[plan.target].sets = plan.sets
+            }
             workout.plannedEnd = plannedEnd
             workout.manualDay = recordedDay
             data.applySetupNotes(&workout)

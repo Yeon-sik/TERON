@@ -21,9 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitnessapp.core.ui.*
 import com.yeonsik.fitnessapp.feature.home.ui.*
@@ -73,8 +70,7 @@ import com.yeonsik.fitnessapp.state.FitnessScreen
 import com.yeonsik.fitnessapp.ui.WorkoutSetPresentation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import com.yeonsik.fitness.shared.feature.routine.model.RoutinePreview
 
 @Composable
 internal fun StrengthScreen(
@@ -105,7 +101,7 @@ internal fun StrengthScreen(
         Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold)
     if (ready.snapshot.routines.isEmpty()) {
-        Text("저장한 루틴이 없습니다. 루틴 없이 시작하거나 새 루틴을 만들어 보세요.",
+        Text(RoutinePreview.emptyMessage,
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val bodyPartColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
@@ -143,7 +139,7 @@ internal fun StrengthScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        routineLastWorkoutLabel(
+                        RoutinePreview.lastPerformed(
                             ready.snapshot.latestRoutineDates[routineRow.id],
                             ready.snapshot.today
                         ),
@@ -177,20 +173,6 @@ internal fun StrengthScreen(
     AppOutlinedButton(onClick = actions::showPastWorkout,
         Modifier.fillMaxWidth().testTag("strength-past")) { Text("지난 운동 수동 등록") }
 }
-
-private fun routineLastWorkoutLabel(date: String?, today: String): String {
-    if (date.isNullOrBlank()) return "마지막 운동 기록 없음"
-    val daysAgo = runCatching {
-        ChronoUnit.DAYS.between(LocalDate.parse(date), LocalDate.parse(today))
-    }.getOrNull()
-    val relative = when {
-        daysAgo == null || daysAgo < 0 -> date
-        daysAgo == 0L -> "오늘"
-        else -> "${daysAgo}일 전"
-    }
-    return "마지막 운동 · $relative"
-}
-
 
 @Composable
 internal fun WorkoutSessionScreen(
@@ -291,7 +273,6 @@ internal fun WorkoutDetailScreen(
     }
     val detail = ready.detail
     val orderedExercises = stableWorkoutExercises(detail.exercises)
-    val activeIndex = orderedExercises.indexOfFirst { it.id == detail.activeExercise.id }
     Text(
         workoutExerciseMetadata(detail.activeExercise),
         style = MaterialTheme.typography.bodyMedium,
@@ -318,7 +299,7 @@ internal fun WorkoutDetailScreen(
         } },
         modifier = Modifier.fillMaxWidth(), tag = "workout-condition-note"
     )
-    WorkoutExerciseNavigation(orderedExercises, activeIndex, actions::openExercise)
+    WorkoutExerciseNavigation(orderedExercises.map { it.id }, detail.activeExercise.id, actions::openExercise)
     if (!ready.readOnly) FitnessStatusBadge(
         status = FitnessSemanticStatus.INFO,
         label = "진행 중 · 입력 가능",
@@ -334,41 +315,12 @@ internal fun WorkoutDetailScreen(
                 modifier = Modifier.fillMaxWidth()) { Text("정식 운동에 연결") }
         }
         when (selectedRecordTab) {
-            EXERCISE_TRENDS_TAB -> WorkoutExerciseTrendsTab(detail, unit)
-            else -> WorkoutExerciseRecordsTab(detail, unit)
+            EXERCISE_TRENDS_TAB -> WorkoutExerciseTrendsTab(detail.historyViewData(), unit)
+            else -> WorkoutExerciseRecordsTab(detail.historyViewData(), unit)
         }
         return
     }
-    if (detail.recentVolumes.isNotEmpty()) {
-        FitnessSection("최근 종목 볼륨") {
-            FitnessTrendChart(
-                model = fitnessTrendPresentation(
-                    detail.recentVolumes.map {
-                        FitnessTrendPoint(
-                            label = it.label.ifBlank { it.date },
-                            value = MassUnit.fromKg(it.volumeKg, unit)
-                        )
-                    },
-                    minimumPoints = 2
-                ),
-                unit = unit.symbol(),
-                emptyLabel = "최근 종목 기록이 없습니다.",
-                insufficientLabel = "최근 종목 기록이 부족합니다."
-            )
-        }
-    }
-    if (detail.bests.isNotEmpty()) {
-        FitnessSection("개인 최고 기록") {
-            detail.bests.forEach { best ->
-                FitnessDataRow(
-                    title = "${best.loadState?.id() ?: "상태 미상"} · ${best.maxWeightDate.ifBlank { "날짜 미상" }}",
-                    detail = "최고 ${MassFormatter.withUnit(best.maxWeightKg, unit)} · ${best.repsAtMaxWeight}회 · " +
-                        "E1RM ${MassFormatter.withUnit(best.bestE1rmKg, unit)} · " +
-                        "최고 볼륨 ${MassFormatter.withUnit(best.bestSessionVolumeKg, unit)}"
-                )
-            }
-        }
-    }
+    WorkoutActiveExerciseHistory(detail.recentVolumes, detail.bests, unit)
     var confirmDelete by rememberSaveable(detail.recordId, detail.activeExercise.id) {
         mutableStateOf(false)
     }
@@ -612,8 +564,8 @@ private const val EXERCISE_TRENDS_TAB = "trends"
 internal fun WorkoutExerciseHistoryContent(detail: WorkoutExerciseDetail, unit: MassUnit) {
     var tab by rememberSaveable(detail.activeExercise.id) { mutableStateOf(EXERCISE_RECORDS_TAB) }
     WorkoutExerciseRecordTabs(tab) { tab = it }
-    if (tab == EXERCISE_RECORDS_TAB) WorkoutExerciseRecordsTab(detail, unit)
-    else WorkoutExerciseTrendsTab(detail, unit)
+    if (tab == EXERCISE_RECORDS_TAB) WorkoutExerciseRecordsTab(detail.historyViewData(), unit)
+    else WorkoutExerciseTrendsTab(detail.historyViewData(), unit)
 }
 
 @Composable
@@ -622,223 +574,8 @@ private fun WorkoutExerciseRecordTabs(
     onSelected: (String) -> Unit
 ) {
     val tabs = listOf(EXERCISE_RECORDS_TAB, EXERCISE_TRENDS_TAB)
-    FitnessTextTabs(labels = listOf("종목 기록", "종목 변화"), selectedIndex = tabs.indexOf(selected),
+    FitnessTextTabs(labels = exerciseHistoryTabs, selectedIndex = tabs.indexOf(selected),
         onSelected = { onSelected(tabs[it]) }, tag = "exercise-record-tabs")
-}
-
-@Composable
-private fun WorkoutExerciseRecordsTab(detail: WorkoutExerciseDetail, unit: MassUnit) {
-    FitnessSection("운동 기록") {
-        val latestFirst = detail.recentHistories.asReversed()
-        if (latestFirst.isEmpty()) {
-            FitnessStatusMessage(
-                status = FitnessSemanticStatus.UNKNOWN,
-                title = "운동 기록 없음",
-                message = "이 종목의 완료된 세트 기록이 없습니다."
-            )
-        } else {
-            key(detail.activeExercise.id) {
-                WorkoutHistoryCards(latestFirst, detail.activeExercise.name, detail.activeExercise.recordType, unit)
-            }
-        }
-    }
-    FitnessSection("개인 최고 기록") {
-        val bests = detail.personalBests
-        val bestOneRepMax = bests?.estimatedOneRepMaxKg?.takeIf { it.isFinite() && it > 0.0 }
-        val bestVolume = bests?.totalVolumeKg?.takeIf { it.isFinite() && it > 0.0 }
-        if (bestOneRepMax == null && bestVolume == null) {
-            FitnessStatusMessage(
-                status = FitnessSemanticStatus.UNKNOWN,
-                title = "개인 최고 기록 없음",
-                message = "중량 기반 1RM 또는 운동 볼륨을 계산할 수 있는 완료 기록이 없습니다."
-            )
-        } else {
-            FitnessFactRow(
-                first = {
-                    FitnessFactCard(
-                        "최고 추정 1RM",
-                        bestOneRepMax?.let { MassFormatter.withUnit(it, unit) } ?: "기록 없음",
-                        bests.estimatedOneRepMaxDate ?: ""
-                    )
-                },
-                second = {
-                    FitnessFactCard(
-                        "최고 종목 볼륨",
-                        bestVolume?.let { MassFormatter.withUnit(it, unit) } ?: "기록 없음",
-                        bests.totalVolumeDate ?: ""
-                    )
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkoutExerciseTrendsTab(detail: WorkoutExerciseDetail, unit: MassUnit) {
-    FitnessSection("최근 ${EXERCISE_HISTORY_LIMIT}회 추세") {
-        val points = workoutExerciseTrendPoints(detail.recentHistories)
-        if (points.isEmpty()) {
-            FitnessStatusMessage(
-                status = FitnessSemanticStatus.UNKNOWN,
-                title = "추세 데이터 없음",
-                message = "완료된 운동 기록이 쌓이면 1RM과 종목 볼륨 추세를 표시합니다."
-            )
-        } else {
-            WorkoutExerciseDualTrendChart(points, unit, Modifier.fillMaxWidth())
-            if (points.size < 2) {
-                Text(
-                    "기록이 더 쌓이면 추세선이 이어집니다.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkoutExerciseDualTrendChart(
-    points: List<WorkoutExerciseTrendPoint>,
-    unit: MassUnit,
-    modifier: Modifier = Modifier
-) {
-    val oneRepMaxValues = points.mapNotNull { it.estimatedOneRepMaxKg }
-    val volumeValues = points.map { it.totalVolumeKg }.filter { it.isFinite() && it > 0.0 }
-    val oneRepColor = MaterialTheme.colorScheme.primary
-    val volumeColor = MaterialTheme.colorScheme.tertiary
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
-    val spokenSummary = points.joinToString(separator = "; ") { point ->
-        val e1rm = point.estimatedOneRepMaxKg?.let { MassFormatter.withUnit(it, unit) } ?: "1RM 미기록"
-        "${point.date}, $e1rm, 볼륨 ${MassFormatter.withUnit(point.totalVolumeKg, unit)}"
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-        Column(verticalArrangement = Arrangement.spacedBy(FitnessSpacing.micro)) {
-            WorkoutExerciseTrendLegend(
-                color = oneRepColor,
-                label = "1RM · ${metricRange(oneRepMaxValues, unit)}",
-                circular = true
-            )
-            WorkoutExerciseTrendLegend(
-                color = volumeColor,
-                label = "볼륨 · ${metricRange(volumeValues, unit)}",
-                circular = false
-            )
-        }
-        Canvas(
-            modifier = Modifier.fillMaxWidth().height(160.dp).semantics {
-                contentDescription = "최근 운동 선 그래프. 원은 추정 1RM, 사각형은 운동 볼륨입니다. $spokenSummary"
-            }
-        ) {
-            val left = 8.dp.toPx()
-            val right = size.width - 8.dp.toPx()
-            val top = 8.dp.toPx()
-            val bottom = size.height - 8.dp.toPx()
-            val plotHeight = (bottom - top).coerceAtLeast(1f)
-            val plotWidth = (right - left).coerceAtLeast(1f)
-            for (step in 0..2) {
-                val y = top + plotHeight * step / 2f
-                drawLine(
-                    color = outlineColor,
-                    start = Offset(left, y),
-                    end = Offset(right, y),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-
-            fun drawSeries(values: List<Double?>, color: Color, circular: Boolean) {
-                val numeric = values.filterNotNull().filter { it.isFinite() }
-                if (numeric.isEmpty()) return
-                val minimum = numeric.minOrNull() ?: return
-                val maximum = numeric.maxOrNull() ?: return
-                val range = (maximum - minimum).takeIf { it > 0.0 } ?: 1.0
-                val plotted = values.mapIndexedNotNull { index, value ->
-                    value?.takeIf { it.isFinite() }?.let {
-                        val ratio = if (maximum == minimum) 0.5f
-                        else ((it - minimum) / range).toFloat().coerceIn(0f, 1f)
-                        val x = if (points.size == 1) left + plotWidth / 2f
-                        else left + plotWidth * index / (points.size - 1).toFloat()
-                        index to Offset(x, bottom - plotHeight * ratio)
-                    }
-                }
-                plotted.zipWithNext().forEach { (start, end) ->
-                    if (end.first == start.first + 1) {
-                        drawLine(color, start.second, end.second, strokeWidth = 2.dp.toPx())
-                    }
-                }
-                plotted.forEach { (_, point) ->
-                    if (circular) {
-                        drawCircle(color, radius = 4.dp.toPx(), center = point)
-                    } else {
-                        val side = 8.dp.toPx()
-                        drawRect(color, topLeft = Offset(point.x - side / 2f, point.y - side / 2f), size = Size(side, side))
-                    }
-                }
-            }
-
-            drawSeries(points.map { it.estimatedOneRepMaxKg }, oneRepColor, circular = true)
-            drawSeries(points.map { it.totalVolumeKg.takeIf { volume -> volume.isFinite() && volume > 0.0 } }, volumeColor, circular = false)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            // Keep all points in the plot and give the endpoint dates room on a phone.
-            val axisPoints = if (points.size > 1) listOf(points.first(), points.last()) else points
-            axisPoints.forEach { point ->
-                Text(
-                    point.date.takeLast(5),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkoutExerciseTrendLegend(color: Color, label: String, circular: Boolean) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(9.dp)
-                .clip(if (circular) androidx.compose.foundation.shape.CircleShape else FitnessShape.input)
-                .background(color)
-        )
-        Text(label, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-private fun metricRange(values: List<Double>, unit: MassUnit): String =
-    if (values.isEmpty()) {
-        "계산 불가"
-    } else {
-        "${MassFormatter.withUnit(values.minOrNull() ?: 0.0, unit)}–${MassFormatter.withUnit(values.maxOrNull() ?: 0.0, unit)}"
-    }
-
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun WorkoutExerciseNavigation(
-    exercises: List<WorkoutExercise>,
-    activeIndex: Int,
-    onExercise: (String) -> Unit
-) {
-    if (activeIndex < 0 || exercises.size < 2) return
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(FitnessSpacing.small),
-        verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)
-    ) {
-        FitnessOutlinedButton(
-            onClick = { onExercise(exercises[activeIndex - 1].id) },
-            enabled = activeIndex > 0
-        ) { Text("이전 종목") }
-        FitnessOutlinedButton(
-            onClick = { onExercise(exercises[activeIndex + 1].id) },
-            enabled = activeIndex < exercises.lastIndex
-        ) { Text("다음 종목") }
-    }
 }
 
 private fun workoutExerciseMetadata(exercise: WorkoutExercise): String = listOfNotNull(
@@ -959,12 +696,6 @@ private fun WorkoutSetEditor(
         }
     }
     val doneAction = KeyboardActions(onDone = { saveCurrentSet(completed); focus.clearFocus() })
-    val previousDraft = previousSet?.let {
-        workoutSetDraftValues(it, recordType, inputUnit, allowedLoadStates, loadState)
-    }
-    val precedingDraft = precedingSet?.let {
-        workoutSetDraftValues(it, recordType, inputUnit, allowedLoadStates, loadState)
-    }
     val fillDraft: (WorkoutSetDraftValues) -> Unit = { values ->
         weight = values.load
         reps = values.reps
@@ -1141,27 +872,8 @@ private fun WorkoutSetEditor(
                     )
                 }
                 if (isCurrent) {
-                    Text(if (previousSet != null)
-                        "지난 ${previousDate.ifBlank { "기록" }} - ${set.setIndex}세트 - " +
-                            workoutSetReferenceLabel(previousSet, recordType, inputUnit, compact = true)
-                        else "같은 번호·유형의 지난 완료 값이 없습니다.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, softWrap = false,
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                            .testTag("workout-set-reference-${set.id}"))
-                    if (previousSet != null && previousDraft == null) {
-                        Text("부하 방식이 달라 직접 입력해야 합니다.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (precedingDraft != null && precedingSet != null) {
-                        TextButton(onClick = { fillDraft(precedingDraft) }, enabled = !saving,
-                            modifier = Modifier.heightIn(min = FitnessSpacing.touch).testTag("workout-set-fill-preceding-${set.id}"),
-                            contentPadding = PaddingValues(horizontal = 4.dp)) {
-                            Text("직전 ${precedingSet.setIndex}세트 값으로 채우기 · " +
-                                workoutSetReferenceLabel(precedingSet, recordType, inputUnit),
-                                style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
+                    WorkoutSetReference(set, previousSet, previousDate, precedingSet, recordType,
+                        inputUnit, allowedLoadStates, loadState, enabled = !saving, onFill = fillDraft)
                 }
             }
         }
@@ -1353,32 +1065,7 @@ private fun AppWorkoutSessionContent(
         onSave = { note, result -> onSaveCondition(session.recordId, note, result) },
         modifier = Modifier.fillMaxWidth(), tag = "workout-condition-note"
     )
-    if (!isCompleted) {
-        FitnessFactCard("총 볼륨", MassFormatter.withUnit(session.totalVolumeKg, unit),
-            "저장 기준 kg · 표시 ${unit.symbol()}")
-        WorkoutSessionVolumeHistory(session, unit)
-    }
-}
-
-@Composable
-internal fun WorkoutSessionVolumeHistory(session: WorkoutSessionSnapshot, unit: MassUnit) {
-    if (session.recentVolumes.isEmpty()) return
-    FitnessSection("이전 운동 볼륨") {
-        FitnessTrendChart(
-            model = fitnessTrendPresentation(
-                session.recentVolumes.map {
-                    FitnessTrendPoint(
-                        value = MassUnit.fromKg(it.volumeKg, unit),
-                        detailLabel = listOf(it.label, it.date).filter(String::isNotBlank).distinct().joinToString(" · ")
-                    )
-                },
-                minimumPoints = 1
-            ),
-            unit = unit.symbol(),
-            emptyLabel = "이전 운동 볼륨이 없습니다.",
-            selectNearestOnTap = true
-        )
-    }
+    if (!isCompleted) WorkoutActiveSessionVolume(session, unit)
 }
 
 @Composable

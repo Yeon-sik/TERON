@@ -47,6 +47,7 @@ interface IosDailyWorkoutFileReply {
 fun makeDailyWorkoutViewController(
     initialDate: String,
     workoutsByDay: Map<String, List<DailyWorkoutSource>>,
+    watchRecordId: String?,
     platform: IosDailyWorkoutPlatform
 ): UIViewController = ComposeUIViewController {
     val dark = isSystemInDarkTheme()
@@ -56,9 +57,7 @@ fun makeDailyWorkoutViewController(
         shapes = remember { fitnessShapes() }
     ) {
         val repository = remember(workoutsByDay) {
-            DailyWorkoutRepository(IosDailyWorkoutStorage()) { day ->
-                workoutsByDay[day.date.toString()].orEmpty()
-            }
+            DailyWorkoutRepository(IosDailyWorkoutStorage(), DailyWorkoutSnapshotReader(workoutsByDay))
         }
         val access = remember(platform) {
             object : DailyWorkoutDeviceAccess {
@@ -72,6 +71,17 @@ fun makeDailyWorkoutViewController(
                 override suspend fun pickFleekCsv(): String? = awaitFile(platform::pickFleekCsv)
                 override suspend fun exportJson(name: String, json: String): Boolean = awaitFile { platform.saveJson(name, json, it) } != null
             }
+        }
+        if (watchRecordId != null) {
+            val selected = workoutsByDay[initialDate].orEmpty().singleOrNull {
+                it.origin == WorkoutOrigin.FITNESS && it.id == watchRecordId
+            }
+            if (selected == null) {
+                androidx.compose.runtime.LaunchedEffect(watchRecordId) { platform.close() }
+            } else {
+                RecordWatchScreen(selected, initialDate, repository, access, platform::close)
+            }
+            return@MaterialTheme
         }
         val cloud = remember(platform) {
             object : WorkoutCloudAccess {

@@ -1,9 +1,6 @@
 package com.yeonsik.fitnessapp.feature.home.model
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
+import kotlinx.datetime.*
 
 data class HomeActivityWindow(
     val today: LocalDate,
@@ -20,7 +17,7 @@ data class HomeActivityWindow(
 
     fun cells(kindsByDate: Map<String, Set<HomeActivityKind>>): List<HomeActivityCell> =
         (0 until HomeActivityWindowPolicy.DAYS).map { offset ->
-            val date = start.plusDays(offset.toLong())
+            val date = start.plus(offset, DateTimeUnit.DAY)
             val state = when {
                 date > today -> HomeActivityCellState.FUTURE
                 date < firstRecordedDate -> HomeActivityCellState.BEFORE_TRACKING
@@ -55,7 +52,7 @@ object HomeActivityWindowPolicy {
     fun visibleMonths(dates: List<LocalDate>): List<HomeActivityVisibleMonth> {
         val spans = linkedMapOf<YearMonth, Pair<Int, Int>>()
         dates.forEachIndexed { index, date ->
-            val month = YearMonth.from(date)
+            val month = YearMonth(date.year, date.month)
             val weekColumn = index / 7
             val previous = spans[month]
             spans[month] = if (previous == null) weekColumn to weekColumn
@@ -67,13 +64,13 @@ object HomeActivityWindowPolicy {
     }
 
     fun periodLabel(start: LocalDate, end: LocalDate): String {
-        val first = YearMonth.from(start)
-        val last = YearMonth.from(end)
+        val first = YearMonth(start.year, start.month)
+        val last = YearMonth(end.year, end.month)
         return when {
-            first == last -> "${first.year} · ${first.monthValue}월"
-            first.year == last.year -> "${first.year} · ${first.monthValue}–${last.monthValue}월"
-            else -> "${first.year}.${first.monthValue.toString().padStart(2, '0')} – " +
-                "${last.year}.${last.monthValue.toString().padStart(2, '0')}"
+            first == last -> "${first.year} · ${first.month.number}월"
+            first.year == last.year -> "${first.year} · ${first.month.number}–${last.month.number}월"
+            else -> "${first.year}.${first.month.number.toString().padStart(2, '0')} – " +
+                "${last.year}.${last.month.number.toString().padStart(2, '0')}"
         }
     }
 
@@ -101,18 +98,19 @@ object HomeActivityWindowPolicy {
         return placements.sortedBy { it.firstWeekColumn }
     }
 
+    private fun currentStart(today: LocalDate) =
+        today.minus((WEEKS - 1) * 7 + today.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+
     fun lastPageOffset(today: LocalDate, firstRecordedDate: LocalDate): Int {
-        val currentStart = today.with(DayOfWeek.MONDAY).minusWeeks((WEEKS - 1).toLong())
-        val daysBefore = ChronoUnit.DAYS.between(firstRecordedDate, currentStart).coerceAtLeast(0)
-        return ((daysBefore + DAYS - 1) / DAYS).toInt()
+        val daysBefore = firstRecordedDate.daysUntil(currentStart(today)).coerceAtLeast(0)
+        return (daysBefore + DAYS - 1) / DAYS
     }
 
     fun window(today: LocalDate, firstRecordedDate: LocalDate, pageOffset: Int = 0): HomeActivityWindow {
         val lastPage = lastPageOffset(today, firstRecordedDate)
         require(pageOffset in 0..lastPage) { "Activity page is outside the recorded history." }
-        val start = today.with(DayOfWeek.MONDAY)
-            .minusWeeks((WEEKS - 1).toLong() + pageOffset.toLong() * WEEKS)
-        return HomeActivityWindow(today, firstRecordedDate, pageOffset, start, start.plusDays(DAYS - 1L), lastPage)
+        val start = currentStart(today).minus(pageOffset * DAYS, DateTimeUnit.DAY)
+        return HomeActivityWindow(today, firstRecordedDate, pageOffset, start, start.plus(DAYS - 1, DateTimeUnit.DAY), lastPage)
     }
 
     fun windows(today: LocalDate, firstRecordedDate: LocalDate): List<HomeActivityWindow> =

@@ -59,8 +59,9 @@ import com.yeonsik.fitnessapp.core.ui.TopLevelEntranceMotion
 import com.yeonsik.fitnessapp.core.ui.TopLevelEntranceState
 import com.yeonsik.fitnessapp.core.ui.rememberTopLevelEntranceMotion
 import com.yeonsik.fitnessapp.core.ui.rememberTopLevelEntranceState
-import com.yeonsik.fitnessapp.data.MassFormatter
+import com.yeonsik.fitness.shared.feature.records.model.RecordPresentation
 import com.yeonsik.fitness.shared.feature.body.ui.BodyWeightRecordCard
+import com.yeonsik.fitness.shared.feature.body.ui.BodyWeightRow
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitness.shared.feature.meal.model.MealReadSummary
 import com.yeonsik.fitness.shared.feature.records.model.RecordsCalendarDay
@@ -418,9 +419,10 @@ private fun RecordsDayDetailSection(
         }
         detail.bodyMetrics.forEach { metric ->
             TopLevelEntranceContent(entrance, order++) {
+                val row = BodyWeightRow(metric, unit)
                 BodyWeightRecordCard(
-                    weightLabel = MassFormatter.withUnit(metric.weightKg, unit),
-                    onEdit = { actions.showBodyMetric(metric.date, metric.id) },
+                    row = row,
+                    onEdit = { actions.showBodyMetric(row.date, row.id) },
                     modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-body-${metric.id}")
                 )
             }
@@ -516,17 +518,7 @@ private fun RecordsCalendarDay.markers(): List<FitnessCalendarMarker> = buildLis
     if (hasBodyMetric) add(FitnessCalendarMarker("body", "체중"))
 }
 
-private fun recordsWorkoutDetail(workout: RecordsWorkoutSummary, unit: MassUnit): String {
-    val duration = if (workout.durationSeconds > 0) {
-        "${workout.durationSeconds / 60}분"
-    } else {
-        "시간 미기록"
-    }
-    val type = when (workout.workoutType) {
-        "strength" -> "근력"
-        "cardio" -> "유산소"
-        else -> workout.workoutType.ifBlank { "운동" }
-    }
-    return "$type · $duration · 세트 ${workout.completedSetCount}개 · 볼륨 " +
-        MassFormatter.withUnit(workout.totalVolumeKg, unit)
-}
+private fun recordsWorkoutDetail(workout: RecordsWorkoutSummary, unit: MassUnit): String =
+    RecordPresentation.workoutLine(
+        workout.workoutType, workout.durationSeconds, workout.completedSetCount, workout.totalVolumeKg, unit
+    )

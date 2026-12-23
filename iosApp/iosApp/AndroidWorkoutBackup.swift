@@ -139,6 +139,9 @@ extension AndroidWorkoutImport {
                 batch.setupNotes[key] = try note.string("note") ?? ""
             }
         }
+        batch.bodyPayload = try SettingsBackup.androidBody(
+            weights: table("weight_records", optional: true), profiles: table("body_profiles", optional: true)
+        )
         return try batch.validated()
     }
 

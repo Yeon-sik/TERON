@@ -387,9 +387,9 @@ extension AndroidWorkoutMigrationTests {
         let february = RecordMonth(selected: january.shifted(1), formatter: format)
         XCTAssertEqual(february.selectedKey, "2024-02-29")
         XCTAssertEqual(february.startKey, "2024-01-29")
-        XCTAssertEqual(february.endKey, "2024-03-03")
+        XCTAssertEqual(february.endKey, "2024-03-10")
         XCTAssertEqual(february.days.filter(\.inMonth).count, 29)
-        XCTAssertEqual(Set(february.days.map(\.id)).count, 35)
+        XCTAssertEqual(Set(february.days.map(\.id)).count, 42)
         XCTAssertEqual(format.string(from: january.shifted(-1)), "2023-12-31")
     }
 

@@ -1,26 +1,29 @@
 package com.yeonsik.fitnessapp.development;
 
+import com.yeonsik.fitness.shared.feature.development.TrainingEvidenceCard;
+import com.yeonsik.fitness.shared.feature.development.TrainingEvidenceRules;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** 논문 기반 조언 엔진의 첫 번째 순수 Java vertical slice. */
+/** Android-only safety, nutrition and optional inputs retain their ordering around the shared rules. */
 public final class PaperAdviceEngine {
     private static final int MAX_ADVICE = 5;
+    private static final TrainingEvidenceRules RULES = TrainingEvidenceRules.INSTANCE;
+
+    private static PaperAdvice fromShared(TrainingEvidenceCard card) {
+        return new PaperAdvice(card.getAdviceId(), card.getCategory(), card.getTitleKo(), card.getObservationKo(),
+                card.getRecommendationKo(), card.getLimitationKo(), card.getConfidence(),
+                PaperAdvice.Status.valueOf(card.getStatus()), card.getEvidenceRefs());
+    }
 
     /** DB를 직접 읽지 않고 정규화 snapshot만 평가한다. */
     public List<PaperAdvice> evaluate(PaperAdviceInput input) {
         if (input == null) return Collections.emptyList();
         List<PaperAdvice> advice = new ArrayList<>();
         if (!input.hasRecentData()) {
-            advice.add(new PaperAdvice(
-                    "DATA_COVERAGE_001", "coverage", "조언을 만들 최근 기록이 부족합니다",
-                    "최근 기록일이 0일이어서 사용자의 상태와 훈련·영양·회복 추세를 비교할 수 없습니다.",
-                    "체중, 식단, 운동, 수면·준비도 중 가능한 항목을 같은 날짜 기준으로 기록한 뒤 다시 평가하세요.",
-                    "기록 부재는 미섭취·미운동·회복 실패를 의미하지 않습니다.", "unknown",
-                    PaperAdvice.Status.INSUFFICIENT_DATA, Collections.emptyList()
-            ));
+            advice.add(fromShared(RULES.insufficient(true)));
             return advice;
         }
 
@@ -42,13 +45,7 @@ public final class PaperAdviceEngine {
         addFailureAdvice(input, advice);
         addColdWaterAdvice(input, advice);
         if (advice.isEmpty() && input.goal.isEmpty()) {
-            advice.add(new PaperAdvice(
-                    "GOAL_CONTEXT_001", "planning", "목표가 없어 논문 근거를 좁히기 어렵습니다",
-                    "현재 기록은 있지만 목표가 비어 있어 근비대·근력·감량·지구력 중 어떤 outcome을 우선할지 정할 수 없습니다.",
-                    "우선 목표와 기간을 저장한 뒤 같은 기록을 다시 평가하세요.",
-                    "목표가 없을 때 특정 outcome을 임의로 우선하지 않습니다.", "unknown",
-                    PaperAdvice.Status.INSUFFICIENT_DATA, Collections.emptyList()
-            ));
+            advice.add(fromShared(RULES.missingGoal()));
         }
         return advice.size() <= MAX_ADVICE
                 ? Collections.unmodifiableList(advice)
@@ -56,35 +53,9 @@ public final class PaperAdviceEngine {
     }
 
     private static void addSleepAdvice(PaperAdviceInput input, List<PaperAdvice> advice) {
-        boolean shortSleep = input.sleepHours != null
-                && input.sleepRecordedDays >= 3
-                && input.sleepHours < 7d;
-        boolean lowReadiness = input.lowEnergyOrReadinessDays >= 2;
-        if (!shortSleep && !lowReadiness) return;
-        String observation;
-        if (shortSleep && lowReadiness) {
-            observation = String.format(
-                    "최근 7일 수면 기록 %d일의 평균이 %.1f시간이고, 에너지 또는 준비도 2 이하가 %d일입니다.",
-                    input.sleepRecordedDays,
-                    input.sleepHours,
-                    input.lowEnergyOrReadinessDays
-            );
-        } else if (shortSleep) {
-            observation = String.format(
-                    "최근 7일 수면 기록 %d일의 평균이 %.1f시간입니다.",
-                    input.sleepRecordedDays,
-                    input.sleepHours
-            );
-        } else {
-            observation = "최근 7일 에너지 또는 훈련 준비도 2 이하가 "
-                    + input.lowEnergyOrReadinessDays + "일입니다.";
-        }
-        advice.add(new PaperAdvice(
-                "REC_SLEEP_001", "recovery", "오늘의 readiness를 보수적으로 조절하세요", observation,
-                "기술 복잡도·세션량·고강도 노출을 조절할 후보로 표시하고, 하루 수치만으로 훈련을 자동 취소하지 마세요.",
-                "수면·수행 연구는 평균적인 단기 효과를 보여주며 개인별 수면 필요량과 원인을 확정하지 않습니다.",
-                "high", PaperAdvice.Status.ACTIONABLE, Arrays.asList("09#1", "09#2", "09#3")
-        ));
+        TrainingEvidenceCard recovery = RULES.recovery(
+                input.sleepHours, input.sleepRecordedDays, input.lowEnergyOrReadinessDays);
+        if (recovery != null) advice.add(fromShared(recovery));
     }
 
     private static void addProteinAdvice(PaperAdviceInput input, List<PaperAdvice> advice) {
@@ -116,21 +87,8 @@ public final class PaperAdviceEngine {
     }
 
     private static void addWeightRateAdvice(PaperAdviceInput input, List<PaperAdvice> advice) {
-        if (!input.hasGoal("fat_loss")
-                || input.weeklyWeightChangePct == null
-                || input.weeklyWeightChangePct >= -1d) {
-            return;
-        }
-        advice.add(new PaperAdvice(
-                "FAT_RATE_003", "weight", "감량 속도를 보수적으로 검토하세요",
-                String.format(
-                        "각 4일 이상 기록된 두 7일 평균 체중을 비교했을 때 주간 변화율이 %.2f%%입니다.",
-                        input.weeklyWeightChangePct
-                ),
-                "식단 기록 누락, 수행 저하, 허기와 회복 상태를 함께 확인하고 감량 속도를 낮출 필요가 있는지 검토하세요.",
-                "7일 평균끼리의 단기 비교이며 체지방·제지방 변화나 에너지 적자의 원인을 확정하지 않습니다.",
-                "moderate", PaperAdvice.Status.ACTIONABLE, Arrays.asList("03#6", "03#7")
-        ));
+        TrainingEvidenceCard change = RULES.weightRate(input.goal, input.weeklyWeightChangePct, true);
+        if (change != null) advice.add(fromShared(change));
     }
 
     private static void addFailureAdvice(PaperAdviceInput input, List<PaperAdvice> advice) {

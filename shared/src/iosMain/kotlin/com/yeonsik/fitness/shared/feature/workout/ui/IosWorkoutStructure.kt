@@ -49,6 +49,12 @@ class IosWorkoutStructureHost(private val workoutId: String, private val exercis
     }
 
     @Composable
+    internal fun ExerciseNavigation(enabled: Boolean, onExercise: (String) -> Unit) {
+        val id = exerciseId ?: return
+        WorkoutExerciseNavigation(members.map { it.id }, id, onExercise, enabled = enabled)
+    }
+
+    @Composable
     internal fun Controls(storage: IosWorkoutStructureStorage, recordType: StrengthRecordType? = null) {
         val inEditor = recordType != null
         var failure by remember { mutableStateOf<String?>(null) }

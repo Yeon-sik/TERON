@@ -9,6 +9,9 @@ import com.yeonsik.fitness.shared.core.ui.toNativeColor
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -83,24 +86,44 @@ internal fun exerciseImagePath(id: String): String? =
 
 @Composable
 internal fun ExerciseImage(path: String, name: String, modifier: Modifier,
-                           background: Color = MaterialTheme.colorScheme.surface) {
+                           background: Color = MaterialTheme.colorScheme.surface,
+                           durations: List<Int> = emptyList()) {
     val image = remember(path) { UIImage.imageWithContentsOfFile(path) }
+    val frames = remember(path, durations) {
+        if (durations.size < 2 || image == null) emptyList() else {
+            val root = path.substringBeforeLast('/')
+            val file = path.substringAfterLast('/')
+            val others = (1 until durations.size).mapNotNull { index ->
+                UIImage.imageWithContentsOfFile("$root/Motion/$index/$file")
+            }
+            if (others.size == durations.size - 1) listOf(image) + others else emptyList()
+        }
+    }
+    val frame = remember(frames) { mutableIntStateOf(0) }
+    LaunchedEffect(frames, durations) {
+        if (frames.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(durations[frame.intValue].coerceAtLeast(1).toLong())
+            frame.intValue = (frame.intValue + 1) % frames.size
+        }
+    }
     UIKitView(
         factory = { UIImageView().apply { contentMode = UIViewContentMode.UIViewContentModeScaleAspectFit } },
         update = {
             it.backgroundColor = background.toNativeColor()
-            it.image = image
+            it.image = frames.getOrNull(frame.intValue) ?: image
         },
         modifier = modifier.semantics { contentDescription = "$name 운동 이미지" },
         properties = UIKitInteropProperties(interactionMode = null)
     )
 }
 
-fun iosCompletedSnapshot(id: String, routineId: String?, title: String, startedAt: String, completedAt: String,
+fun iosWorkoutSnapshot(id: String, routineId: String?, title: String, startedAt: String, completedAt: String?,
                          durationSeconds: Int, exercises: List<WorkoutSessionExercise>, recent: List<WorkoutVolumePoint>,
                          previous: WorkoutRoutineComparison?, conditionNote: String): WorkoutSessionSnapshot {
     val totals = workoutRoutineTotals(exercises)
-    return WorkoutSessionSnapshot(id, title, "completed", startedAt, durationSeconds, exercises.sumOf { it.totalVolumeKg },
+    val status = if (completedAt == null) "in_progress" else "completed"
+    return WorkoutSessionSnapshot(id, title, status, startedAt, durationSeconds, exercises.sumOf { it.totalVolumeKg },
         exercises.sumOf { it.completedSetCount }, exercises, recent, routineId, previous, completedAt, totals, conditionNote)
 }
 

@@ -1,17 +1,17 @@
 package com.yeonsik.fitnessapp.feature.home.ui
 
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
-import com.yeonsik.fitnessapp.data.MassFormatter
+import com.yeonsik.fitness.shared.feature.workout.ui.WorkoutDisplayNumbers
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityDayDetails
 import com.yeonsik.fitnessapp.feature.home.model.HomeActivityKind
 
-internal data class HomeActivityPreviewRow(
+data class HomeActivityPreviewRow(
     val kind: HomeActivityKind,
     val summary: String
 )
 
 /** Compact Home-only projection; full session, meal and weight records remain in Records. */
-internal fun homeActivityPreviewRows(
+fun homeActivityPreviewRows(
     details: HomeActivityDayDetails,
     preferredMassUnit: MassUnit
 ): List<HomeActivityPreviewRow> {
@@ -51,7 +51,7 @@ internal fun homeActivityPreviewRows(
     weightRecords.firstNotNullOfOrNull { it.weightKg }?.let { weightKg ->
         rows += HomeActivityPreviewRow(
             HomeActivityKind.WEIGHT,
-            MassFormatter.withUnit(weightKg, preferredMassUnit)
+            WorkoutDisplayNumbers.withUnit(weightKg, preferredMassUnit)
         )
     }
 

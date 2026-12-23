@@ -1,8 +1,6 @@
 package com.yeonsik.fitnessapp.feature.home.model
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -20,15 +18,15 @@ class HomeActivityWindowPolicyTest {
         assertEquals(DayOfWeek.MONDAY, window.start.dayOfWeek)
         assertEquals(DayOfWeek.SUNDAY, window.end.dayOfWeek)
         assertTrue(today in window.start..window.end)
-        cells.zipWithNext().forEach { (a, b) -> assertEquals(a.date.plusDays(1), b.date) }
+        cells.zipWithNext().forEach { (a, b) -> assertEquals(a.date.plus(1, DateTimeUnit.DAY), b.date) }
         assertEquals(13, cells.chunked(7).size)
     }
 
     @Test fun previousPagesAreAdjacentEvenWhenThereAreNoRecords() {
         val current = HomeActivityWindowPolicy.window(today, first)
         val previous = HomeActivityWindowPolicy.window(today, first, 1)
-        assertEquals(current.start.minusWeeks(13), previous.start)
-        assertEquals(current.start.minusDays(1), previous.end)
+        assertEquals(current.start.minus(13, DateTimeUnit.WEEK), previous.start)
+        assertEquals(current.start.minus(1, DateTimeUnit.DAY), previous.end)
         assertEquals(previous.end, previous.queryEnd)
         assertFalse(current.canGoNext)
         assertTrue(previous.canGoNext)
@@ -37,9 +35,9 @@ class HomeActivityWindowPolicyTest {
     @Test fun firstRecordPageIsLastNavigablePageWithExactBoundaryRules() {
         val start = HomeActivityWindowPolicy.window(today, first).start
         assertEquals(0, HomeActivityWindowPolicy.lastPageOffset(today, start))
-        assertEquals(1, HomeActivityWindowPolicy.lastPageOffset(today, start.minusDays(1)))
-        assertEquals(1, HomeActivityWindowPolicy.lastPageOffset(today, start.minusDays(91)))
-        assertEquals(2, HomeActivityWindowPolicy.lastPageOffset(today, start.minusDays(92)))
+        assertEquals(1, HomeActivityWindowPolicy.lastPageOffset(today, start.minus(1, DateTimeUnit.DAY)))
+        assertEquals(1, HomeActivityWindowPolicy.lastPageOffset(today, start.minus(91, DateTimeUnit.DAY)))
+        assertEquals(2, HomeActivityWindowPolicy.lastPageOffset(today, start.minus(92, DateTimeUnit.DAY)))
         val lastOffset = HomeActivityWindowPolicy.lastPageOffset(today, first)
         val last = HomeActivityWindowPolicy.window(today, first, lastOffset)
         assertTrue(first in last.start..last.end)
@@ -87,7 +85,7 @@ class HomeActivityWindowPolicyTest {
         assertEquals(HomeActivityWindowPolicy.lastPageOffset(today, first) + 1, windows.size)
         assertEquals(0, windows.last().pageOffset)
         assertFalse(windows.first().canGoPrevious)
-        windows.zipWithNext().forEach { (a, b) -> assertEquals(a.end.plusDays(1), b.start) }
+        windows.zipWithNext().forEach { (a, b) -> assertEquals(a.end.plus(1, DateTimeUnit.DAY), b.start) }
     }
 
     @Test fun yearAndLeapDayBoundariesKeepMondayAlignmentAndAllDays() {
@@ -100,7 +98,7 @@ class HomeActivityWindowPolicyTest {
     }
 
     @Test fun periodUsesEveryVisibleMonthAndIncludesPartialLatestMonth() {
-        val dates = List(81) { LocalDate.parse("2026-06-13").plusDays(it.toLong()) }
+        val dates = List(81) { LocalDate.parse("2026-06-13").plus(it, DateTimeUnit.DAY) }
 
         assertEquals(
             listOf("2026-06", "2026-07", "2026-08", "2026-09"),
@@ -118,7 +116,7 @@ class HomeActivityWindowPolicyTest {
     }
 
     @Test fun collidingMonthLabelsKeepTheLatestVisibleMonth() {
-        val dates = List(91) { LocalDate.parse("2025-06-30").plusDays(it.toLong()) }
+        val dates = List(91) { LocalDate.parse("2025-06-30").plus(it, DateTimeUnit.DAY) }
         val months = HomeActivityWindowPolicy.visibleMonths(dates)
         val labelWidths = months.associate { it.yearMonth to 2 }
 

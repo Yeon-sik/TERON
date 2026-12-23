@@ -1,7 +1,13 @@
 package com.yeonsik.fitness.shared.feature.body.data
 
 import com.yeonsik.fitness.shared.core.account.AccountScope
+import com.yeonsik.fitness.shared.feature.body.application.BodyMetricsApplicationService
 import com.yeonsik.fitness.shared.feature.body.model.BodyProfile
+import com.yeonsik.fitness.shared.feature.development.IosDevelopmentRepository
+import com.yeonsik.fitness.shared.feature.development.TrainingTarget
+import com.yeonsik.fitness.shared.feature.development.TrainingCheckIn
+import com.yeonsik.fitness.shared.feature.body.ui.LocalWeightSnapshot
+import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSFileManager
@@ -19,6 +25,58 @@ import kotlin.test.assertNull
 
 @OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
 class IosBodyMetricsRepositoryTest {
+    @Test
+    fun reviewedWeightIsInsertOnlyAndCanRecoverAnIdenticalWriteForTheSameOwner() = withStoreFile { file ->
+        val scope = AccountScope("ios-local")
+        val other = AccountScope("other")
+        val day = "2026-09-13"
+        val repo = IosBodyMetricsRepository(file)
+        repo.addBodyMetric(other, day, 70.0, "other")
+        repo.insertReviewedWeight(scope, "native", day, 62.3, "source", retry = false)
+        val reopened = IosBodyMetricsRepository(file)
+        reopened.insertReviewedWeight(scope, "native", day, 62.3, "source", retry = true)
+        assertFailsWith<IllegalArgumentException> {
+            reopened.insertReviewedWeight(scope, "new", day, 70.0, "conflict", retry = false)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            reopened.insertReviewedWeight(scope, "native", day, 60.0, "changed", retry = true)
+        }
+        assertEquals(1, reopened.bodyMetricEntriesForDate(scope, day).size)
+        assertEquals(62.3, reopened.bodyMetricForDate(scope, day)?.weightKg)
+        assertEquals(70.0, reopened.bodyMetricForDate(other, day)?.weightKg)
+    }
+
+    @Test
+    fun backupProjectsOneOwnerAndMergePreservesExistingRows() = withStoreFile { source ->
+        val scope = AccountScope("ios-local")
+        val other = AccountScope("another")
+        val repo = IosBodyMetricsRepository(source)
+        val id = repo.addBodyMetric(scope, "2026-12-20", 63.25, "fixture")
+        repo.addBodyMetric(scope, "2026-12-21", 64.25, "same day")
+        repo.addBodyMetric(other, "2026-12-19", 82.0, "hidden")
+        repo.saveBodyProfile(scope, BodyProfile(172, "", ""))
+        val payload = repo.backupOwner(scope)
+        assertEquals(false, payload.contains("hidden"))
+        withStoreFile { file ->
+            val target = IosBodyMetricsRepository(file)
+            target.addBodyMetric(scope, "2026-12-21", 65.0, "existing")
+            target.saveBodyProfile(scope, BodyProfile(175, "", ""))
+            target.restoreOwner(scope, payload, false)
+            assertNull(target.bodyMetricEntryById(scope, id))
+            target.restoreOwner(scope, payload, true)
+            target.restoreOwner(scope, payload, true)
+            val reopened = IosBodyMetricsRepository(file)
+            assertEquals(63.25, reopened.bodyMetricEntryById(scope, id)?.weightKg)
+            assertEquals("existing", reopened.bodyMetricForDate(scope, "2026-12-21")?.memo)
+            assertEquals(175, reopened.bodyProfile(scope).heightCm)
+            assertEquals(2, reopened.weightEntries(scope, "2026-12-01", "2026-12-31").size)
+            assertFailsWith<IllegalArgumentException> {
+                target.restoreOwner(scope, payload.replace("63.25", "-63.25"), true)
+            }
+            assertNull(reopened.bodyMetricEntryById(other, id))
+        }
+    }
+
     @Test
     fun build305BodyFileRetainsItsIdsOwnersAndPrecisionWhenReopened() = withStoreFile { file ->
         val fixture = """{"schemaVersion":1,"writeOrder":2,"owners":{
@@ -68,6 +126,61 @@ class IosBodyMetricsRepositoryTest {
         initial.deleteBodyMetric(ownerA, id)
         assertNull(IosBodyMetricsRepository(file).bodyMetricEntryById(ownerA, id))
         assertEquals(other, updated.latestBodyMetricOnOrBefore(ownerA, "2026-09-21")?.id)
+    }
+
+    @Test
+    fun editTargetsTheSelectedRowWhenTwoWeightsShareADay() = withStoreFile { file ->
+        val owner = AccountScope("ios-local")
+        val day = "2026-09-20"
+        val store = IosBodyMetricsRepository(file)
+        val first = store.addBodyMetric(owner, day, 70.0, "morning")
+        val latest = store.addBodyMetric(owner, "2026-09-21", 71.0, "")
+        store.updateBodyMetric(owner, latest, day, 71.0, "evening")
+
+        val snapshot = LocalWeightSnapshot(store.weightEntries(owner, day, day))
+        val rows = snapshot.rows(day, MassUnit.KG)
+        assertEquals(listOf(latest, first), rows.map { it.id })
+        assertEquals(listOf(latest.lowercase(), first.lowercase()), snapshot.records.map { it.id })
+        val service = BodyMetricsApplicationService(store, owner.ownerId)
+        val selected = rows.last()
+        val editor = service.load(owner, selected.date, selected.id)
+        assertEquals("morning", editor.memo)
+        service.save(owner, editor.recordId, day, 70.25, editor.memo)
+
+        val reopened = IosBodyMetricsRepository(file)
+        assertEquals(70.25, reopened.bodyMetricEntryById(owner, first)?.weightKg)
+        assertEquals(71.0, reopened.bodyMetricEntryById(owner, latest)?.weightKg)
+    }
+
+    @Test
+    fun developmentSettingsSurviveReopenAndIsolateDaysAndAccounts() = withStoreFile { file ->
+        val scope = AccountScope("A")
+        val day = "2026-10-03"
+        val record = TrainingCheckIn(750, null)
+        val target = TrainingTarget("strength", 3, "back", day)
+        IosDevelopmentRepository(file).saveCheckIn(scope, day, record)
+        IosDevelopmentRepository(file).saveTarget(scope, target)
+        val reopened = IosDevelopmentRepository(file)
+        assertEquals(target to record, reopened.read(scope, day))
+        assertNull(reopened.read(scope, "2026-10-04").second)
+        assertNull(reopened.read(AccountScope("B"), day).first)
+        assertNull(reopened.read(AccountScope("B"), day).second)
+    }
+
+    @Test
+    fun profileAndWeightSaveTogetherOrNeitherWhenStale() = withStoreFile { file ->
+        val owner = AccountScope("A")
+        val day = "2026-10-03"
+        val repo = IosBodyMetricsRepository(file)
+        val id = repo.addBodyMetric(owner, day, 70.0, "preserved")
+        val original = repo.bodyMetricForDate(owner, day)
+        repo.saveProfileAndWeight(owner, day, original, 178, 72.5)
+        assertFailsWith<IllegalStateException> {
+            repo.saveProfileAndWeight(owner, day, original, 185, 75.5)
+        }
+        val reopened = IosBodyMetricsRepository(file)
+        assertEquals("178cm", reopened.bodyProfile(owner).heightLabelKo())
+        assertEquals(original?.copy(weightKg = 72.5), reopened.bodyMetricEntryById(owner, id))
     }
 
     @Test

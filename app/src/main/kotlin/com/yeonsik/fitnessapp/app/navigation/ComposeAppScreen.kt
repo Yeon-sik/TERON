@@ -69,7 +69,6 @@ import com.yeonsik.fitnessapp.state.FitnessScreen
 import com.yeonsik.fitnessapp.config.LauncherIconController
 import com.yeonsik.fitnessapp.ui.AppUiActions
 import com.yeonsik.fitness.shared.feature.body.ui.BodyMetricsEditorDialog
-import com.yeonsik.fitnessapp.data.MassFormatter
 import com.yeonsik.fitnessapp.feature.cardio.ui.*
 import com.yeonsik.fitnessapp.feature.development.ui.*
 import com.yeonsik.fitnessapp.feature.exercise.ui.*
@@ -1076,7 +1075,6 @@ private fun AppRoot(
             controller = viewModels.getBodyMetrics().editor,
             account = AccountScope(ownerId),
             unit = unit,
-            formatInput = MassFormatter::formatInput,
             onRecordsChanged = {
                 val account = AccountScope(ownerId)
                 viewModels.getRecords().markStale()

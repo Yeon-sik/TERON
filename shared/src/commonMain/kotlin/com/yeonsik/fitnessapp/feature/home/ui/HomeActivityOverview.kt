@@ -36,6 +36,7 @@ import com.yeonsik.fitnessapp.feature.home.model.HomeActivityKind
 internal fun HomeActivityOverview(
     cells: List<HomeActivityCell>,
     enabled: Boolean,
+    previewSheet: HomePreviewSheet?,
     onSelectDate: (String) -> Unit
 ) {
     val tracked = remember(cells) {
@@ -65,47 +66,61 @@ internal fun HomeActivityOverview(
         }
     }
     if (datesOpen && enabled) {
-        AlertDialog(
-            onDismissRequest = { datesOpen = false },
-            title = { Text("날짜 선택") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("이 기간의 날짜를 선택하면 기록 요약을 볼 수 있어요.",
-                        style = MaterialTheme.typography.bodyMedium)
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)
-                        .testTag("home-activity-dates")) {
-                        items(tracked, key = { it.date.toString() }) { cell ->
-                            Column(
-                                Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                                    .clickable(role = Role.Button) {
-                                        datesOpen = false
-                                        onSelectDate(cell.date.toString())
-                                    }
-                                    .padding(vertical = 12.dp)
-                                    .testTag("home-activity-date-option-${cell.date}")
-                                    .semantics(mergeDescendants = true) {
-                                        contentDescription = cell.contentDescription
-                                    },
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(cell.date.toString(), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    HomeActivityKind.entries.filter { it in cell.kinds }
-                                        .joinToString(" · ") { it.label }.ifEmpty { "기록 없음" },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+        val dates: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("이 기간의 날짜를 선택하면 기록 요약을 볼 수 있어요.",
+                    style = MaterialTheme.typography.bodyMedium)
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                    .testTag("home-activity-dates")) {
+                    items(tracked, key = { it.date.toString() }) { cell ->
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                                .clickable(role = Role.Button) {
+                                    datesOpen = false
+                                    onSelectDate(cell.date.toString())
+                                }
+                                .padding(vertical = 12.dp)
+                                .testTag("home-activity-date-option-${cell.date}")
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = cell.contentDescription
+                                },
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(cell.date.toString(), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                HomeActivityKind.entries.filter { it in cell.kinds }
+                                    .joinToString(" · ") { it.label }.ifEmpty { "기록 없음" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { datesOpen = false },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("home-activity-dates-close")) {
-                    Text("닫기", color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        val close: @Composable () -> Unit = {
+            TextButton(onClick = { datesOpen = false },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("home-activity-dates-close")) {
+                Text("닫기", color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        if (previewSheet != null) {
+            previewSheet({ datesOpen = false }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("날짜 선택", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        close()
+                    }
+                    dates()
                 }
             }
-        )
+        } else {
+            AlertDialog(
+                onDismissRequest = { datesOpen = false },
+                title = { Text("날짜 선택") },
+                text = dates,
+                confirmButton = close
+            )
+        }
     }
 }

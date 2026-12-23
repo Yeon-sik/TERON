@@ -26,6 +26,28 @@ import platform.Foundation.writeToURL
 class IosBodyMetricsRepository internal constructor(private val file: NSURL) : BodyMetricsRepositoryApi {
     constructor() : this(bodyStoreUrl())
 
+    /** Unlike manual entry, a reviewed observation may never replace an existing date. */
+    internal fun insertReviewedWeight(
+        scope: AccountScope, nativeId: String, date: String, weightKg: Double, memo: String, retry: Boolean
+    ) = withStorage {
+        val stored = load()
+        val owner = stored.owner(scope)
+        val day = requireRecordDate(date)
+        val kg = requireBodyWeight(weightKg)
+        require(nativeId.isNotBlank())
+        val existing = owner.entries.firstOrNull { it.id == nativeId }
+        if (existing != null) {
+            require(retry && existing.date == day && existing.weightKg == kg && existing.memo == memo.trim()) {
+                "이미 반영했거나 수정한 체중입니다. 체중 기록에서 확인하세요."
+            }
+            return@withStorage
+        }
+        require(owner.entries.none { it.date == day }) { "같은 날짜에 체중 기록이 있습니다. 기존 체중 화면에서 정정하세요." }
+        val order = stored.writeOrder + 1
+        val entry = StoredEntry(nativeId, day, kg, memo.trim(), order)
+        save(stored.withOwner(scope, owner.copy(entries = owner.entries + entry), order))
+    }
+
     override fun addBodyMetric(
         scope: AccountScope, date: String, weightKg: Double, memo: String
     ): String = withStorage {
@@ -90,6 +112,30 @@ class IosBodyMetricsRepository internal constructor(private val file: NSURL) : B
         save(stored.withOwner(scope, owner.copy(profile = persisted)))
     }
 
+    /** One file replacement for the profile and today's optional weight. */
+    internal fun saveProfileAndWeight(
+        scope: AccountScope, day: String, previous: BodyReadEntry?, height: Int?, kilograms: Double?
+    ) = withStorage {
+        val stored = load()
+        val owner = stored.owner(scope)
+        val profile = height?.let {
+            BodyProfile(it, "", "")
+            StoredProfile(it, owner.profile?.createdAt.orEmpty(), owner.profile?.updatedAt.orEmpty())
+        } ?: owner.profile
+        val date = requireRecordDate(day)
+        val current = owner.entries.filter { it.date == date }.minWithOrNull(newestFirst)
+        if (kilograms == null || previous?.weightKg == kilograms) {
+            save(stored.withOwner(scope, owner.copy(profile = profile)))
+        } else {
+            check(current?.toEntry() == previous) { "체중 기록이 변경됐습니다. 다시 불러오세요." }
+            val order = stored.writeOrder + 1
+            val id = current?.id ?: NSUUID().UUIDString
+            val entry = StoredEntry(id, date, requireBodyWeight(kilograms), current?.memo.orEmpty(), order)
+            val entries = owner.entries.filterNot { it.id == id } + entry
+            save(stored.withOwner(scope, owner.copy(entries = entries, profile = profile), order))
+        }
+    }
+
     override fun bodyMetrics(scope: AccountScope, date: String): List<BodyReadEntry> =
         bodyMetricEntriesForDate(scope, date)
 
@@ -137,6 +183,35 @@ class IosBodyMetricsRepository internal constructor(private val file: NSURL) : B
         }
         check(stored.schemaVersion == FORMAT_VERSION) { "지원하지 않는 체중 기록 파일 버전입니다." }
         return stored
+    }
+
+    // Only this owner's payload crosses the file boundary. The file path, owner map and credentials never do.
+    internal fun backupOwner(scope: AccountScope): String = withStorage {
+        json.encodeToString(StoredOwner.serializer(), load().owner(scope))
+    }
+
+    internal fun restoreOwner(scope: AccountScope, payload: String, commit: Boolean): String = withStorage {
+        val incoming = json.decodeFromString<StoredOwner>(payload)
+        require(incoming.entries.map { it.id }.toSet().size == incoming.entries.size) { "백업에 중복된 체중 ID가 있습니다." }
+        incoming.entries.forEach {
+            require(it.id.isNotBlank() && it.date == requireRecordDate(it.date)) { "체중 기록 ID와 날짜를 확인하세요." }
+            requireBodyWeight(it.weightKg)
+        }
+        incoming.profile?.let { BodyProfile(it.heightCm, it.createdAt, it.updatedAt) }
+        val stored = load()
+        val owner = stored.owner(scope)
+        val ids = owner.entries.mapTo(mutableSetOf()) { it.id }
+        val dates = owner.entries.mapTo(mutableSetOf()) { it.date }
+        // An existing day always wins. Multiple entries on a previously empty day keep their ordering.
+        var order = stored.writeOrder
+        val added = incoming.entries.filter { it.id !in ids && it.date !in dates }
+            .sortedBy { it.writeOrder }.map { it.copy(writeOrder = ++order) }
+        val profile = incoming.profile.takeIf { owner.profile == null }
+        if (commit && (added.isNotEmpty() || profile != null)) {
+            save(stored.withOwner(scope, StoredOwner(owner.entries + added, owner.profile ?: profile), order))
+        }
+        val skipped = incoming.entries.size - added.size
+        "체중 ${added.size}건 · 기존 ID 또는 날짜 제외 ${skipped}건 · 키 ${if (profile != null) 1 else 0}건"
     }
 
     private fun save(store: BodyStore) {

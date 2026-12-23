@@ -43,7 +43,7 @@ private fun CardioSessionFacts(facts: CardioFacts) {
         "${CardioDisplay.formatDistanceKilometers(facts.meters)} km"
     } else "미측정"
     val seconds = facts.seconds ?: 0
-    val meters = facts.meters ?: 0.0
+    val meters = facts.meters?.takeIf { facts.showDistance } ?: 0.0
     FitnessFactRow(
         first = { FitnessFactCard("거리", distance, source) },
         second = { FitnessFactCard("평균 페이스", CardioDisplay.paceLabel(seconds, meters), source) }
@@ -66,17 +66,49 @@ fun CardioLiveContent(session: CardioSessionSnapshot, elapsedSeconds: Int, permi
     )
 }
 
+private fun usesReportedDistance(session: CardioSessionSnapshot?, reportedDistance: Boolean): Boolean =
+    reportedDistance && (session == null || session.manualDistanceMeters == null || session.usesGps)
+
+internal fun cardioSummaryFacts(
+    session: CardioSessionSnapshot?, seconds: Int?, bpm: Double?, meters: Double?,
+    transferred: Boolean, reportedDistance: Boolean
+): CardioFacts {
+    val source = when {
+        usesReportedDistance(session, reportedDistance) -> "저장된 거리"
+        session?.usesGps == true -> "GPS 기준"
+        session?.canInputManualDistance == true -> "기구 표시값 · 직접 입력"
+        meters != null -> "저장된 거리"
+        else -> null
+    }
+    val measured = meters?.takeIf { reportedDistance || session == null || !session.usesGps || session.acceptedPointCount > 0 }
+    return CardioFacts(seconds, bpm, source, measured,
+        heartRateDetail = if (transferred) "저장된 기록" else "직접 입력 · 선택")
+}
+
 @Composable
 fun CardioSummaryContent(
     title: String,
-    status: FitnessStatusPresentation,
-    facts: CardioFacts,
-    heartRateLabel: String?,
-    explanation: String?,
-    hasRoutePoints: Boolean
+    session: CardioSessionSnapshot?,
+    seconds: Int?,
+    bpm: Double?,
+    meters: Double?,
+    transferred: Boolean = false,
+    reportedDistance: Boolean = false
 ) {
+    val facts = cardioSummaryFacts(session, seconds, bpm, meters, transferred, reportedDistance)
+    val status = cardioSessionStatusPresentation(session?.status ?: CardioSessionSnapshot.STATUS_COMPLETED)
+    val location = session?.let {
+        if (it.usesGps && it.gpsStatus != "not_used") cardioGpsStatusPresentation(it.gpsStatus).label
+        else it.environment.labelKo
+    }
+    val explanation = when {
+        usesReportedDistance(session, reportedDistance) -> "저장된 거리를 기준으로 평균 페이스와 속도를 계산합니다."
+        session == null || seconds == null -> null
+        else -> cardioMeasurementExplanation(session, seconds)
+    }
+    val heartRateLabel = if (CardioDisplay.hasAverageHeartRate(bpm)) CardioDisplay.formatAverageHeartRate(bpm) else null
     Text(title, fontWeight = FontWeight.Bold)
-    FitnessStatusBadge(status.status, status.label, Modifier.fillMaxWidth())
+    FitnessStatusBadge(status.status, location?.let { "${status.label} · $it" } ?: status.label, Modifier.fillMaxWidth())
     CardioSessionFacts(facts)
     if (heartRateLabel != null) {
         FitnessStatusMessage(
@@ -93,10 +125,44 @@ fun CardioSummaryContent(
     }
     if (explanation != null) {
         FitnessStatusMessage(
-            status = if (hasRoutePoints) FitnessSemanticStatus.INFO else FitnessSemanticStatus.UNKNOWN,
+            status = if ((session?.acceptedPointCount ?: 0) > 0 || reportedDistance) FitnessSemanticStatus.INFO else FitnessSemanticStatus.UNKNOWN,
             title = "측정 안내",
             message = explanation
         )
+    }
+}
+
+@Composable
+fun CardioRouteContent(
+    displayPointCount: Int?, hasPath: Boolean, error: String?, mapConfigured: Boolean = true, map: @Composable () -> Unit
+) {
+    FitnessSection("GPS 경로") {
+        when {
+            error != null -> FitnessStatusMessage(
+                status = FitnessSemanticStatus.ERROR,
+                title = "경로를 불러오지 못했습니다",
+                message = error
+            )
+            displayPointCount == null -> FitnessStatusMessage(
+                status = FitnessSemanticStatus.INFO,
+                title = "경로 불러오는 중",
+                message = "완료된 기록의 수락된 GPS 지점을 읽고 있습니다."
+            )
+            !hasPath -> FitnessStatusMessage(
+                status = FitnessSemanticStatus.UNKNOWN,
+                title = "표시할 GPS 경로가 없습니다",
+                message = "저장된 수락 GPS 지점이 부족합니다."
+            )
+            !mapConfigured -> FitnessStatusMessage(
+                status = FitnessSemanticStatus.INFO,
+                title = "지도 키 미설정",
+                message = "수락된 GPS 지점 ${displayPointCount}개는 저장되어 있지만 지도 키가 없어 지도를 표시할 수 없습니다."
+            )
+            else -> {
+                Text("수락된 GPS 지점 ${displayPointCount}개")
+                map()
+            }
+        }
     }
 }
 

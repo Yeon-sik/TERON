@@ -79,7 +79,45 @@ class BodyMetricsApplicationServiceTest {
         assertEquals(70.25, repository.bodyMetricForDate(scope, date)?.weightKg)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun failedSaveAndDeleteKeepTheSameDraftForRetry() = runTest {
+        val repository = FakeBodyRepository()
+        val scope = AccountScope("owner-a")
+        val date = "2026-09-20"
+        val id = repository.addBodyMetric(scope, date, 71.0, "original")
+        val controller = BodyMetricsEditorController(
+            BodyMetricsApplicationService(repository, scope.ownerId), this,
+            StandardTestDispatcher(testScheduler)
+        )
+        fun ready() = assertIs<BodyMetricsEditorState.Ready>(controller.state.value)
+        controller.open(scope, date, id)
+        runCurrent()
+        val draft = ready()
+        repository.failMutation = true
+        controller.save(draft, date, 73.0)
+        val pending = ready()
+        assertEquals(true, pending.writing)
+        controller.dismiss(pending)
+        controller.delete(pending)
+        assertEquals(pending, ready())
+        runCurrent()
+        assertEquals(draft.copy(writeError = "체중 기록을 저장하지 못했습니다."), ready())
+        controller.delete(ready())
+        runCurrent()
+        assertEquals(draft.copy(writeError = "체중 기록을 삭제하지 못했습니다."), ready())
+        assertEquals(71.0, repository.bodyMetricEntryById(scope, id)?.weightKg)
+
+        repository.failMutation = false
+        controller.save(ready(), date, 73.0)
+        assertNull(ready().writeError)
+        runCurrent()
+        assertEquals(true, assertIs<BodyMetricsEditorState.Finished>(controller.state.value).recordsChanged)
+        assertEquals(BodyReadEntry(id, date, 73.0, "original"), repository.bodyMetricEntryById(scope, id))
+    }
+
     private class FakeBodyRepository : BodyMetricsRepositoryApi {
+        var failMutation = false
         private val entries = mutableMapOf<String, MutableList<BodyReadEntry>>()
         private val profiles = mutableMapOf<String, BodyProfile>()
         private var nextId = 1
@@ -116,12 +154,14 @@ class BodyMetricsApplicationServiceTest {
             weightKg: Double,
             memo: String
         ) {
+            check(!failMutation)
             val ownerEntries = entries[scope.ownerId] ?: return
             val index = ownerEntries.indexOfFirst { it.id == id }
             if (index >= 0) ownerEntries[index] = BodyReadEntry(id, date, weightKg, memo)
         }
 
         override fun deleteBodyMetric(scope: AccountScope, id: String) {
+            check(!failMutation)
             entries[scope.ownerId]?.removeAll { it.id == id }
         }
 

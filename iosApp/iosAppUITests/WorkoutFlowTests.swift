@@ -27,6 +27,136 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
 
+    @MainActor
+    func testDevelopmentSettingsPersistAndCancelKeepsTarget() {
+        // The development simulator phase restores the catalog checkpoint. Keep
+        // this test independent of the order in which other test classes run.
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        func openSettings() {
+            tap(app.tabBars.buttons["기록"])
+            tap(app.buttons["record-section-발전"])
+            tap(app.buttons["progress-settings"])
+        }
+        openSettings()
+        let goal = app.descendants(matching: .any)["progress-goal"]
+        tap(goal)
+        tap(app.buttons["progress-save"])
+        let summary = app.staticTexts["근비대 · 주 3회 · 가슴"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 15), app.debugDescription)
+        app.terminate()
+        app.launch()
+        openSettings()
+        XCTAssertTrue(summary.waitForExistence(timeout: 15))
+        tap(goal)
+        tap(app.buttons["취소"])
+        XCTAssertTrue(summary.waitForExistence(timeout: 15))
+        tap(app.navigationBars["발전 설정"].buttons["닫기"])
+
+        func item(_ prefix: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+        }
+        func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+            guard element.waitForExistence(timeout: 15) else {
+                XCTFail("Missing control: " + app.debugDescription, file: file, line: line)
+                return
+            }
+            // A full swipe can jump past a short row. Move by at most a third
+            // of the viewport, without coasting, and correct in either direction.
+            let window = app.frame
+            for _ in 0..<10 {
+                let y = (element.frame.midY - window.minY) / window.height
+                if (0.24...0.80).contains(y) && element.isHittable { return }
+                let start: CGFloat = y > 0.5 ? 0.71 : 0.35
+                let delta = min(0.34, max(-0.34, 0.51 - y))
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: start))
+                let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: start + delta))
+                from.press(forDuration: 0.06, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
+            }
+            XCTAssertTrue(element.isHittable, app.debugDescription, file: file, line: line)
+        }
+        let picker = app.buttons["development-picker"]
+        let choice = item("development-choice-")
+        let progress = item("development-progress-")
+        reveal(picker)
+        tap(picker)
+        XCTAssertTrue(choice.waitForExistence(timeout: 15))
+        if choice.value as? String == "선택됨" { tap(choice) }
+        tap(app.buttons["선택 저장"])
+        XCTAssertTrue(app.buttons["비교할 운동 고르기"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["기록"])
+        tap(app.buttons["record-section-발전"])
+        let empty = app.buttons["비교할 운동 고르기"]
+        reveal(empty)
+        tap(empty)
+        tap(choice)
+        tap(app.buttons["선택 저장"])
+        reveal(progress)
+        tap(progress)
+        let record = item("development-record-")
+        reveal(record)
+        let occurrence = String(record.identifier.dropFirst("development-record-".count))
+        tap(record)
+        XCTAssertTrue(app.descendants(matching: .any)["exercise-history-" + occurrence].waitForExistence(timeout: 15))
+        tap(app.navigationBars.buttons.firstMatch)
+        XCTAssertTrue(record.waitForExistence(timeout: 15))
+        tap(app.navigationBars.buttons.firstMatch)
+
+        let context = bodyControl(app, identifier: "development-context", label: "훈련 분포·기록 참고")
+        reveal(context)
+        tap(context)
+        let evidence = bodyControl(app, identifier: "development-evidence", label: "연구 근거로 추가 점검")
+        reveal(evidence)
+        tap(evidence)
+        XCTAssertTrue(app.staticTexts["development-evidence-loaded-0"].waitForExistence(timeout: 15), app.debugDescription)
+        tap(app.buttons["development-refresh-evidence"])
+        XCTAssertTrue(app.staticTexts["development-evidence-loaded-1"].waitForExistence(timeout: 15), app.debugDescription)
+        tap(app.navigationBars["연구 근거로 추가 점검"].buttons["닫기"])
+
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["기록"])
+        tap(app.buttons["record-section-발전"])
+        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        let detail = app.descendants(matching: .any)["development-suggestion-detail"]
+        reveal(detail)
+        tap(detail)
+        let start = app.buttons["development-start"]
+        reveal(start)
+        tapEnabled(start)
+        let finish = app.buttons["finish-workout"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(finish.isEnabled)
+        let bench = app.descendants(matching: .any)["exercise-바벨 플랫 벤치 프레스"]
+        XCTAssertTrue(bench.waitForExistence(timeout: 15))
+        XCTAssertTrue(bench.label.contains("0/1세트"))
+        XCTAssertTrue(app.descendants(matching: .any)["exercise-머신 디클라인 체스트 프레스"].exists)
+        tap(app.buttons["진행 중 운동 삭제"])
+        tap(app.buttons["운동 삭제"])
+        waitUntilGone(finish)
+        app.terminate()
+    }
+
+    @MainActor
+    func testRootTabSwipesRespectHomeBoundary() {
+        let app = XCUIApplication()
+        app.launch()
+        let home = app.tabBars.buttons["메인"]
+        let fitness = app.tabBars.buttons["피트니스"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        XCTAssertTrue(home.isSelected)
+        app.swipeRight()
+        XCTAssertTrue(home.isSelected)
+        app.swipeLeft()
+        assertSelected(fitness)
+        app.swipeRight()
+        assertSelected(home)
+        app.terminate()
+    }
+
     @MainActor func testPrepareTransfer() { auditLaunch("dark").terminate() }
     @MainActor func testAuditRoutesDark() { auditMemo("dark") }
     @MainActor func testAuditRoutesLight() { auditMemo("light") }
@@ -35,7 +165,7 @@ final class WorkoutFlowTests: XCTestCase {
         func photo(_ name: String, _ anchor: XCUIElement) { audit(name, theme: theme, app: app, showing: anchor) }
         photo("settings", app.buttons["운동 가져오기"])
         tap(app.tabBars.buttons["메인"])
-        photo("home", app.buttons["무산소"])
+        photo("home", bodyControl(app, identifier: "home-quick-strength", label: "무산소"))
         tap(app.tabBars.buttons["피트니스"])
         photo("fitness", app.buttons["무산소 운동"])
         tap(app.tabBars.buttons["기록"])
@@ -57,7 +187,8 @@ final class WorkoutFlowTests: XCTestCase {
         tap(app.navigationBars.buttons.firstMatch)
         tap(app.buttons["닫기"])
         tap(app.tabBars.buttons["메인"])
-        photo("sample-home", app.buttons["무산소"])
+        photo("sample-home", bodyControl(app, identifier: "home-quick-strength", label: "무산소"))
+        verifyHomeHistory(app, theme: theme)
         tap(app.tabBars.buttons["기록"])
         photo("sample-records", app.buttons["records-open-day"])
         tap(app.buttons["records-open-day"])
@@ -76,6 +207,32 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
 
+
+    // The synthetic Memo page contains both today's workout and yesterday's meal.
+    @MainActor private func verifyHomeHistory(_ app: XCUIApplication, theme: String) {
+        let dates = bodyControl(app, identifier: "home-activity-date-list", label: "날짜 목록")
+        // The date-list control can be visible while most of the calendar is still below the fold.
+        app.swipeUp()
+        for _ in 0..<2 where !dates.isHittable { app.swipeUp() }
+        audit("home-history", theme: theme, app: app, showing: dates)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let yesterday = formatter.string(from: Date().addingTimeInterval(-86400))
+        let option = app.descendants(matching: .any)["home-activity-date-option-" + yesterday]
+        let open = bodyControl(app, identifier: "home-activity-open-records", label: "기록 보기 ›")
+        tap(dates)
+        tap(option)
+        audit("home-preview", theme: theme, app: app, showing: open)
+        tap(bodyControl(app, identifier: "home-activity-preview-close", label: "기록 요약 닫기"))
+        waitUntilGone(open)
+        tap(dates)
+        tap(option)
+        tap(open)
+        let selected = app.buttons["records-day-" + yesterday]
+        XCTAssertTrue(selected.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(selected.isSelected)
+    }
 
     @MainActor
     func testImportAndroidBackupThroughFilesAndReopenHistory() {
@@ -452,9 +609,16 @@ final class WorkoutFlowTests: XCTestCase {
             app.typeText(value)
             let done = app.buttons["입력 완료"]
             if done.isHittable { tap(done) }
-            let save = node(tag + "-save")
+            let save = app.buttons[tag + "-save"]
             reveal(save)
-            tapEnabled(save)
+            // The keyboard transition can delay an accessibility snapshot longer
+            // than the old combined exists/enabled predicate's entire timeout.
+            XCTAssertTrue(save.waitForExistence(timeout: 30))
+            if !save.isEnabled {
+                let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
+                XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 30), .completed, save.debugDescription)
+            }
+            save.tap()
             waitUntilGone(save)
             let preview = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", value)).firstMatch
             XCTAssertTrue(preview.waitForExistence(timeout: 10), app.debugDescription)
@@ -912,7 +1076,7 @@ final class WorkoutFlowTests: XCTestCase {
         tap(bodyControl(app, identifier: "weight-delete", label: "이 기록 삭제"))
         waitUntilGone(record)
 
-        tap(app.buttons["닫기"])
+        tap(bodyControl(app, identifier: "weight-close", label: "닫기"))
         tap(app.tabBars.buttons["설정"])
         tap(bodyControl(app, identifier: "display-lb", label: "파운드"))
         tap(bodyControl(app, identifier: "display-light", label: "밝게"))
@@ -922,9 +1086,12 @@ final class WorkoutFlowTests: XCTestCase {
         assertSelected(bodyControl(app, identifier: "display-lb", label: "파운드"))
         assertSelected(bodyControl(app, identifier: "display-light", label: "밝게"))
         tap(app.tabBars.buttons["메인"])
-        tap(app.buttons["체중"])
+        let quickWeight = bodyControl(app, identifier: "home-quick-weight", label: "체중")
+        for _ in 0..<3 where !quickWeight.isHittable { app.swipeUp() }
+        tap(quickWeight)
         XCTAssertTrue(app.textFields["체중 lb"].waitForExistence(timeout: 15))
         enterBodyWeight("225", into: input, in: app)
+        audit("weight-add", theme: "light", app: app, showing: save)
         tap(save)
         waitUntilGone(date)
         tap(app.tabBars.buttons["설정"])
@@ -934,6 +1101,44 @@ final class WorkoutFlowTests: XCTestCase {
         tap(bodyControl(app, identifier: "display-dark", label: "어둡게"))
         assertSelected(bodyControl(app, identifier: "display-dark", label: "어둡게"))
         tap(recordsTab)
+        let weightRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "records-weight-entry-")).firstMatch
+        let daySummary = app.staticTexts["records-day-counts"]
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "체중 기록"), object: daySummary)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed, app.debugDescription)
+        // SwiftUI List materializes the weight row below the six-week calendar only after scrolling.
+        for _ in 0..<3 where !weightRow.isHittable { app.swipeUp() }
+        XCTAssertTrue(weightRow.isHittable, app.debugDescription)
+        XCTAssertFalse(app.staticTexts["records-empty-day"].exists)
+        XCTAssertEqual(weightRow.value as? String, "102.1kg")
+        audit("weight-records", theme: "dark", app: app, showing: weightRow)
+        tap(weightRow)
+        assertFieldValue("102.06", in: input)
+        audit("weight-edit", theme: "dark", app: app, showing: save)
+        enterBodyWeight("0", into: input, in: app, replacing: "102.06")
+        tap(save)
+        let invalid = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "체중은 0보다 큰 숫자여야 합니다.")
+        ).firstMatch
+        XCTAssertTrue(invalid.waitForExistence(timeout: 10), app.debugDescription)
+        assertFieldValue("0", in: input)
+        tap(bodyControl(app, identifier: "weight-cancel", label: "취소"))
+        waitUntilGone(date)
+        let openDay = app.buttons["records-open-day"]
+        let selector = app.buttons["record-section-통계"]
+        // A partly visible cell can report hittable even when its center is behind the selector.
+        for _ in 0..<3 {
+            if openDay.isHittable && openDay.frame.minY >= selector.frame.maxY { break }
+            app.swipeDown()
+        }
+        XCTAssertTrue(openDay.isHittable, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(openDay.frame.minY, selector.frame.maxY)
+        tap(openDay)
+        XCTAssertTrue(app.navigationBars["선택일 기록"].waitForExistence(timeout: 10), app.debugDescription)
+        tap(weightRow)
+        assertFieldValue("102.06", in: input)
+        tap(bodyControl(app, identifier: "weight-cancel", label: "취소"))
+        waitUntilGone(date)
+        XCTAssertFalse(app.navigationBars["선택일 기록"].exists)
         let addRecord = app.buttons["records-add"]
         let weightKind = app.buttons["records-add-weight"]
         tap(addRecord)
@@ -1029,10 +1234,15 @@ final class WorkoutFlowTests: XCTestCase {
             // UIKit places the caret at the tapped glyph. A tap beyond the final digit puts it at the end.
             tapField(atX: field.frame.maxX - 2)
             for _ in previous { tap(keys["Delete"]) }
-            let cleared = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "value == nil OR value == %@ OR value == %@", "", field.placeholderValue ?? ""),
-                object: field)
-            XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 5), .completed, field.debugDescription)
+            // Query one value per snapshot. A predicate containing three value
+            // lookups can time out on a busy simulator even after the field clears.
+            let placeholder = field.placeholderValue
+            let cleared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard field.exists else { return false }
+                let current = field.value as? String
+                return current == nil || current == "" || current == placeholder
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 20), .completed, field.debugDescription)
         }
         for character in text {
             tap(keys[String(character)])

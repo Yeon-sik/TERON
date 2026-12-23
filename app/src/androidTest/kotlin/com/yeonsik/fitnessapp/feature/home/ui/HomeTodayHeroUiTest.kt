@@ -32,9 +32,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yeonsik.fitness.shared.core.ui.fitnessTypography
 import com.yeonsik.fitnessapp.core.ui.FitnessComposeTheme
 import com.yeonsik.fitnessapp.core.ui.FitnessRecordMarkerColors
 import com.yeonsik.fitnessapp.core.ui.FitnessUiTokens
@@ -58,7 +58,7 @@ class HomeTodayHeroUiTest {
     @Test fun completedVolumeAndWeightChangeKeepTheirOrderAndRequestedColorsInBothThemes() {
         val darkMode = mutableStateOf(false)
         val status = mutableStateOf(completedStatus(80.5))
-        compose.setContent { FitnessComposeTheme(darkMode.value) { HomeTodayHero(status.value, {}) } }
+        compose.setContent { FitnessComposeTheme(darkMode.value) { HomeHeroCard(status.value) } }
         listOf(false, true).forEach { dark ->
             listOf(80.5, 79.5, 80.0).forEach { weight ->
                 compose.runOnIdle { darkMode.value = dark; status.value = completedStatus(weight) }
@@ -106,7 +106,7 @@ class HomeTodayHeroUiTest {
     @Test fun proteinProgressFillsOnlyItsFractionAndCompletesOnlyAtTheGoal() {
         val changing = mutableStateOf(proteinStatus(0.0))
         compose.mainClock.autoAdvance = false
-        compose.setContent { FitnessComposeTheme(false) { HomeTodayHero(changing.value, {}) } }
+        compose.setContent { FitnessComposeTheme(false) { HomeHeroCard(changing.value) } }
         compose.mainClock.advanceTimeBy(300)
         compose.runOnIdle { changing.value = proteinStatus(60.0) }
         compose.mainClock.advanceTimeByFrame()
@@ -175,7 +175,7 @@ class HomeTodayHeroUiTest {
         compose.setContent {
             FitnessComposeTheme(false) {
                 Column {
-                    HomeTodayHero(status, {})
+                    HomeHeroCard(status)
                     RecordsCalendarLegend(Modifier.fillMaxWidth())
                 }
             }
@@ -207,7 +207,7 @@ class HomeTodayHeroUiTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 1.8f)) {
                     Box(Modifier.width(280.dp).testTag("hero-narrow")) {
-                        HomeTodayHero(status, {})
+                        HomeHeroCard(status)
                     }
                 }
             }
@@ -245,7 +245,7 @@ class HomeTodayHeroUiTest {
         compose.setContent {
             FitnessComposeTheme(false) {
                 androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = Color(0xFF8855DD))) {
-                    HomeTodayHero(changingStatus.value, {})
+                    HomeHeroCard(changingStatus.value)
                 }
             }
         }
@@ -269,19 +269,17 @@ class HomeTodayHeroUiTest {
     }
 
     @Test fun activeWorkoutKeepsItsStatusWithoutAContinueButton() {
-        var continued = 0
         val status = HomeTodayHeroStatus(listOf(
             domain("workout", "운동", "진행 중", true, "등 · 이두"),
             domain("meal", "식단", "아직"), domain("body", "체중", "아직")
         ), true)
         compose.setContent {
-            FitnessComposeTheme(false) { HomeTodayHero(status, { continued++ }) }
+            FitnessComposeTheme(false) { HomeHeroCard(status) }
         }
         compose.onNodeWithText("오늘").assertExists()
         compose.onNodeWithText("진행 중").assertExists()
         compose.onNodeWithText("등 · 이두").assertExists()
         compose.onNodeWithText("운동 이어가기").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(0, continued) }
         compose.onNodeWithContentDescription("오늘 1/3 영역 완료").assertExists()
     }
 
@@ -295,7 +293,7 @@ class HomeTodayHeroUiTest {
         compose.setContent {
             FitnessComposeTheme(mode.value) {
                 Box(Modifier.width(360.dp)) {
-                    HomeTodayHero(status.value, {})
+                    HomeHeroCard(status.value)
                 }
             }
         }
@@ -375,7 +373,7 @@ class HomeTodayHeroUiTest {
     private fun showHero(status: HomeTodayHeroStatus = HomeTodayHeroStatus(listOf(
         domain("workout", "운동", "아직"), domain("meal", "식단", "아직"), domain("body", "체중", "아직")
     ), false)) {
-        compose.setContent { FitnessComposeTheme(false) { HomeTodayHero(status, {}) } }
+        compose.setContent { FitnessComposeTheme(false) { HomeHeroCard(status) } }
         compose.waitForIdle()
     }
 
@@ -403,6 +401,7 @@ class HomeTodayHeroUiTest {
             assertTrue("Protein target must appear before current intake",
                 targets.single().boundsInRoot.bottom <= currents.single().boundsInRoot.top + 1f)
         }
+        val detailSize = fitnessTypography().bodySmall.fontSize
         listOf("home-hero-protein-current", "home-hero-protein-target").forEach { tag ->
             val nodes = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue("$tag must be present", nodes.isNotEmpty())
@@ -417,7 +416,7 @@ class HomeTodayHeroUiTest {
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
                 val text = layouts.single()
-                assertEquals("$tag must use the workout volume font size", 12.sp, text.layoutInput.style.fontSize)
+                assertEquals("$tag must use the shared detail font size", detailSize, text.layoutInput.style.fontSize)
                 assertFalse("$tag must wrap without losing characters", text.hasVisualOverflow)
                 val parentTag = generateSequence(node.parent) { it.parent }
                     .any { it.config.contains(SemanticsProperties.TestTag) &&

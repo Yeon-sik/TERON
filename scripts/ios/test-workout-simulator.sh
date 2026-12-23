@@ -49,6 +49,7 @@ run_tests() {
     fi
 }
 catalog_case='YeonsikIosProofUITests/WorkoutFlowTests/testCatalogAppendPreservesCompletedWorkout'
+development_case='YeonsikIosProofUITests/WorkoutFlowTests/testDevelopmentSettingsPersistAndCancelKeepsTarget'
 typed_case='YeonsikIosProofUITests/WorkoutFlowTests/testTimedAndAssistedSetsSurviveRelaunch'
 structure_case='YeonsikIosProofUITests/WorkoutFlowTests/testDropGroupsNotesAndRestSurviveRelaunch'
 past_case='YeonsikIosProofUITests/WorkoutFlowTests/testPastManualExerciseSurvivesRelaunch'
@@ -78,6 +79,7 @@ run_feature() {
             mkdir -p "$documents" || return 1
             cp iosApp/iosAppTests/Fixtures/android-workout-backup.json "$documents/AndroidWorkoutFixture.json" || return 1
             selector="$import_case" ;;
+        development) selector="$development_case" ;;
         typed) selector="$typed_case" ;;
         structure) selector="$structure_case" ;;
         past) selector="$past_case" ;;
@@ -109,6 +111,15 @@ PY
             [[ "$digest" == "$(shasum -a 256 "$records" | cut -d ' ' -f 1)" ]] || return 1
             echo 'Verified the Android set identities, original iPhone history and byte-for-byte preservation after reinstall.'
             ;;
+        development)
+            python3 - "$checkpoint" "$(records_path FitnessWorkout/workouts.json)" <<'PY' || return 1
+import json, sys
+from pathlib import Path
+
+before, after = (json.loads(Path(path).read_bytes()) for path in sys.argv[1:])
+assert before == after, "Discarding the proposed session must preserve all workout history and routine definitions"
+PY
+            ;;
         typed) python3 scripts/ios/check-typed-workout.py "$(records_path FitnessWorkout/workouts.json)" ;;
         structure|past) python3 scripts/ios/check-structured-workout.py "$phase" "$(records_path FitnessWorkout/workouts.json)" ;;
         cardio) python3 scripts/ios/verify-cardio-recordings.py "$(records_path FitnessCardio/cardio.sqlite)" ;;
@@ -121,7 +132,7 @@ if [[ "$phase" != baseline && "$phase" != all ]]; then
     exit
 fi
 
-run_tests workout "-skip-testing:$rename_case" "-skip-testing:$catalog_case" "-skip-testing:$typed_case" \
+run_tests workout "-skip-testing:$development_case" "-skip-testing:$rename_case" "-skip-testing:$catalog_case" "-skip-testing:$typed_case" \
     "-skip-testing:$structure_case" "-skip-testing:$past_case" "-skip-testing:$cardio_case" "-skip-testing:$import_case" test
 
 # Xcode can shut down the simulator after testing. Container lookup requires it to be booted.
@@ -214,7 +225,7 @@ PY
 cp "$(records_path FitnessWorkout/workouts.json)" "$checkpoint"
 [[ "$phase" == baseline ]] && exit 0
 failed=()
-for feature in import typed structure past cardio; do
+for feature in development import typed structure past cardio; do
     run_feature "$feature" || failed+=("$feature")
 done
 if (( ${#failed[@]} )); then echo "Failed simulator tests: ${failed[*]}" >&2; exit 1; fi

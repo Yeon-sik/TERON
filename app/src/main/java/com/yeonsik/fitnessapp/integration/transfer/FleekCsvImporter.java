@@ -2,6 +2,7 @@ package com.yeonsik.fitnessapp.integration.transfer;
 
 import com.yeonsik.fitnessapp.data.FitnessRecordContract;
 import com.yeonsik.fitness.shared.feature.dailyworkout.FleekDailyCsvKt;
+import com.yeonsik.fitness.shared.feature.settings.SettingsFleek;
 import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart;
 import com.yeonsik.fitness.shared.feature.exercise.model.EquipmentType;
 import com.yeonsik.fitnessapp.exercise.WeightExercise;
@@ -181,20 +182,9 @@ public final class FleekCsvImporter {
             Double weightKg,
             Integer durationSeconds
     ) {
-        if (durationSeconds != null) {
-            return weightKg == null ? FitnessRecordContract.TIME : FitnessRecordContract.WEIGHT_TIME;
-        }
-        if (weightKg == null) {
-            return FitnessRecordContract.REPS_ONLY;
-        }
-        if (FitnessRecordContract.ASSISTED_WEIGHT_REPS.equals(masterType)
-                || looksAssisted(exerciseName)) {
-            return FitnessRecordContract.ASSISTED_WEIGHT_REPS;
-        }
-        if (FitnessRecordContract.BODYWEIGHT_ADDED_WEIGHT_REPS.equals(masterType)) {
-            return FitnessRecordContract.BODYWEIGHT_ADDED_WEIGHT_REPS;
-        }
-        return FitnessRecordContract.WEIGHT_REPS;
+        return SettingsFleek.INSTANCE.recordType(
+                masterType, weightKg != null, durationSeconds != null, looksAssisted(exerciseName)
+        );
     }
 
     private static SetData setData(
@@ -614,9 +604,7 @@ public final class FleekCsvImporter {
                 }
             }
             String firstName = names.isEmpty() ? "운동" : names.iterator().next();
-            String title = names.size() > 1
-                    ? "FLEEK · " + firstName + " 외 " + (names.size() - 1) + "종목"
-                    : "FLEEK · " + firstName;
+            String title = SettingsFleek.INSTANCE.title(firstName, names.size());
             return new SessionData(
                     timestamp.sourceKey,
                     timestamp.sourceTimestamp,

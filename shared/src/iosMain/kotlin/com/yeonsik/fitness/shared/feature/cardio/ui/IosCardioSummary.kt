@@ -21,11 +21,13 @@ import platform.UIKit.UIViewController
 @OptIn(ExperimentalForeignApi::class)
 class IosCardioSummaryHost {
     private var map by mutableStateOf<UIView?>(null)
-    private var routeMessage by mutableStateOf<String?>(null)
+    private var routeError by mutableStateOf<String?>(null)
+    private var displayPoints by mutableStateOf<Int?>(null)
 
-    fun updateRoute(view: UIView?, message: String?) {
+    fun updateRoute(view: UIView?, loading: Boolean, displayPointCount: Int, error: String?) {
         map = view
-        routeMessage = message
+        displayPoints = displayPointCount.takeUnless { loading }
+        routeError = error
     }
 
     fun controller(
@@ -38,27 +40,6 @@ class IosCardioSummaryHost {
         reportedDistance: Boolean,
         dates: List<String>
     ): UIViewController {
-        // A transfer can contain a distance without any route or activity metadata.
-        val source = when {
-            reportedDistance -> "저장된 거리"
-            snapshot?.usesGps == true -> "GPS 기준"
-            snapshot?.canInputManualDistance == true -> "기구 표시값 · 직접 입력"
-            meters != null -> "저장된 거리"
-            else -> null
-        }
-        val facts = CardioFacts(seconds, bpm, source, meters,
-            heartRateDetail = if (transferred) "저장된 기록" else "직접 입력 · 선택")
-        val location = snapshot?.let {
-            if (it.usesGps) cardioGpsStatusPresentation(it.gpsStatus).label else it.environment.labelKo
-        }
-        val status = FitnessStatusPresentation(FitnessSemanticStatus.SUCCESS,
-            location?.let { "완료 · $it" } ?: "완료")
-        val explanation = when {
-            reportedDistance -> "저장된 거리를 기준으로 평균 페이스와 속도를 계산합니다."
-            snapshot == null || seconds == null -> null
-            else -> cardioMeasurementExplanation(snapshot, seconds)
-        }
-        val heartRateLabel = if (CardioDisplay.hasAverageHeartRate(bpm)) CardioDisplay.formatAverageHeartRate(bpm) else null
         return ComposeUIViewController {
             IosCardioMetricsTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -66,8 +47,7 @@ class IosCardioSummaryHost {
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(FitnessSpacing.page),
                         verticalArrangement = Arrangement.spacedBy(FitnessSpacing.gap)
                     ) {
-                        CardioSummaryContent(title, status, facts, heartRateLabel, explanation,
-                            hasRoutePoints = (snapshot?.acceptedPointCount ?: 0) > 0)
+                        CardioSummaryContent(title, snapshot, seconds, bpm, meters, transferred, reportedDistance)
                         if (dates.isNotEmpty()) FitnessCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(FitnessSpacing.card),
                                 verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)) {
@@ -75,14 +55,14 @@ class IosCardioSummaryHost {
                             }
                         }
                         val route = map
-                        val message = routeMessage
-                        if (route != null || message != null) FitnessSection("GPS 경로") {
-                            if (route != null) UIKitView(
-                                factory = { route },
-                                modifier = Modifier.fillMaxWidth().height(240.dp),
-                                properties = UIKitInteropProperties(isNativeAccessibilityEnabled = true)
-                            )
-                            if (message != null) Text(message)
+                        if (snapshot?.usesGps == true || route != null || displayPoints != null || routeError != null) {
+                            CardioRouteContent(displayPoints, route != null, routeError) {
+                                if (route != null) UIKitView(
+                                    factory = { route },
+                                    modifier = Modifier.fillMaxWidth().height(240.dp),
+                                    properties = UIKitInteropProperties(isNativeAccessibilityEnabled = true)
+                                )
+                            }
                         }
                     }
                 }

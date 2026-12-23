@@ -1,4 +1,4 @@
-"""Package the Android runtime catalog's canonical presets and matching first frames for iOS."""
+"""Package the Android runtime catalog's canonical presets and approved exercise frames for iOS."""
 import json
 import re
 import shutil
@@ -28,6 +28,11 @@ def package(assets, destination):
     pictures = assets / "exercise-images"
     images = json.loads((pictures / "manifest.json").read_text(encoding="utf-8"))["exercises"]
     destination.mkdir(parents=True, exist_ok=True)
+    muscle_assets = assets / "exercise_muscle"
+    muscles = destination / "Muscles"
+    muscles.mkdir(exist_ok=True)
+    for asset in ("muscle-layers.json", "source/front-master.png", "source/back-master.png"):
+        shutil.copyfile(muscle_assets / asset, muscles / Path(asset).name)
     entries = {}
     families = source["families"]
     merges = {item["canonicalPresetId"]: item for item in source["canonicalAliasMerges"]}
@@ -91,7 +96,13 @@ def package(assets, destination):
         image = next((images[key] for key in [identifier, *entry["legacyIDs"]]
                       if images.get(key, {}).get("frames")), None)
         if image:
-            shutil.copyfile(pictures / image["frames"][0]["file"], destination / (identifier + ".png"))
+            # Lists and completed workouts only read frame zero. No image is regenerated.
+            frames = image["frames"]
+            entry["frameDurationsMs"] = [max(1, int(frame.get("durationMs", 1000))) for frame in frames]
+            for index, frame in enumerate(frames):
+                target = destination if index == 0 else destination / "Motion" / str(index)
+                target.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(pictures / frame["file"], target / (identifier + ".png"))
             family = entry["familyID"]
             keys = (image["exerciseId"], image["slug"], *image.get("lookupKeys", []))
             if family not in previews or defaults.get(family) in keys:

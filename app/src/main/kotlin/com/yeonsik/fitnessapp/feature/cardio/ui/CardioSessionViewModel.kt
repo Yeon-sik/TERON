@@ -3,6 +3,7 @@ package com.yeonsik.fitnessapp.feature.cardio.ui
 import android.os.Handler
 import android.os.Looper
 import com.yeonsik.fitness.shared.feature.cardio.model.CardioEnvironment
+import com.yeonsik.fitness.shared.feature.cardio.ui.CardioDisplay
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
@@ -687,8 +688,7 @@ class CardioSessionViewModel @JvmOverloads constructor(
         mutableCancelConfirmationState.value = CardioCancelConfirmationUiState.Ready(
             scope.ownerId,
             recordId,
-            "입력한 값과 운동 시간을 저장하지 않고 취소합니다." +
-                if (session.usesGps) "\n이 기기의 GPS 좌표도 함께 삭제됩니다." else ""
+            CardioDisplay.cancellationMessage(session)
         )
     }
 

@@ -356,6 +356,31 @@ actor CardioDatabase {
         }
     }
 
+    /// Read raw fixes and the current session in one actor turn. The map projection is intentionally lossy.
+    func backup(imported: [ImportedCardioWorkout], now: Date) throws -> [ImportedCardioWorkout] {
+        let origins = Dictionary(grouping: imported, by: \.id)
+        let snapshot = try records()
+        return try (snapshot.history + [snapshot.active].compactMap { $0 }).map { item in
+            var row = item
+            if row.status == "tracking" {
+                row.durationMillis = row.elapsed(at: now)
+                row.status = "paused"
+                row.resumedAt = nil
+                row.lastFix = nil
+                if row.usesGPS { row.gpsStatus = "stopped" }
+            }
+            let points = try rows("SELECT data FROM fixes WHERE session=? ORDER BY ms", [.text(row.id.uuidString)]) {
+                try decoded(CardioFix.self, $0)
+            }
+            guard points.count == row.pointCount else { throw CardioError("저장된 GPS 경로 수를 확인해 주세요.") }
+            let source = origins[row.id]?.first
+            return ImportedCardioWorkout(sourceRecordID: source?.sourceRecordID ?? row.id.uuidString,
+                sourceOwnerID: source?.sourceOwnerID ?? AndroidWorkoutImport.owner,
+                sourceApp: source?.sourceApp ?? "teron.ios", record: row, points: points,
+                backup: source == nil ? true : source?.backup)
+        }
+    }
+
     func route(_ id: UUID, count: Int) throws -> [[CardioMapPoint]] {
         let projection = CardioRouteProjection.companion.builder(rawPointCount: Int32(clamping: count), maxDisplayPoints: 800)
         let s = try statement("SELECT data FROM fixes WHERE session=? ORDER BY ms", [.text(id.uuidString)])
@@ -502,6 +527,12 @@ final class CardioTracker: NSObject, ObservableObject, @preconcurrency CLLocatio
 
     func route(_ row: CardioLog) async throws -> [[CardioMapPoint]] {
         try await database.route(row.id, count: row.pointCount)
+    }
+
+    func backup(imported: [ImportedCardioWorkout]) async throws -> [ImportedCardioWorkout] {
+        guard ready && !working else { throw WorkoutError.dataUnavailable }
+        await lastWrite?.value
+        return try await database.backup(imported: imported, now: Date())
     }
 }
 

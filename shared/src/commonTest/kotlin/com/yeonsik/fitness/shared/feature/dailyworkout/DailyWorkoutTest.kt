@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -21,6 +22,72 @@ class DailyWorkoutTest {
     private val appleWatch = "com.apple.workout"
     private val samsung = "com.sec.android.app.shealth"
     private val fleekCsv = "date,exercise,reps,weight(kg)\n2026-11-11,벤치프레스,8,60\n"
+
+    @Test
+    fun appleHealthAndHealthConnectUseTheSameRecordDecisionAndPartialRefreshRules() = runTest {
+        val target = source(WorkoutOrigin.FITNESS, "Fitness App", "record", DailyWorkoutKind.STRENGTH, 10, 1800)
+        for ((origin, writer) in listOf(WorkoutOrigin.HEALTH_KIT to appleWatch, WorkoutOrigin.HEALTH_CONNECT to samsung)) {
+            val reader = DailyWorkoutSnapshotReader(mapOf(day.date.toString() to listOf(target)))
+            val storage = MemoryStorage()
+            val repo = DailyWorkoutRepository(storage, reader)
+            val watch = source(origin, writer, "watch", DailyWorkoutKind.STRENGTH, 10, 1700)
+            val sample = DailyHeartRateSample(writer, watch.startMillis!! + 1000, 128.0)
+            val records = DailyWearableRecords(listOf(watch, watch), listOf(sample, sample))
+            repo.refreshWearables(day, records)
+            val pending = assertNotNull(repo.loadForRecord(target.id, day.zone))
+            assertTrue(pending.otherWatches().isEmpty())
+            val candidate = assertNotNull(pending.entry).candidates.single()
+            val linked = repo.decide(day, candidate, true)
+            assertEquals(1, linked.sessions.single().heartRate?.sampleCount)
+            val raw = storage.read(day.date.toString())
+            for (empty in listOf(null, DailyWearableRecords(), DailyWearableRecords(listOf(
+                watch.copy(startMillis = day.end.toEpochMilliseconds())
+            )))) {
+                val refresh = repo.refreshWearables(day, empty)
+                assertTrue(refresh.message.contains("읽을 수 있는 워치 기록이 없습니다"))
+                assertEquals(linked, refresh.report)
+                assertEquals(raw, storage.read(day.date.toString()))
+            }
+            val adjusted = watch.copy(durationSeconds = 1600)
+            val exercisesOnly = repo.refreshWearables(day, DailyWearableRecords(listOf(adjusted)))
+            assertTrue(exercisesOnly.message.contains("운동만"))
+            assertEquals(128.0, exercisesOnly.report.sessions.single().heartRate?.averageBpm)
+            val heartOnly = repo.refreshWearables(day, DailyWearableRecords(heartRateSamples = listOf(sample.copy(bpm = 140.0))))
+            assertTrue(heartOnly.message.contains("심박만"))
+            assertEquals(adjusted, heartOnly.report.sources[watch.key])
+            val reopened = DailyWorkoutRepository(storage, reader)
+            val review = assertNotNull(reopened.loadForRecord(target.id, day.zone))
+            assertEquals(140.0, review.entry?.sessions?.single()?.heartRate?.averageBpm)
+            val undone = reopened.undo(day, review.decisions.single())
+            val separate = reopened.decide(day, undone.candidates.single(), false)
+            assertEquals(2, separate.sessions.size)
+            assertTrue(assertNotNull(reopened.loadForRecord(target.id, day.zone)).otherWatches().isEmpty())
+        }
+    }
+
+    @Test
+    fun explicitSameDayWatchSelectionRechecksAvailabilityAndDoesNotReassignAnotherWorkout() = runTest {
+        val first = source(WorkoutOrigin.FITNESS, "Fitness App", "first", DailyWorkoutKind.STRENGTH, 9, 900)
+        val second = first.copy(id = "second")
+        val watch = source(WorkoutOrigin.HEALTH_KIT, appleWatch, "watch", DailyWorkoutKind.STRENGTH, 11, 900)
+        val date = day.date.toString()
+        val reader = DailyWorkoutSnapshotReader(mapOf(date to listOf(first, second)))
+        val storage = MemoryStorage()
+        val repo = DailyWorkoutRepository(storage, reader)
+        assertNull(reader.findRecord("missing"))
+        assertNull(DailyWorkoutSnapshotReader(mapOf(date to listOf(first, first))).findRecord(first.id))
+        repo.refreshWearables(day, DailyWearableRecords(listOf(watch)))
+        assertEquals(listOf(watch), assertNotNull(repo.loadForRecord(second.id, day.zone)).otherWatches())
+        val linked = repo.linkSelectedWatch(day, first.key, watch.key)
+        assertFailsWith<IllegalArgumentException> { repo.linkSelectedWatch(day, second.key, watch.key) }
+        assertFailsWith<IllegalArgumentException> { repo.linkSelectedWatch(day, "missing", watch.key) }
+        val reopened = DailyWorkoutRepository(storage, reader)
+        assertEquals(linked, reopened.load(day))
+        assertTrue(assertNotNull(reopened.loadForRecord(first.id, day.zone)).entry!!.sessions.single().hasLinkedWatch)
+        assertTrue(assertNotNull(reopened.loadForRecord(second.id, day.zone)).otherWatches().isEmpty())
+        reopened.undo(day, linked.decisions.single())
+        assertEquals(listOf(watch), assertNotNull(reopened.loadForRecord(second.id, day.zone)).otherWatches())
+    }
 
     @Test
     fun fleekAndTwoAppleHealthCopiesBecomeOneSessionInEitherImportOrder() = runTest {

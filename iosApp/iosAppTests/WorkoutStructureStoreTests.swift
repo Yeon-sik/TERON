@@ -28,6 +28,10 @@ final class WorkoutStructureStoreTests: XCTestCase {
         for id in ["chest_barbell_flat_bench_press", "chest_machine_decline_chest_press", "abs_bodyweight_plank"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: id, ofType: "png", inDirectory: "WorkoutSummary"))
             XCTAssertNotNil(UIImage(contentsOfFile: path), id)
+            let frames = try XCTUnwrap(OrdinaryExerciseCatalog.frameDurations[id])
+            XCTAssertEqual(frames, [1000, 1000])
+            let next = try XCTUnwrap(Bundle.main.path(forResource: id, ofType: "png", inDirectory: "WorkoutSummary/Motion/1"))
+            XCTAssertNotNil(UIImage(contentsOfFile: next), id)
         }
     }
 
@@ -56,6 +60,108 @@ final class WorkoutStructureStoreTests: XCTestCase {
         XCTAssertEqual(data.lastPerformedAtByCanonicalPreset(), [bench.id: "2026-03-01", "machine_chest_fly": "2026-03-02"])
         data.history.remove(at: 1)
         XCTAssertEqual(data.lastPerformedAtByCanonicalPreset()["machine_chest_fly"], "2026-02-01")
+    }
+
+    @MainActor
+    func testExerciseHistoryUsesLinkedIdentityAndKeepsStoredVolumeOnReopen() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try await openStore(in: directory)
+        let bench = try XCTUnwrap(OrdinaryExerciseCatalog.byID["chest_barbell_flat_bench_press"])
+        let choice = RoutineExercise(name: "Bench", catalog: bench)
+        let manual = RoutineExercise(name: "Same name", manualRecordType: "weight_reps")
+        try await store.startWorkout(routineID: nil)
+        let session = try XCTUnwrap(store.data?.inProgress?.id)
+        try await store.addExercises([manual], to: session)
+        let occurrence = try XCTUnwrap(store.data?.inProgress?.exercises.first)
+        let setID = try XCTUnwrap(occurrence.sets.first?.id)
+        try await store.saveSet(LoggedSet(id: setID, unit: .lb, inputWeight: 100.0, weightKg: 45.359237,
+            reps: 10, rir: 2, completed: true, loadStateID: "external_load"), workoutID: session, exerciseID: occurrence.id)
+        try await store.addSet(workoutID: session, exerciseID: occurrence.id)
+        try await store.finishWorkout(id: session)
+        let before = try XCTUnwrap(store.data?.exerciseHistory(manual).first)
+        XCTAssertTrue(try XCTUnwrap(store.data).exerciseHistory(choice).isEmpty)
+        try await store.linkCompletedExercise(occurrence.id, in: session, to: choice)
+        let reopened = try await openStore(in: directory)
+        let data = try XCTUnwrap(reopened.data)
+        let row = try XCTUnwrap(data.exerciseHistory(choice).first)
+        XCTAssertEqual(row.recordId, session.uuidString)
+        XCTAssertEqual(row.totalVolumeKg, before.totalVolumeKg, accuracy: 0.000001)
+        XCTAssertEqual(row.sets.count, 1)
+        XCTAssertEqual(row.sets.first?.id, setID.uuidString)
+        XCTAssertEqual(row.sets.first?.inputLoadValue?.doubleValue, 100.0)
+        XCTAssertEqual(row.sets.first?.inputLoadUnit, .lb)
+        XCTAssertTrue(data.exerciseHistory(manual).isEmpty)
+        let view = WorkoutExerciseHistoryRules.shared.overview(exerciseId: choice.id.uuidString, name: "Bench",
+            recordType: choice.recordTypeID, newestFirst: data.exerciseHistory(choice), selectedRecordId: session.uuidString)
+        XCTAssertEqual(view.recentHistories.count, 1)
+        XCTAssertEqual(try XCTUnwrap(view.personalBests?.estimatedOneRepMaxKg?.doubleValue), 60.4789827, accuracy: 0.0001)
+    }
+
+    @MainActor
+    func testSetReferenceUsesEarlierMatchingSessionAndPreservesSparseSetIdentity() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var completed = LoggedSet(unit: .lb, inputWeight: 100, weightKg: 45.359237,
+            reps: 10, rir: 2, completed: true, loadStateID: "external_load")
+        completed.sourceIndex = 3
+        completed.setTypeID = "warmup"
+        let saved = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Bench", sets: [completed])
+        let current = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Bench", sets: [LoggedSet(unit: .kg)])
+        func session(_ day: String, seconds: TimeInterval, exercise: LoggedExercise) -> LoggedWorkout {
+            let instant = start.addingTimeInterval(seconds)
+            return LoggedWorkout(id: UUID(), routineID: nil, title: "Session", startedAt: instant, completedAt: instant,
+                                 exercises: [exercise], manualDay: day)
+        }
+        let prior = session("2026-03-02", seconds: -20, exercise: saved)
+        var active = session("2026-03-02", seconds: 0, exercise: current)
+        active.completedAt = nil
+        var unrelated = saved
+        unrelated.manualRecordType = "time"
+        var data = WorkoutData()
+        data.history = [session("2026-03-03", seconds: 100, exercise: saved),
+                        session("2026-03-02", seconds: 1, exercise: saved),
+                        session("2026-03-02", seconds: -1, exercise: unrelated),
+                        session("2026-03-02", seconds: -10, exercise: current), prior]
+        let reference = try XCTUnwrap(data.activeHistory(for: current, in: active).previous)
+        XCTAssertEqual(reference.recordId, prior.id.uuidString)
+        let source = try XCTUnwrap(reference.sets.first)
+        XCTAssertEqual(source.setIndex, 3)
+        XCTAssertEqual(source.setType.id, "warmup")
+        XCTAssertEqual(source.inputLoadUnit, .lb)
+        XCTAssertEqual(source.inputLoadValue?.doubleValue, 100)
+        XCTAssertFalse(try XCTUnwrap(current.sets.first).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, inputWeight: 0).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, reps: 0).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, durationSeconds: 0).hasSetInput)
+        XCTAssertTrue(LoggedSet(unit: .kg, loadStateID: "bodyweight").hasSetInput)
+    }
+
+    @MainActor
+    func testSessionComparisonUsesOnlyEarlierWorkoutsAndRespectsManualRecordDay() throws {
+        let routineID = UUID()
+        func session(_ day: String, _ seconds: TimeInterval, routine: UUID? = nil) -> LoggedWorkout {
+            let start = Date(timeIntervalSince1970: seconds)
+            let row = LoggedExercise(id: UUID(), routineExerciseID: nil, name: "Bench",
+                sets: [LoggedSet(unit: .kg, inputWeight: 20, weightKg: 20, reps: 8, completed: true)])
+            return LoggedWorkout(id: UUID(), routineID: routine, title: day, startedAt: start,
+                                 completedAt: start.addingTimeInterval(1), exercises: [row], manualDay: day)
+        }
+        let previous = session("2026-03-01", 1, routine: routineID)
+        let sameDay = session("2026-03-02", 2)
+        var selected = session("2026-03-02", 3, routine: routineID)
+        let later = session("2026-03-02", 4, routine: routineID)
+        let laterDay = session("2026-04-01", 5, routine: routineID)
+        let history = [laterDay, later, selected, sameDay, previous]
+        let completed = selected.sessionSnapshot(in: history)
+        XCTAssertEqual(completed.status, "completed")
+        XCTAssertEqual(completed.recentVolumes.map(\.date), ["2026-03-01", "2026-03-02"])
+        XCTAssertEqual(completed.previousRoutine?.recordId, previous.id.uuidString)
+        selected.completedAt = nil
+        let active = selected.sessionSnapshot(in: history)
+        XCTAssertEqual(active.status, "in_progress")
+        XCTAssertNil(active.completedAt)
+        XCTAssertEqual(active.previousRoutine?.recordId, previous.id.uuidString)
+        XCTAssertEqual(active.totalVolumeKg, 160.0)
     }
 
     @MainActor
@@ -96,6 +202,22 @@ final class WorkoutStructureStoreTests: XCTestCase {
         let saved = try XCTUnwrap(reopened.data?.inProgress)
         XCTAssertEqual(saved.exercises.first?.id, target)
         XCTAssertEqual(saved.exercises.map { $0.catalog?.id }, rows.map { $0.catalog?.id })
+    }
+
+    @MainActor
+    func testEmptyRoutineCannotStartButFreeWorkoutCan() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try await openStore(in: directory)
+        let routine = WorkoutRoutine(name: "Empty", exercises: [])
+        try await store.saveRoutine(routine)
+        do {
+            try await store.startWorkout(routineID: routine.id)
+            XCTFail("An empty saved routine must be populated first")
+        } catch WorkoutError.invalidRoutine {}
+        XCTAssertNil(store.data?.inProgress)
+        try await store.startWorkout(routineID: nil)
+        XCTAssertNotNil(store.data?.inProgress)
     }
 
     @MainActor

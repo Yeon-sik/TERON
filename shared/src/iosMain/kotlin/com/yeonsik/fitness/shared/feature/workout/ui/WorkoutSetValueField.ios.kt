@@ -29,7 +29,7 @@ import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSSelectorFromString
 import platform.UIKit.*
 
-internal class SetKeyboard(private val labels: List<String>, private val done: () -> Unit) {
+internal class SetKeyboard(private val labels: List<String>, val onFocus: () -> Unit = {}, private val done: () -> Unit) {
     val fields = mutableMapOf<String, UITextField>()
     fun advance(label: String) {
         val next = labels.getOrNull(labels.indexOf(label) + 1)?.let(fields::get)
@@ -51,6 +51,7 @@ actual fun WorkoutSetValueField(
 ) {
     val publish by rememberUpdatedState(onValueChange)
     val keyboard = LocalSetKeyboard.current
+    val notifySelection by rememberUpdatedState { keyboard?.onFocus?.invoke() }
     val advance by rememberUpdatedState { keyboard?.advance(label) }
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
@@ -71,7 +72,7 @@ actual fun WorkoutSetValueField(
             factory = {
                 val field = object : UITextField(CGRectMake(0.0, 0.0, 0.0, 0.0)) {
                     @ObjCAction fun edit() { publish(text.orEmpty()) }
-                    @ObjCAction fun begin() { focused = true }
+                    @ObjCAction fun begin() { focused = true; notifySelection() }
                     @ObjCAction fun end() { focused = false }
                     @ObjCAction fun nextField() { advance() }
                 }

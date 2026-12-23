@@ -175,6 +175,30 @@ public final class WorkoutTransferCodecTest {
     }
 
     @Test
+    public void v2KeepsPerSessionOriginAndDateWithoutAddingOwnerOrRouteFields() throws Exception {
+        String input = "{\"format\":\"yeonsik.workout-transfer\",\"formatVersion\":2,"
+                + "\"sourceApp\":\"yeonsik.fitnessapp\",\"workouts\":[{"
+                + "\"sourceApp\":\"teron.ios\",\"sourceRecordId\":\"ios-test-key\","
+                + "\"workoutType\":\"cardio\",\"category\":\"walking\",\"durationSeconds\":92,"
+                + "\"date\":\"2026-10-04\",\"owner\":\"never-export\",\"exercises\":[]},"
+                + "{\"sourceRecordId\":\"native-key\",\"date\":\"2026-10-04\","
+                + "\"startedAt\":\"2026-10-04T18:00:00Z\",\"exercises\":[]}]}";
+        String encoded = WorkoutTransferCodec.encode(WorkoutTransferCodec.decode(input));
+        assertFalse(encoded.contains("never-export"));
+        WorkoutTransferCodec.Document result = WorkoutTransferCodec.decode(encoded);
+        assertEquals(WorkoutTransferCodec.V2, result.formatVersion);
+        assertEquals("teron.ios", result.sessions.get(0).sourceApp);
+        assertEquals("ios-test-key", result.sessions.get(0).sourceRecordId);
+        assertEquals("cardio", result.sessions.get(0).workoutType);
+        assertEquals("walking", result.sessions.get(0).category);
+        assertEquals(92, result.sessions.get(0).durationSeconds.intValue());
+        assertEquals("2026-10-04", result.sessions.get(0).date);
+        assertEquals("yeonsik.fitnessapp", result.sessions.get(1).sourceApp);
+        assertEquals("2026-10-04", result.sessions.get(1).date);
+        assertEquals(encoded, WorkoutTransferCodec.encode(result));
+    }
+
+    @Test
     public void canonicalV2ExportUsesLegacyContractNames() throws Exception {
         String json = WorkoutTransferCodec.encode(
                 WorkoutTransferCodec.decode(legacyShapedMixedV2Json())

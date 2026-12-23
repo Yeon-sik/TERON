@@ -1,9 +1,10 @@
 package com.yeonsik.fitness.shared.feature.body.ui
 
+import com.yeonsik.fitness.shared.feature.body.model.BodyReadEntry
+import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 
 class BodyMetricsEditorScreenTest {
     @Test
@@ -13,6 +14,24 @@ class BodyMetricsEditorScreenTest {
         assertEquals(kg, bodyWeightKilograms("102.06", MassUnit.KG, "102.06", kg))
         assertEquals(103.0, bodyWeightKilograms("103", MassUnit.KG, "102.06", kg))
         assertNull(bodyWeightKilograms("NaN", MassUnit.LB, "", null))
+    }
+
+    @Test
+    fun zeroAndNegativeWeightHaveInlineErrorsBeforeAnyWrite() {
+        for (value in listOf("0", "0.0", "-2")) {
+            assertEquals("체중은 0보다 큰 숫자여야 합니다.", bodyMetricsWeightErrorMessage(value, true))
+            assertNull(bodyWeightKilograms(value, MassUnit.KG, "", null))
+        }
+    }
+
+    @Test
+    fun rowsUseTheOriginalIdAndTheDisplayUnitEvenForTwoRecordsOnOneDay() {
+        val first = BodyReadEntry("ABC-123", "2026-09-20", 102.05828325, "")
+        val second = first.copy(id = "DEF-456", weightKg = 73.0)
+        val rows = listOf(first, second).map { BodyWeightRow(it, MassUnit.KG) }
+        assertEquals(listOf(first.id, second.id), rows.map { it.id })
+        assertEquals(listOf("102.1kg", "73kg"), rows.map { it.weightLabel })
+        assertEquals("225lb", BodyWeightRow(first, MassUnit.LB).weightLabel)
     }
 
     @Test

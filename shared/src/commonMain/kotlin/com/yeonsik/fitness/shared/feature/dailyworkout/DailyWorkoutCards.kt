@@ -148,7 +148,7 @@ private fun DailyWorkoutCandidate.reason(): String = when (basis) {
     WorkoutMatchBasis.DATE_ONLY -> "시작 시각이 없는 기록입니다. 같은 날짜의 후보로 제안합니다."
 }
 
-private fun DailyWorkoutSource.timeLabel(zone: TimeZone): String {
+internal fun DailyWorkoutSource.timeLabel(zone: TimeZone): String {
     val startTime = startMillis ?: return "시각 미기록"
     val start = Instant.fromEpochMilliseconds(startTime).toLocalDateTime(zone)
     val from = start.time.toString().take(5)
@@ -158,7 +158,7 @@ private fun DailyWorkoutSource.timeLabel(zone: TimeZone): String {
     return if (start.date == end.date) "$from–$until" else "$from–${end.date} $until"
 }
 
-private fun DailyWorkoutSource.writerLabel(): String = when {
+internal fun DailyWorkoutSource.writerLabel(): String = when {
     writer == "com.sec.android.app.shealth" -> "Samsung Health"
     writer == "com.yeonsik.fitnessapp.samsungexport" || writer == "com.yeonsik.fitnessapp.samsungexport.debug" -> "삼성 헬스 가져오기"
     writer.contains("fleek", ignoreCase = true) -> "FLEEK"

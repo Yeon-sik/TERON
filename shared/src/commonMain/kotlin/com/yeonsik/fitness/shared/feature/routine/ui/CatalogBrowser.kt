@@ -15,6 +15,8 @@ import com.yeonsik.fitness.shared.feature.exercise.model.BodyPart
 import com.yeonsik.fitnessapp.exercise.UiEquipmentCategory
 import com.yeonsik.fitnessapp.core.ui.FitnessOutlinedButton
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
+import com.yeonsik.fitnessapp.feature.exercise.ui.CatalogMuscleMap
+import com.yeonsik.fitnessapp.feature.exercise.ui.MuscleMapAssets
 
 val CatalogThumbnailSize = 72.dp * 0.7f
 
@@ -42,6 +44,7 @@ internal fun CatalogBrowser(
     saving: Boolean,
     singleSelection: Boolean,
     screenHeight: Dp,
+    loadMuscles: () -> MuscleMapAssets,
     onSelect: (CatalogChoice) -> Unit,
     thumbnail: @Composable (id: String, name: String, isFamily: Boolean) -> Unit,
     searchField: @Composable (String, (String) -> Unit, Modifier) -> Unit,
@@ -100,6 +103,16 @@ internal fun CatalogBrowser(
                 }
                 if (results.isEmpty()) {
                     item { Text("검색 결과가 없습니다. 검색어나 필터를 바꿔 보세요.") }
+                }
+                if (expanded) {
+                    item {
+                        CatalogMuscleMap(
+                            filters.primaryPart, primaryOptions.toMap(), screenHeight,
+                            onSelect = { filters = filters.selectMuscle(it, catalog) },
+                            onClearSelection = { filters = filters.selectMuscle(null, catalog) },
+                            load = loadMuscles
+                        )
+                    }
                 }
                 items(results, key = { it.id }) { group ->
                     val single = group.choices.singleOrNull()

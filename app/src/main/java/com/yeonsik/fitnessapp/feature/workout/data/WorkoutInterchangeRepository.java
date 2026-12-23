@@ -69,9 +69,10 @@ public final class WorkoutInterchangeRepository implements WorkoutInterchangeApi
         List<WorkoutTransferCodec.Session> sessions = new ArrayList<>();
         for (WorkoutRecordsRoomEntity record : workoutDao.transferRecords(normalizedOwnerId)) {
             String metadata = record.getMetadata();
+            String sourceApp = emptyToDefault(record.getSourceApp(), "fitness");
             sessions.add(new WorkoutTransferCodec.Session(
-                    emptyToDefault(record.getSourceApp(), "fitness"),
-                    record.getId(),
+                    sourceApp,
+                    exportedSourceId(sourceApp, record.getId(), metadata),
                     record.getDate(),
                     record.getExerciseName(),
                     record.getWorkoutType(),
@@ -473,7 +474,38 @@ public final class WorkoutInterchangeRepository implements WorkoutInterchangeApi
         );
     }
 
+    // The Room ID is local to this installation. Only trust the original key when the transfer
+    // receipt agrees with the stored writer; exercise queries still use the local record ID.
+    private static String exportedSourceId(String sourceApp, String localId, String metadata) {
+        try {
+            JSONObject receipt = new JSONObject(metadata);
+            int version = receipt.optInt("transfer_format_version", 0);
+            Object id = receipt.opt("transfer_source_record_id");
+            if (WorkoutTransferCodec.FORMAT.equals(receipt.opt("transfer_format"))
+                    && (version == WorkoutTransferCodec.V1 || version == WorkoutTransferCodec.V2)
+                    && sourceApp.equals(receipt.opt("transfer_source_app")) && id instanceof String) {
+                return emptyToDefault((String) id, localId);
+            }
+        } catch (Exception ignored) {
+            // Older local rows can have no transfer metadata.
+        }
+        return localId;
+    }
+
     private boolean hasImportedTransfer(String ownerId, String sourceApp, String sourceRecordId) {
+        if (matchesTransfer(ownerId, sourceApp, sourceRecordId)) return true;
+        // Historical Android documents advertised the package name at the root. iOS normalizes
+        // those aliases to "fitness" while importing; never apply that equivalence to other apps.
+        if ("fitness".equals(sourceApp) || "yeonsik.fitnessapp".equals(sourceApp)
+                || "com.yeonsik.fitnessapp".equals(sourceApp)) {
+            for (String alias : new String[]{"fitness", "yeonsik.fitnessapp", "com.yeonsik.fitnessapp"}) {
+                if (!alias.equals(sourceApp) && matchesTransfer(ownerId, alias, sourceRecordId)) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesTransfer(String ownerId, String sourceApp, String sourceRecordId) {
         for (WorkoutRecordsRoomEntity record : workoutDao.recordsBySource(ownerId, sourceApp)) {
             if (sourceRecordId.equals(record.getId())) {
                 return true;

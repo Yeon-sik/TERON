@@ -13,6 +13,7 @@ import com.yeonsik.fitness.shared.feature.workout.model.ManualWorkoutExercise
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseBests
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseDetail
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseHistory
+import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseHistoryRules
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExercisePersonalBests
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseReplacement
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutSessionExercise
@@ -182,10 +183,6 @@ class WorkoutRepositoryImplementation(
             limit = if (completedSets.isEmpty()) EXERCISE_HISTORY_LIMIT else EXERCISE_HISTORY_LIMIT - 1
         )
         val bests = storage.bests(scope, active, recordId)
-        val currentIsOneRepMax = currentOneRepMaxKg != null &&
-            currentOneRepMaxKg >= (bests.estimatedOneRepMax?.valueKg ?: 0.0)
-        val currentIsVolumeBest = currentVolumeKg > 0.0 &&
-            currentVolumeKg >= (bests.highestTotalVolume?.valueKg ?: 0.0)
         val currentHistory = completedSets.takeIf { it.isNotEmpty() }?.let { sets ->
             WorkoutExerciseHistory(
                 date = session.date,
@@ -219,28 +216,18 @@ class WorkoutRepositoryImplementation(
                 )
             },
             bests = bests.byLoadState.map { it.toFeatureModel() },
-            recentVolumes = storage.recentExerciseVolumes(scope, active, recordId, 8).map {
+            recentVolumes = storage.recentExerciseVolumes(scope, active, recordId, WorkoutExerciseHistoryRules.ACTIVE_VOLUME_LIMIT).map {
                 WorkoutVolumePoint(it.date, it.label, it.volumeKg)
             },
             allowedLoadStates = exercises.associate { it.id to storage.allowedLoadStates(it) },
             volumeFormula = storage.volumeFormula(active),
             volumeBySetId = activeSets.associate { it.id to storage.volumeForSet(active, it) },
             recentHistories = recentHistories,
-            personalBests = WorkoutExercisePersonalBests(
-                estimatedOneRepMaxKg = listOfNotNull(
-                    currentOneRepMaxKg,
-                    bests.estimatedOneRepMax?.valueKg
-                ).maxOrNull(),
-                estimatedOneRepMaxDate = if (currentIsOneRepMax) {
-                    session.date
-                } else bests.estimatedOneRepMax?.date,
-                totalVolumeKg = listOfNotNull(
-                    currentVolumeKg.takeIf { it > 0.0 },
-                    bests.highestTotalVolume?.valueKg
-                ).maxOrNull(),
-                totalVolumeDate = if (currentIsVolumeBest) {
-                    session.date
-                } else bests.highestTotalVolume?.date
+            personalBests = WorkoutExerciseHistoryRules.includeSelected(
+                currentHistory, WorkoutExercisePersonalBests(
+                    bests.estimatedOneRepMax?.valueKg, bests.estimatedOneRepMax?.date,
+                    bests.highestTotalVolume?.valueKg, bests.highestTotalVolume?.date
+                )
             ),
             currentRecordDate = session.date,
             exerciseRestSeconds = storage.exerciseRestSeconds(scope, recordId, active.id),

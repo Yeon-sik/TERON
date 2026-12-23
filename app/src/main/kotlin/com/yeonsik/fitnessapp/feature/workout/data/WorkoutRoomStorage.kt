@@ -1,5 +1,8 @@
 package com.yeonsik.fitnessapp.feature.workout.data
 
+import com.yeonsik.fitness.shared.feature.workout.model.TrainingProgressSource
+import com.yeonsik.fitnessapp.feature.workout.model.SummaryMuscle
+import com.yeonsik.fitnessapp.feature.workout.model.summaryMuscleLabels
 import android.content.Context
 import com.yeonsik.fitness.shared.core.account.AccountScope
 import com.yeonsik.fitnessapp.core.database.FitnessRoomDatabase
@@ -959,10 +962,6 @@ class WorkoutRoomStorage(
                 for ((loadState, rows) in completed.groupBy { it.loadState }) {
                     val identity = exercise.familyIdentity
                     val unloaded = type == FitnessRecordContract.REPS_ONLY || type == FitnessRecordContract.TIME
-                    val identityKey = ExercisePerformanceKey.of(identity, loadState)?.stableValue()
-                        ?: identity?.takeIf { unloaded && it.hasVariantIdentity() }?.let {
-                            "${it.familyId}|${it.canonicalVariantKey}|unloaded"
-                        }
                     val groupType = exercise.groupType.takeIf { exercise.supersetGroupId != null }
                     result += WorkoutProgressSession(
                         recordId = record.id,
@@ -973,7 +972,9 @@ class WorkoutRoomStorage(
                         exerciseName = exercise.name.ifBlank { "운동" },
                         bodyPart = exercise.uiPart,
                         recordType = type,
-                        performanceKey = identityKey?.let { "$it|$type|${groupType?.id ?: "single"}" },
+                        performanceKey = TrainingProgressSource.key(
+                            identity?.familyId, identity?.canonicalVariantKey, loadState, type, groupType
+                        ),
                         loadState = loadState,
                         groupType = groupType,
                         sets = rows.map { set ->
@@ -1764,12 +1765,9 @@ class WorkoutRoomStorage(
             else -> null
         }
 
-    private fun performanceLoad(set: SetRow): Double = when (set.loadState) {
-        LoadState.ADDED_WEIGHT -> set.addedWeightKg
-        LoadState.ASSISTED, LoadState.BAND_ASSISTED -> set.assistedWeightKg
-        LoadState.EXTERNAL_LOAD, LoadState.BAND_RESISTED -> set.weightKg
-        LoadState.BODYWEIGHT, null -> 0.0
-    }
+    private fun performanceLoad(set: SetRow): Double = WorkoutPerformanceCalculator.performanceLoad(
+        set.loadState, set.weightKg, set.addedWeightKg, set.assistedWeightKg
+    )
 
     private fun canonicalName(name: String?, identity: ExerciseFamilyIdentity?): String = identity?.displayName()?.takeIf { it.isNotBlank() } ?: name.orEmpty()
 
@@ -1848,37 +1846,5 @@ class WorkoutRoomStorage(
     private fun now(): String = OffsetDateTime.now().toString()
 }
 
-internal fun List<WorkoutRoomDao.SummarySetCount>.toFitnessSummaryProjectionMuscleLabels(): List<String> {
-    val parts = asSequence()
-        .filter { it.setCount > 0 }
-        .mapNotNull { row ->
-            val uiPart = summaryProjectionPartKey(row.uiPart) ?: return@mapNotNull null
-            if (uiPart == "arms") summaryProjectionPartKey(row.primarySubPart) else uiPart
-        }
-        .toSet()
-    return FITNESS_SUMMARY_PROJECTION_PART_LABELS
-        .filter { (part, _) -> part in parts }
-        .map { (_, label) -> label }
-}
-
-private fun summaryProjectionPartKey(value: String?): String? = when (value?.trim()?.lowercase()) {
-    "가슴", "chest" -> "chest"
-    "등", "back" -> "back"
-    "하체", "legs" -> "legs"
-    "어깨", "shoulders" -> "shoulders"
-    "복부", "복근", "abs" -> "abs"
-    "삼두", "triceps" -> "triceps"
-    "이두", "biceps" -> "biceps"
-    "팔", "arms" -> "arms"
-    else -> null
-}
-
-private val FITNESS_SUMMARY_PROJECTION_PART_LABELS = listOf(
-    "chest" to "가슴",
-    "back" to "등",
-    "legs" to "하체",
-    "shoulders" to "어깨",
-    "abs" to "복근",
-    "triceps" to "삼두",
-    "biceps" to "이두"
-)
+internal fun List<WorkoutRoomDao.SummarySetCount>.toFitnessSummaryProjectionMuscleLabels(): List<String> =
+    summaryMuscleLabels(filter { it.setCount > 0 }.map { SummaryMuscle(it.uiPart, it.primarySubPart) })

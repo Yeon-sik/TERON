@@ -20,11 +20,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yeonsik.fitness.shared.feature.exercise.model.LoadState
+import com.yeonsik.fitness.shared.feature.development.TrainingProgressAnalyzer
+import com.yeonsik.fitness.shared.feature.development.TrainingSetAdvisor
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitness.shared.feature.workout.model.WorkoutProgressSession
 import com.yeonsik.fitnessapp.core.ui.*
-import com.yeonsik.fitnessapp.data.FitnessRecordContract
 import com.yeonsik.fitnessapp.data.MassFormatter
 import com.yeonsik.fitnessapp.development.DevelopmentGoal
 import com.yeonsik.fitnessapp.development.DevelopmentReport
@@ -51,8 +51,7 @@ internal fun DevelopmentOverviewContent(
     val training = state.training
     val followed = state.followedKeys.mapNotNull { key -> training?.exercises?.find { it.key == key } }
     val guidance = state.guidance
-    val nextTraining = guidance?.training?.firstOrNull { it.exerciseKey in state.followedKeys }
-        ?: guidance?.training?.firstOrNull()
+    val nextTraining = guidance?.let { TrainingSetAdvisor.next(it.training, state.followedKeys) }
     val selectedExercise = training?.exercises?.find { it.key == selectedExerciseKey }
     val selectedAdvice = (guidance?.nutrition.orEmpty() + listOfNotNull(guidance?.recovery))
         .find { it.id == selectedAdviceId }
@@ -402,9 +401,7 @@ private fun ExerciseProgressRow(progress: DevelopmentExerciseProgress, unit: Mas
     modifier: Modifier = Modifier, onDetails: () -> Unit) {
     DevelopmentActionRow(FitnessStrengthIcon, progress.name, onDetails,
         modifier.fillMaxWidth().testTag("development-exercise-${progress.key}"),
-        subtitle = "${developmentComparisonValues(progress.comparison, unit)}\n" +
-            "${comparisonHeadline(progress.comparison, unit)}\n" +
-            "${shortDateLabel(progress.comparison.current.session.date)} · ${sessionContext(progress.comparison.current.session)}")
+        subtitle = progressSubtitle(progress, unit))
 }
 
 @Composable
@@ -452,25 +449,13 @@ private fun ExerciseProgressDetail(
         EvidenceRow("이전", sample, unit) { onOpenRecord(sample.session) }
     }
     EvidenceRow("최근", comparison.current, unit) { onOpenRecord(comparison.current.session) }
-    val normal = comparison.current.normalSets
-    val rir = normal.count { it.rir != null }
-    val rest = normal.count { it.restSeconds != null }
-    DetailText("비교한 일반 세트 ${normal.size}개 · 여유 반복수 ${rir}개 · 휴식 ${rest}개 기록")
+    DetailText(progressCoverage(comparison.current))
     DetailText("여유 반복수는 세트를 마쳤을 때 더 할 수 있었다고 느낀 횟수예요.")
-    if (progress.trendValues.count { it != null } >= 3) {
-        val model = remember(progress, unit) {
-            fitnessTrendPresentation(progress.history.mapIndexedNotNull { index, sample ->
-                val value = progress.trendValues[index]?.let {
-                    if (comparison.metric == DevelopmentComparisonMetric.LOAD) unit.fromKg(it) else it
-                } ?: return@mapIndexedNotNull null
-                FitnessTrendPoint(shortDateLabel(sample.session.date), value, sample.session.date)
-            }, scalePolicy = FitnessTrendScalePolicy.ZERO_BASED)
-        }
-        FitnessTrendChart(model, unit = when (comparison.metric) {
-            DevelopmentComparisonMetric.LOAD -> unit.symbol()
-            DevelopmentComparisonMetric.DURATION -> "초"
-            else -> "회"
-        })
+    val trend = remember(progress, unit) { progressTrend(progress, unit) }
+    if (trend != null) {
+        FitnessTrendChart(fitnessTrendPresentation(trend.points.map {
+            FitnessTrendPoint(shortDateLabel(it.date), it.value, it.date)
+        }, scalePolicy = FitnessTrendScalePolicy.ZERO_BASED), unit = trend.unit)
         DetailText("조건이 같은 기록만 모아 표시해요. 기록 사이의 날짜 간격은 다를 수 있습니다.")
     }
     DetailText("같은 운동 변형·부하 방식·그룹끼리 비교해요. 수치 변화는 근육 성장이나 회복 정도를 뜻하지 않습니다.")
@@ -541,15 +526,15 @@ private fun FollowedExerciseDialog(
     AlertDialog(onDismissRequest = onDismiss, icon = { Icon(FitnessTrendIcon, null) },
         title = { Text("변화를 볼 운동 선택") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)) {
-            Text("${pending.size}/5개 선택 · 최근 8주에 기록한 운동이에요.", style = MaterialTheme.typography.bodyMedium)
+            Text(progressSelectionLabel(pending.size), style = MaterialTheme.typography.bodyMedium)
             DetailText("선택한 운동의 중량과 반복수 변화를 발전 탭에 모아 보여줘요.")
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 exercises.forEach { progress ->
                     val checked = progress.key in pending
-                    val enabled = checked || pending.size < 5
+                    val enabled = TrainingProgressAnalyzer.selectable(pending, progress.key)
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled = enabled,
-                        role = Role.Checkbox, onValueChange = { value ->
-                            pending = ArrayList(if (value) pending + progress.key else pending - progress.key)
+                        role = Role.Checkbox, onValueChange = {
+                            pending = ArrayList(TrainingProgressAnalyzer.toggle(pending, progress.key))
                         }), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked, onCheckedChange = null, enabled = enabled)
                         Column(Modifier.weight(1f).padding(vertical = FitnessSpacing.small)) {
@@ -592,61 +577,3 @@ private fun DetailText(text: String) {
 }
 
 private val shortDate = DateTimeFormatter.ofPattern("M/d", Locale.KOREA)
-private fun shortDateLabel(date: String): String = runCatching {
-    java.time.LocalDate.parse(date).format(shortDate)
-}.getOrDefault(date)
-
-private fun sessionContext(session: WorkoutProgressSession): String = listOfNotNull(
-    when (session.loadState) {
-        LoadState.EXTERNAL_LOAD -> "외부 중량"
-        LoadState.ADDED_WEIGHT -> "추가 중량"
-        LoadState.ASSISTED -> "보조 중량"
-        LoadState.BODYWEIGHT -> "맨몸"
-        LoadState.BAND_ASSISTED -> "밴드 보조"
-        LoadState.BAND_RESISTED -> "밴드 저항"
-        null -> if (session.recordType == FitnessRecordContract.TIME) "시간 기록" else "반복수 기록"
-    }, session.groupType?.label).joinToString(" · ")
-
-private fun sampleSummary(sample: DevelopmentPerformanceSample, unit: MassUnit): String {
-    if (sample.ambiguousOccurrence) return "같은 세션에 동일 운동이 여러 번 있어요. 기록에서 구성을 확인하세요."
-    if (sample.normalSets.isEmpty()) return "비교할 일반 본세트가 없어요."
-    val timed = sample.session.recordType == FitnessRecordContract.TIME ||
-        sample.session.recordType == FitnessRecordContract.WEIGHT_TIME
-    return sample.normalSets.joinToString(" · ") { set ->
-        val load = set.loadKg?.let { MassFormatter.withUnit(it, unit) + " × " }.orEmpty()
-        load + (if (timed) "${set.durationSeconds}초" else "${set.repetitions}회") +
-            (set.rir?.let { " (여유 $it)" }.orEmpty())
-    }
-}
-
-private fun comparisonHeadline(comparison: DevelopmentExerciseComparison, unit: MassUnit): String {
-    return when (comparison.state) {
-        DevelopmentComparisonState.FIRST_RECORD -> "다음 비교의 기준이 생겼어요"
-        DevelopmentComparisonState.DIFFERENT_CONDITIONS -> "조건이 달라 직접 비교하기 어려워요"
-        DevelopmentComparisonState.UNAVAILABLE -> "비교할 조건을 확인해 주세요"
-        DevelopmentComparisonState.COMPARABLE -> {
-            val delta = requireNotNull(comparison.currentValue) - requireNotNull(comparison.previousValue)
-            if (delta == 0.0) return "비교한 수행 기록을 유지했어요"
-            val direction = if (delta > 0) "늘었어요" else "줄었어요"
-            when (comparison.metric) {
-                DevelopmentComparisonMetric.REPETITIONS -> "총 반복수가 ${kotlin.math.abs(delta).toInt()}회 $direction"
-                DevelopmentComparisonMetric.DURATION -> "기록된 수행 시간이 ${kotlin.math.abs(delta).toInt()}초 $direction"
-                DevelopmentComparisonMetric.LOAD -> {
-                    val label = if (comparison.current.session.loadState == LoadState.ASSISTED) "보조 중량" else "기록 중량"
-                    "${label}이 ${MassFormatter.withUnit(kotlin.math.abs(delta), unit)} $direction"
-                }
-                null -> "최근 기록을 확인하세요"
-            }
-        }
-    }
-}
-
-private fun comparisonBasis(comparison: DevelopmentExerciseComparison, unit: MassUnit): String {
-    val sets = comparison.current.normalSets.size
-    return when (comparison.metric) {
-        DevelopmentComparisonMetric.LOAD -> "같은 세트별 반복수 · 일반 본세트 ${sets}개 기준"
-        else -> (comparison.referenceLoadKg?.let { "같은 ${MassFormatter.withUnit(it, unit)} · " }.orEmpty()) +
-            "일반 본세트 ${sets}개의 합계 기준"
-    }
-}
-

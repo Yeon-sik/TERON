@@ -18,7 +18,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
-import com.yeonsik.fitnessapp.data.MassFormatter
+import com.yeonsik.fitness.shared.feature.development.DevelopmentEdits
+import com.yeonsik.fitness.shared.feature.development.TrainingTarget
 import com.yeonsik.fitness.shared.feature.workout.model.MassUnit
 import com.yeonsik.fitness.shared.feature.body.model.BodyProfile
 import com.yeonsik.fitnessapp.development.DevelopmentGoal
@@ -121,7 +122,7 @@ fun DevelopmentProfileEditorDialog(
         mutableStateOf(editor.profile?.heightCm?.toString() ?: "")
     }
     var weight by rememberSaveable(ready.requestId) {
-        mutableStateOf(editor.weightKg?.let { MassFormatter.formatInput(it, unit) } ?: "")
+        mutableStateOf(DevelopmentEdits.inputWeight(editor.weightKg, unit))
     }
 
     AlertDialog(
@@ -149,34 +150,11 @@ fun DevelopmentProfileEditorDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                if (height.trim().isEmpty() && weight.trim().isEmpty()) {
-                    actions.notify("키 또는 오늘 체중을 하나 이상 입력해 주세요.")
-                    return@TextButton
-                }
                 try {
-                    val nextProfile = if (height.trim().isEmpty()) {
-                        null
-                    } else {
-                        BodyProfile(height.trim().toInt(), "", "")
-                    }
-                    val nextWeightKg = if (weight.trim().isEmpty()) {
-                        null
-                    } else {
-                        unit.toKg(weight.trim().toDouble()).also {
-                            if (it < 20.0 || it > 400.0) {
-                                throw IllegalArgumentException("체중은 20~400kg 범위로 입력해 주세요.")
-                            }
-                        }
-                    }
+                    val edit = DevelopmentEdits.profile(height, weight, unit, editor.weightKg)
                     actions.saveProfile(
-                        nextProfile,
-                        editor.weightRecordId,
-                        ready.date,
-                        nextWeightKg,
-                        editor.weightMemo
+                        edit.profile, editor.weightRecordId, ready.date, edit.weightKg, editor.weightMemo
                     )
-                } catch (_: NumberFormatException) {
-                    actions.notify("숫자 형식이 올바르지 않습니다.")
                 } catch (error: IllegalArgumentException) {
                     actions.notify(error.message ?: "바디 정보를 저장하지 못했습니다.")
                 }
@@ -228,9 +206,9 @@ fun DevelopmentGoalEditorDialog(
                         expanded = objectiveExpanded,
                         onDismissRequest = { objectiveExpanded = false }
                     ) {
-                        DevelopmentGoal.OBJECTIVES.forEach { code ->
+                        DevelopmentEdits.objectives.forEach { (code, label) ->
                             DropdownMenuItem(
-                                text = { Text(DevelopmentGoal.objectiveLabelKo(code)) },
+                                text = { Text(label) },
                                 onClick = {
                                     objective = code
                                     objectiveExpanded = false
@@ -255,9 +233,9 @@ fun DevelopmentGoalEditorDialog(
                         expanded = focusExpanded,
                         onDismissRequest = { focusExpanded = false }
                     ) {
-                        DevelopmentGoal.FOCUS_BODY_PARTS.forEach { code ->
+                        DevelopmentEdits.parts.forEach { (code, label) ->
                             DropdownMenuItem(
-                                text = { Text(DevelopmentGoal.bodyPartLabelKo(code)) },
+                                text = { Text(label) },
                                 onClick = {
                                     focus = code
                                     focusExpanded = false
@@ -271,23 +249,14 @@ fun DevelopmentGoalEditorDialog(
         confirmButton = {
             TextButton(onClick = {
                 try {
-                    val weeklyTarget = weekly.trim().toInt()
-                    val unchanged = currentGoal.isConfigured()
-                        && currentGoal.objective == objective
-                        && currentGoal.weeklySessionsTarget == weeklyTarget
-                        && currentGoal.focusBodyPart == focus
-                    actions.saveGoal(
-                        DevelopmentGoal(
-                            objective,
-                            weeklyTarget,
-                            focus,
-                            if (unchanged) currentGoal.effectiveFrom else today,
-                            "",
-                            ""
-                        )
-                    )
-                } catch (_: NumberFormatException) {
-                    actions.notify("주간 세션은 숫자로 입력해 주세요.")
+                    val previous = if (currentGoal.isConfigured()) {
+                        TrainingTarget(currentGoal.objective, currentGoal.weeklySessionsTarget,
+                            currentGoal.focusBodyPart, currentGoal.effectiveFrom)
+                    } else null
+                    val edit = DevelopmentEdits.target(previous, today, objective, weekly, focus)
+                    actions.saveGoal(DevelopmentGoal(
+                        edit.objective, edit.sessions, edit.focus, edit.effectiveFrom, "", ""
+                    ))
                 } catch (error: IllegalArgumentException) {
                     actions.notify(error.message ?: "발전 목표를 저장하지 못했습니다.")
                 }

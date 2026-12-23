@@ -37,24 +37,6 @@ data class StatisticsPeriodWindow(
     }
 }
 
-enum class StatisticsPerformanceMetric {
-    ESTIMATED_ONE_REP_MAX,
-    SESSION_VOLUME
-}
-
-data class StatisticsTrendPoint(
-    val label: String,
-    val value: Double?,
-    val date: String? = null
-)
-
-data class StatisticsPerformanceTrend(
-    val performanceKey: String,
-    val exerciseName: String,
-    val metric: StatisticsPerformanceMetric,
-    val points: List<StatisticsTrendPoint>
-)
-
 enum class StatisticsValueKind {
     COUNT,
     MASS_KG

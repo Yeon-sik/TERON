@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.yeonsik.fitnessapp.core.ui.AppSpacing
 import com.yeonsik.fitnessapp.core.ui.FitnessMealIcon
 import com.yeonsik.fitnessapp.core.ui.FitnessRecoveryIcon
+import com.yeonsik.fitness.shared.feature.development.DevelopmentEdits
 import com.yeonsik.fitnessapp.data.AthleteDailyCheckIn
 import com.yeonsik.fitnessapp.data.AthleteNutritionGoal
 
@@ -180,16 +181,17 @@ internal fun RecoveryCheckInEditorDialog(
         confirmButton = {
             TextButton(onClick = {
                 try {
+                    val edit = DevelopmentEdits.checkIn(water, readiness)
                     actions.saveRecoveryCheckIn(
                         AthleteDailyCheckIn(
                             current.id,
                             ready.date,
-                            water.requiredNonNegativeInt("수분 섭취량"),
+                            edit.waterMl,
                             current.sleepHours,
                             current.energyScore,
                             current.hungerScore,
                             current.digestionScore,
-                            readiness.optionalScore("훈련 준비도"),
+                            edit.readiness,
                             current.note
                         )
                     )
@@ -228,27 +230,5 @@ private fun String.requiredPositiveInt(label: String): Int {
     val value = trim().toIntOrNull()
         ?: throw IllegalArgumentException("$label 목표를 숫자로 입력해 주세요.")
     if (value <= 0) throw IllegalArgumentException("$label 목표는 0보다 커야 합니다.")
-    return value
-}
-
-private fun String.requiredNonNegativeInt(label: String): Int {
-    val value = trim().toIntOrNull()
-        ?: throw IllegalArgumentException("${label}을 숫자로 입력해 주세요.")
-    if (value < 0) throw IllegalArgumentException("${label}은 0 이상이어야 합니다.")
-    return value
-}
-
-private fun String.optionalDouble(label: String): Double? {
-    if (trim().isEmpty()) return null
-    val value = trim().toDoubleOrNull()
-        ?: throw IllegalArgumentException("${label}을 숫자로 입력해 주세요.")
-    return value
-}
-
-private fun String.optionalScore(label: String): Int? {
-    if (trim().isEmpty()) return null
-    val value = trim().toIntOrNull()
-        ?: throw IllegalArgumentException("$label 점수를 숫자로 입력해 주세요.")
-    if (value !in 1..5) throw IllegalArgumentException("$label 점수는 1~5 범위여야 합니다.")
     return value
 }

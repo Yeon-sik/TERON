@@ -6,24 +6,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import com.yeonsik.fitness.shared.feature.cardio.model.CardioSessionSnapshot
 import com.yeonsik.fitnessapp.core.ui.FitnessSpacing
 
 @Composable
 fun CardioMeasurementDialog(
-    title: String, description: String, finishing: Boolean, canEnterDistance: Boolean,
+    session: CardioSessionSnapshot, elapsedSeconds: Int, finishing: Boolean,
     distance: String, distanceError: String?, bpm: String, bpmError: String?,
     onDistanceChange: (String) -> Unit, onBpmChange: (String) -> Unit,
     onSave: () -> Unit, onDismiss: () -> Unit, saving: Boolean = false
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(CardioDisplay.measurementTitle(session, finishing)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(FitnessSpacing.small)
             ) {
-                Text(description)
-                if (finishing && canEnterDistance) {
+                Text(CardioDisplay.measurementDescription(session, elapsedSeconds))
+                if (finishing && session.canInputManualDistance) {
                     OutlinedTextField(
                         value = distance,
                         onValueChange = onDistanceChange,
@@ -56,7 +57,22 @@ fun CardioMeasurementDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("취소") }
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("취소") }
+        }
+    )
+}
+
+@Composable
+fun CardioCancellationDialog(summary: String, onConfirm: () -> Unit, onDismiss: () -> Unit, saving: Boolean = false) {
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("유산소 기록 취소") },
+        text = { Text(summary) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !saving) { Text("기록 취소") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("돌아가기") }
         }
     )
 }

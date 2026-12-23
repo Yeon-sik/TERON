@@ -10,9 +10,10 @@ import androidx.compose.ui.text.input.KeyboardType
 
 @Composable
 internal actual fun BodyWeightInput(
-    value: String, onValueChange: (String) -> Unit, label: String, error: String?, modifier: Modifier
+    value: String, onValueChange: (String) -> Unit, label: String, error: String?, enabled: Boolean, modifier: Modifier
 ) {
     OutlinedTextField(
+        enabled = enabled,
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },

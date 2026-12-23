@@ -130,6 +130,10 @@ enum AndroidWorkoutImport {
     }
 
     static func readFile(_ url: URL) throws -> WorkoutImportBatch {
+        try read(fileContents(url))
+    }
+
+    static func fileContents(_ url: URL) throws -> Data {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         var coordinationError: NSError?
@@ -148,7 +152,9 @@ enum AndroidWorkoutImport {
             }
         }
         if let coordinationError { throw coordinationError }
-        return try read(contents.get())
+        let data = try contents.get()
+        guard data.count <= maxBytes else { throw WorkoutImportError("32 MiB 이하의 파일을 선택해 주세요.") }
+        return data
     }
 
     static func read(_ data: Data) throws -> WorkoutImportBatch {

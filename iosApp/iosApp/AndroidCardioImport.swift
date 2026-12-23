@@ -136,6 +136,10 @@ enum AndroidCardioImport {
             throw CardioError("유산소 종목과 전송 파일의 운동 유형이 일치하지 않습니다.")
         }
         guard explicitType == "cardio" || cardioMarker else { return nil }
+        // iPhone summaries have no synthetic exercise. Only a recognized activity from an
+        // explicit cardio row can fill the missing marker, never a strength category.
+        let category = explicitType == "cardio" && type == nil ? try row.string("category") : nil
+        let activity = type ?? category.flatMap { IosCardioHostKt.cardioActivity(id: $0) }
         let sourceID = try requiredString(["id": row["sourceRecordId"] ?? row["recordId"] ?? NSNull()], "id")
         let source = normalizedApp(row["sourceApp"] as? String ?? sourceApp)
         let status = row["status"] as? String ?? "completed"
@@ -153,8 +157,8 @@ enum AndroidCardioImport {
         let preciseStart = try AndroidWorkoutImport.instant(row.string("startedAt"))
         let start = try preciseStart ?? AndroidWorkoutImport.calendarDay(rawDate) ?? end
         guard let start else { throw CardioError("유산소 전송 파일에 운동 일시가 없습니다. 로컬 백업을 사용하세요.") }
-        let title = (row["title"] ?? row["exerciseName"] ?? exercise?["nameSnapshot"]) as? String ?? type?.labelKo ?? "유산소"
-        let record = CardioLog(id: stableID(ownerID, source, sourceID), activityID: type?.id,
+        let title = (row["title"] ?? row["exerciseName"] ?? exercise?["nameSnapshot"]) as? String ?? activity?.labelKo ?? "유산소"
+        let record = CardioLog(id: stableID(ownerID, source, sourceID), activityID: activity?.id,
             environmentID: nil, title: title, startedAt: start, finishedAt: end, status: "completed",
             durationMillis: elapsed.map { $0 * 1000 }, averageBpm: try number(row, "averageHeartRate", positive: true),
             sourceDate: rawDate ?? AndroidWorkoutImport.transferDay(for: start),

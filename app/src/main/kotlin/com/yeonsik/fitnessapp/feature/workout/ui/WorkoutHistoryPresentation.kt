@@ -1,6 +1,5 @@
 package com.yeonsik.fitnessapp.feature.workout.ui
 
-import com.yeonsik.fitness.shared.feature.workout.model.WorkoutExerciseHistory
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -40,19 +39,3 @@ internal fun workoutCompletionStatusLabel(completedAt: String?): String =
     formatWorkoutCompletionDateTime(completedAt)
         ?.let { "완료된 운동 · $it" }
         ?: "완료된 운동 · 완료 시각 미기록"
-
-internal data class WorkoutExerciseTrendPoint(
-    val date: String,
-    val estimatedOneRepMaxKg: Double?,
-    val totalVolumeKg: Double
-)
-
-internal fun workoutExerciseTrendPoints(
-    histories: List<WorkoutExerciseHistory>
-): List<WorkoutExerciseTrendPoint> = histories.map { history ->
-    WorkoutExerciseTrendPoint(
-        date = history.date,
-        estimatedOneRepMaxKg = history.estimatedOneRepMaxKg?.takeIf { it.isFinite() && it > 0.0 },
-        totalVolumeKg = history.totalVolumeKg.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-    )
-}

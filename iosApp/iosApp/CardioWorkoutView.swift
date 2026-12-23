@@ -286,7 +286,7 @@ private struct CardioSummaryController: UIViewControllerRepresentable {
             seconds: record.durationMillis.map { KotlinInt(value: Int32(clamping: $0 / 1000)) },
             bpm: record.averageBpm.map { KotlinDouble(value: $0) },
             meters: record.recordedMeters.map { KotlinDouble(value: $0) },
-            transferred: record.sourceDate != nil, reportedDistance: record.reportedMeters != nil && record.manualMeters == nil,
+            transferred: record.sourceDate != nil, reportedDistance: record.reportedMeters != nil,
             dates: dates
         )
     }
@@ -295,12 +295,12 @@ private struct CardioSummaryController: UIViewControllerRepresentable {
         guard record.usesGPS || record.pointCount > 0 else { return }
         let coordinator = context.coordinator
         if let routeError {
-            coordinator.host.updateRoute(view: nil, message: routeError)
+            coordinator.host.updateRoute(view: nil, loading: false, displayPointCount: 0, error: routeError)
         } else if let segments, segments.contains(where: { $0.count >= 2 }) {
-            coordinator.showRoute(segments, count: record.pointCount)
+            coordinator.showRoute(segments)
         } else {
             let loading = record.pointCount > 0 && segments == nil
-            coordinator.host.updateRoute(view: nil, message: loading ? "경로 불러오는 중" : "표시할 GPS 경로가 없습니다.")
+            coordinator.host.updateRoute(view: nil, loading: loading, displayPointCount: 0, error: nil)
         }
     }
 
@@ -308,7 +308,7 @@ private struct CardioSummaryController: UIViewControllerRepresentable {
         let host = IosCardioSummaryHost()
         private var map: MKMapView?
 
-        func showRoute(_ segments: [[CardioMapPoint]], count: Int) {
+        func showRoute(_ segments: [[CardioMapPoint]]) {
             guard map == nil else { return }
             let view = MKMapView()
             view.delegate = self
@@ -322,7 +322,8 @@ private struct CardioSummaryController: UIViewControllerRepresentable {
                 view.setVisibleMapRect(bounds, edgePadding: UIEdgeInsets(top: 22, left: 22, bottom: 22, right: 22), animated: false)
             }
             map = view
-            host.updateRoute(view: view, message: "수락된 GPS 지점 \(count)개")
+            let count = segments.reduce(0) { $0 + $1.count }
+            host.updateRoute(view: view, loading: false, displayPointCount: Int32(clamping: count), error: nil)
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {

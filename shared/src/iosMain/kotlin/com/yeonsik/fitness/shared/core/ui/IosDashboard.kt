@@ -9,11 +9,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
-import com.yeonsik.fitness.shared.feature.body.ui.rememberWeightToday
+import com.yeonsik.fitness.shared.feature.body.ui.allRecordedWeights
+import com.yeonsik.fitness.shared.feature.memo.MemoRecord
+import com.yeonsik.fitnessapp.feature.home.model.HomeRecordIndex
+import com.yeonsik.fitnessapp.feature.workout.model.SummaryMuscle
+import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.LocalDate
 import com.yeonsik.fitness.shared.feature.settings.IosDisplaySettings
 import com.yeonsik.fitness.shared.feature.settings.IosFitnessTheme
 import com.yeonsik.fitness.shared.feature.workout.ui.WorkoutDisplayNumbers
@@ -38,9 +42,9 @@ data class DashboardSnapshot(
     val completed: Int,
     val sets: Int,
     val volumeKg: Double,
-    val meals: Int,
-    val protein: String,
-    val remoteWeight: Boolean,
+    val local: List<MemoRecord>,
+    val remote: List<MemoRecord>,
+    val muscles: Map<String, List<SummaryMuscle>>,
     val weightRevision: Int
 )
 
@@ -48,7 +52,7 @@ class IosDashboard(initial: DashboardSnapshot) {
     private var state by mutableStateOf(initial)
     fun update(snapshot: DashboardSnapshot) { state = snapshot }
 
-    fun controller(home: Boolean, navigate: (String) -> Unit): UIViewController = ComposeUIViewController {
+    fun controller(home: Boolean, openRecords: (String) -> Unit, navigate: (String) -> Unit): UIViewController = ComposeUIViewController {
         IosFitnessTheme {
             val volume = WorkoutDisplayNumbers.withUnit(state.volumeKg, IosDisplaySettings.unit)
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -57,9 +61,7 @@ class IosDashboard(initial: DashboardSnapshot) {
                     verticalArrangement = Arrangement.spacedBy(FitnessSpacing.gap)
                 ) {
                     if (home) {
-                        var retry by remember { mutableIntStateOf(0) }
-                        val weight = rememberWeightToday(state.day, retry + state.weightRevision)
-                        TodayDashboard(state, weight, volume, navigate) { retry++ }
+                        TodayDashboard(state, navigate, openRecords)
                     } else {
                         FitnessDashboard(state, volume, navigate)
                     }
@@ -69,69 +71,86 @@ class IosDashboard(initial: DashboardSnapshot) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TodayDashboard(
-    state: DashboardSnapshot, weight: Result<Boolean>?, volume: String, navigate: (String) -> Unit,
-    retry: () -> Unit
+    state: DashboardSnapshot, navigate: (String) -> Unit, openRecords: (String) -> Unit
 ) {
-    val done = state.completed > 0
-    val active = state.strengthTitle != null || state.activeCardio
-    val workout = when {
-        active -> "진행 중"
-        done -> "완료"
-        else -> "아직"
+    var retry by remember { mutableIntStateOf(0) }
+    val weights by produceState<Result<List<MemoRecord>>?>(null, state.day, state.weightRevision, retry) {
+        value = null
+        value = try {
+            Result.success(allRecordedWeights())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
     }
-    val weighed = state.remoteWeight || weight?.getOrNull() == true
-    val weightValue = when {
-        weighed -> "완료"
-        weight == null -> "확인 중"
-        weight.isFailure -> "확인 실패"
-        else -> "아직"
+    val index = remember(state, weights) {
+        HomeRecordIndex(state.local + weights?.getOrNull().orEmpty(), state.remote,
+            state.muscles, LocalDate.parse(state.day))
     }
-    val status = HomeTodayHeroStatus(
-        listOf(
-            HomeHeroDomainStatus("workout", "운동", workout,
-                if (state.sets > 0) volume else if (done) "${state.completed}건" else null, done, workout),
-            HomeHeroDomainStatus("meal", "식단", state.protein, "Memo 조회", state.meals > 0,
-                "${state.meals}끼, ${state.protein}", mealCount = state.meals),
-            HomeHeroDomainStatus("body", "체중", weightValue, null, weighed, weightValue)
-        ), active
+    val unit = IosDisplaySettings.unit
+    val hero = remember(index, unit, weights) {
+        val input = index.todayInput(state.strengthTitle != null || state.activeCardio)
+        val status = homeTodayHeroStatus(input, unit)
+        // A failed or pending local read must not masquerade as a missing weigh-in.
+        if (weights?.isSuccess == true) status else {
+            val label = if (weights == null) "확인 중" else "확인 실패"
+            status.copy(domains = status.domains.map {
+                if (it.key != "body") it else HomeHeroDomainStatus("body", "체중", label, null,
+                    false, label, completionDescription = label)
+            })
+        }
+    }
+    var offset by remember(index) { mutableIntStateOf(0) }
+    val page = remember(index, offset, weights) {
+        val id = HomeActivityRequestIdentity("ios-local", state.day, offset)
+        val window = index.window(offset)
+        when {
+            weights == null -> HomeActivityUiState.Loading(id)
+            weights?.isFailure == true -> HomeActivityUiState.Error(id, "체중 기록 조회 실패")
+            window == null -> HomeActivityUiState.Empty(id)
+            else -> HomeActivityUiState.Ready(id, window, index.cells(window))
+        }
+    }
+    var selected by remember(page) { mutableStateOf<String?>(null) }
+    fun goToPage(target: Int) {
+        offset = index.window(target)?.pageOffset ?: 0
+    }
+    HomeContent(
+        heroStatus = hero,
+        onRetry = { retry++ },
+        onStrength = { navigate(if (state.strengthTitle != null) "resume" else "strength") },
+        onCardio = { navigate("cardio") },
+        onMeal = { openRecords(state.day) },
+        mealHint = "조회 전용",
+        onWeight = { navigate("weight") },
+        activityState = page,
+        activityDayDetails = selected?.let {
+            HomeActivityDayDetailsUiState.Ready("ios-local", index.details(it))
+        } ?: HomeActivityDayDetailsUiState.Idle,
+        preferredMassUnit = unit,
+        onActivityPrevious = { goToPage(offset + 1) },
+        onActivityNext = { goToPage(offset - 1) },
+        onActivitySelectPage = ::goToPage,
+        onActivityRetry = { retry++ },
+        onActivityDateSelected = { selected = it },
+        onActivityOpenRecords = openRecords,
+        previewSheet = { dismiss, content ->
+            ModalBottomSheet(
+                onDismissRequest = dismiss,
+                containerColor = MaterialTheme.colorScheme.surface,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = FitnessSpacing.page, vertical = FitnessSpacing.gap)) {
+                    content()
+                }
+            }
+        }
     )
-    Spacer(Modifier.height(12.dp))
-    Text("오늘 상태", style = MaterialTheme.typography.titleLarge)
-    Surface(shape = FitnessShape.hero, color = MaterialTheme.colorScheme.primary) {
-        HomeHeroContent(status, mealCriterion = "식단 기록")
-    }
-    if (weight?.isFailure == true) {
-        TextButton(retry) { Text("체중 기록 다시 불러오기") }
-    }
-    if (active) {
-        Button({ navigate(if (state.activeCardio) "cardio" else "resume") }, Modifier.fillMaxWidth()) {
-            Text("진행 중 운동 계속")
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Text("빠른 이동", style = MaterialTheme.typography.titleLarge)
-    Surface(shape = FitnessShape.card) {
-        Row {
-            QuickAction("무산소", FitnessStrengthIcon, Modifier.weight(1f)) { navigate("strength") }
-            QuickAction("유산소", FitnessCardioIcon, Modifier.weight(1f)) { navigate("cardio") }
-        }
-    }
-    MealPlaceholder("식단")
-    QuickAction("체중", FitnessBodyMetricIcon, Modifier.fillMaxWidth()) { navigate("weight") }
-    TodayRecords(state, volume) { navigate("records") }
-}
-
-@Composable
-private fun QuickAction(label: String, icon: ImageVector, modifier: Modifier, open: () -> Unit) {
-    Surface(onClick = open, modifier = modifier.entry(label, label, open), shape = FitnessShape.card) {
-        Row(Modifier.heightIn(min = 64.dp).padding(18.dp, 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.titleMedium)
-        }
-    }
 }
 
 // Expose one named action to VoiceOver even when the card also contains supporting text.

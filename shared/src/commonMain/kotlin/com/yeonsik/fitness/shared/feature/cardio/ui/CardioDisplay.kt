@@ -1,9 +1,22 @@
 package com.yeonsik.fitness.shared.feature.cardio.ui
 
+import com.yeonsik.fitness.shared.feature.cardio.model.CardioSessionSnapshot
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 object CardioDisplay {
+    fun measurementTitle(session: CardioSessionSnapshot, finishing: Boolean): String =
+        if (finishing) "${session.activityLabel} 완료" else "평균 심박수 수정"
+
+    fun measurementDescription(session: CardioSessionSnapshot, elapsedSeconds: Int): String {
+        val distance = session.recordedDistanceMeters?.takeIf { !session.usesGps || session.acceptedPointCount > 0 }
+        return (distance?.let { "${formatDistanceKilometers(it)}km · " } ?: "") + formatElapsed(elapsedSeconds)
+    }
+
+    fun cancellationMessage(session: CardioSessionSnapshot): String =
+        "입력한 값과 운동 시간을 저장하지 않고 취소합니다." +
+            if (session.usesGps) "\n이 기기의 GPS 좌표도 함께 삭제됩니다." else ""
+
     private fun fixed(value: Double, scale: Int): String {
         val factor = if (scale == 2) 100 else 10
         val units = (value * factor).roundToLong()

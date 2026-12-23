@@ -108,13 +108,9 @@ fun DailyWorkoutScreen(
         onClose = onClose,
         onSync = {
             runOperation("워치 기록을 읽지 못했습니다. 건강 앱 권한과 기록을 확인해 주세요.") {
-                val records = device.readWearables(day)
-                if (records != null) {
-                    report = display.saveWearables(day, records)
-                    message = "워치 기록을 불러왔습니다."
-                } else {
-                    message = "읽을 수 있는 워치 기록이 없습니다. 날짜와 건강 앱 권한을 확인해 주세요."
-                }
+                val refresh = display.refreshWearables(day, device.readWearables(day))
+                report = refresh.report
+                message = refresh.message
             }
         },
         onImport = {
