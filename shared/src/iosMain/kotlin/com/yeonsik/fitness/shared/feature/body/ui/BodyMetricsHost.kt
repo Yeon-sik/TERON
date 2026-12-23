@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,7 +77,9 @@ fun makeBodyMetricsViewController(
     onClose: () -> Unit
 ): UIViewController = ComposeUIViewController {
     IosFitnessTheme {
-        BodyMetricsHistory(IosDisplaySettings.unit, openToday, initialDate, recordID, onWritingChanged, onClose)
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            BodyMetricsHistory(IosDisplaySettings.unit, openToday, initialDate, recordID, onWritingChanged, onClose)
+        }
     }
 }
 

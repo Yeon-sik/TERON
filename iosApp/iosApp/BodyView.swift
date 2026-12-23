@@ -1,31 +1,35 @@
 import SwiftUI
 import YeonsikShared
 
-struct BodyView: View {
+struct BodyView: UIViewControllerRepresentable {
     var openToday = false
     var initialDate: String?
     var recordID: String?
     var onClose: () -> Void = {}
-    @State private var writing = false
 
-    var body: some View {
-        BodyController(openToday: openToday, initialDate: initialDate, recordID: recordID,
-                       writing: $writing, onClose: onClose)
-            .interactiveDismissDisabled(writing)
+    // Changing a SwiftUI binding during a write also updates the hosting sheet
+    // while UIKit is dismissing its keyboard. Lock only this presentation.
+    @MainActor final class Coordinator {
+        weak var controller: UIViewController?
+
+        func setWriting(_ writing: Bool) {
+            guard var sheet = controller else { return }
+            while let parent = sheet.parent { sheet = parent }
+            guard sheet.presentingViewController != nil else { return }
+            sheet.isModalInPresentation = writing
+        }
     }
-}
 
-private struct BodyController: UIViewControllerRepresentable {
-    let openToday: Bool
-    let initialDate: String?
-    let recordID: String?
-    @Binding var writing: Bool
-    let onClose: () -> Void
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIViewController(context: Context) -> UIViewController {
-        BodyMetricsHostKt.makeBodyMetricsViewController(
+        let coordinator = context.coordinator
+        let controller = BodyMetricsHostKt.makeBodyMetricsViewController(
             openToday: openToday, initialDate: initialDate, recordID: recordID,
-            onWritingChanged: { writing = $0.boolValue }, onClose: onClose)
+            onWritingChanged: { [weak coordinator] in coordinator?.setWriting($0.boolValue) },
+            onClose: onClose)
+        coordinator.controller = controller
+        return controller
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

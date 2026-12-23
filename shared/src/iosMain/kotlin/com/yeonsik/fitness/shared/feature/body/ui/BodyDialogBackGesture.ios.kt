@@ -1,5 +1,6 @@
 package com.yeonsik.fitness.shared.feature.body.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,26 +34,28 @@ internal actual fun BodyEditorSurface(
     deleteButton: (@Composable () -> Unit)?
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxSize(), color = colors.background) {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            Surface(color = colors.surface) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    dismissButton()
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        ProvideTextStyle(MaterialTheme.typography.titleMedium, title)
-                    }
-                    confirmButton()
-                }
+    // The keyboard can still be animating as the editor leaves composition.
+    // Keep the sheet's root layer in the host, outside this conditional subtree.
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Row(
+            Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            dismissButton()
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                ProvideTextStyle(MaterialTheme.typography.titleMedium, title)
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surface) {
-                    Box(Modifier.fillMaxWidth().padding(18.dp)) { text() }
-                }
-                deleteButton?.invoke()
+            confirmButton()
+        }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surface) {
+                Box(Modifier.fillMaxWidth().padding(18.dp)) { text() }
             }
+            deleteButton?.invoke()
         }
     }
 }
