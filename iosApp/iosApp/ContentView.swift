@@ -291,19 +291,18 @@ private struct WorkoutTabs: View {
                 Text("루틴을 선택해 운동을 시작하세요.").foregroundStyle(Color.fitnessMuted)
                 Text("내 루틴 · \(routines.count)개").font(.headline).padding(.top, 10)
                 if routines.isEmpty {
-                    Text("더하기 버튼으로 첫 루틴을 만들어 보세요.").foregroundStyle(Color.fitnessMuted)
+                    Text(RoutinePreview.shared.emptyMessage).foregroundStyle(Color.fitnessMuted)
                 }
                 ForEach(routines) { routine in
-                    let parts = routine.exercises.map(\.fitnessBodyPart).filter { !$0.isEmpty }
-                    let labels = parts.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+                    let muscle = RoutinePreview.shared.dominantMuscle(exercises: routine.exercises.map(\.routineMuscle))
                     NavigationLink(value: Route.routine(routine.id)) {
                         HStack {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(routine.name).font(.headline)
-                                Text(labels.isEmpty ? "부위 미설정" : labels.joined(separator: " · "))
+                                Text(muscle)
                                     .foregroundStyle(Color.orange)
                                 Text("\(routine.exercises.count)개 종목")
-                                Text(lastDays[routine.id].map { "마지막 운동 · " + $0 } ?? "마지막 운동 기록 없음")
+                                Text(RoutinePreview.shared.lastPerformed(date: lastDays[routine.id], today: formatter.string(from: Date())))
                                     .foregroundStyle(Color.fitnessMuted)
                             }
                             .font(.subheadline)
@@ -470,6 +469,9 @@ private struct RoutineView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             Section {
+                if routine.exercises.isEmpty {
+                    Text(RoutinePreview.shared.needsExerciseMessage).foregroundStyle(Color.fitnessMuted)
+                }
                 ForEach(Array(routine.exercises.enumerated()), id: \.element.id) { index, row in
                     NavigationLink {
                         RoutineExerciseRecords(exercise: row)
@@ -507,6 +509,7 @@ private struct RoutineView: View {
                     Button("진행 중 운동 계속", action: openWorkout)
                 } else {
                     Button("이 루틴으로 시작", action: start)
+                        .disabled(!RoutinePreview.shared.canStart(exerciseCount: Int32(clamping: routine.exercises.count)))
                         .accessibilityIdentifier("start-workout")
                 }
             }
@@ -753,14 +756,20 @@ private struct ActiveWorkoutView: View {
     }
 
     private func exerciseList(_ workout: LoggedWorkout) -> some View {
-        List {
+        let snapshot = workout.sessionSnapshot(in: store.data?.history ?? [])
+        let groups = WorkoutSummaryPresentationKt.workoutSessionGroupLabels(exercises: snapshot.exercises)
+        return List {
             SessionProgress(workout: workout)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             Section {
+                if workout.exercises.isEmpty {
+                    Text("종목을 추가해 운동을 기록하세요.").foregroundStyle(Color.fitnessMuted)
+                        .listRowBackground(Color.fitnessSurface)
+                }
                 ForEach(workout.exercises) { exercise in
                     Button { openedExerciseID = exercise.id } label: {
-                        SessionExerciseRow(exercise: exercise)
+                        SessionExerciseRow(exercise: exercise, group: groups[exercise.id.uuidString])
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -779,11 +788,20 @@ private struct ActiveWorkoutView: View {
             SessionFacts(workout: workout)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+            if workout.routineID != nil {
+                WorkoutSessionSectionView(snapshot: snapshot, section: .routine)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            }
             Section {
+                WorkoutRecordWatchButton(workout: workout)
                 Button("운동 직접 입력") { manualEntry = true }
                 WorkoutSessionNote(workoutID: workout.id)
             }
             .listRowBackground(Color.fitnessSurface)
+            WorkoutSessionSectionView(snapshot: snapshot, section: .volume)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
         }
         .strengthPage()
         .safeAreaInset(edge: .bottom) { WorkoutRestBanner(workoutID: workout.id) }
@@ -900,7 +918,10 @@ private struct ActiveExerciseDestination: View {
             if let workout = store.data?.inProgress, workout.id == workoutID,
                let exercise = workout.exercises.first(where: { $0.id == exerciseID }) {
                 ExerciseSetEditor(workoutID: workoutID, exerciseID: exerciseID, host: editors.host(for: exerciseID),
-                                  showingOptions: showingOptions)
+                                  showingOptions: showingOptions, selectExercise: { id in
+                                      guard !store.isWorking, workout.exercises.contains(where: { $0.id == id }) else { return }
+                                      exerciseID = id
+                                  })
                     .id(exerciseID)
                     .navigationTitle(showingOptions ? "세트·운동 설정" : exercise.name)
                     .navigationBarTitleDisplayMode(.inline)
@@ -931,12 +952,13 @@ private struct ExerciseSetEditor: View {
     let exerciseID: UUID
     let host: IosSetEditorHost
     let showingOptions: Bool
+    let selectExercise: (UUID) -> Void
 
     var body: some View {
         if let workout = store.data?.inProgress, workout.id == workoutID,
            let exercise = workout.exercises.first(where: { $0.id == exerciseID }) {
             SetTableController(store: store, workout: workout, exercise: exercise, host: host,
-                               showingOptions: showingOptions)
+                               showingOptions: showingOptions, selectExercise: selectExercise)
                 .task {
                     // A session saved by an earlier build may have no first row yet.
                     if exercise.sets.isEmpty {
@@ -957,6 +979,7 @@ private struct SetTableController: UIViewControllerRepresentable {
     let exercise: LoggedExercise
     let host: IosSetEditorHost
     let showingOptions: Bool
+    let selectExercise: (UUID) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(store: store, workoutID: workout.id, exerciseID: exercise.id)
@@ -964,7 +987,11 @@ private struct SetTableController: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController {
         let structure = context.coordinator.structure
-        return host.controller(storage: context.coordinator, options: structure.host, structure: structure)
+        let history = (store.data ?? WorkoutData()).activeHistory(for: exercise, in: workout)
+        return host.controller(storage: context.coordinator, options: structure.host, structure: structure,
+                               history: history) { value in
+            if let id = UUID(uuidString: value) { selectExercise(id) }
+        }
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
@@ -1306,7 +1333,8 @@ private struct WorkoutHistoryView: View {
         let allWeights = (weightDays ?? []).union(remote.filter { $0.kind == "weight" }.map(\.day))
         Group {
           if section != .history {
-            RecordInsightsView(section: section, records: local + remote, date: $date)
+            RecordInsightsView(section: section, records: local + remote, date: $date,
+                               workouts: store.data?.history ?? []) { weightRevision += 1 }
           } else {
            List {
             RecordCalendar(month: month, workoutDays: Set(grouped.keys).union(remote.filter(\.isWorkout).map(\.day)),
@@ -1544,13 +1572,30 @@ private struct WorkoutHistoryView: View {
 struct WorkoutHistoryDetail: View {
     @EnvironmentObject private var store: WorkoutStore
     @State private var linking: LoggedExercise?
-    let workout: LoggedWorkout
-    var exerciseID: UUID? = nil
+    private let initialWorkout: LoggedWorkout
+    @State private var exerciseID: UUID?
+
+    init(workout: LoggedWorkout, exerciseID: UUID? = nil) {
+        self.initialWorkout = workout
+        _exerciseID = State(initialValue: exerciseID)
+    }
+
+    private var workout: LoggedWorkout {
+        store.data?.history.first(where: { $0.id == initialWorkout.id }) ?? initialWorkout
+    }
 
     var body: some View {
-        ScrollView {
+        let snapshot = workout.sessionSnapshot(in: store.data?.history ?? [])
+        let groups = WorkoutSummaryPresentationKt.workoutSessionGroupLabels(exercises: snapshot.exercises)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 SessionFacts(workout: workout)
+                if exerciseID == nil {
+                    WorkoutRecordWatchButton(workout: workout).frame(minHeight: 44)
+                    if !snapshot.recentVolumes.isEmpty {
+                        WorkoutSessionSectionView(snapshot: snapshot, section: .volume)
+                    }
+                }
                 if let end = workout.recordedEnd {
                     LabeledContent("완료 시간", value: end.formatted()).font(.subheadline)
                 }
@@ -1572,7 +1617,12 @@ struct WorkoutHistoryDetail: View {
                 ForEach(workout.exercises.filter {
                     (exerciseID == nil || $0.id == exerciseID) && $0.sets.contains(where: \.isCompleted)
                 }) { exercise in
-                    exerciseCard(exercise)
+                    exerciseCard(exercise, group: groups[exercise.id.uuidString])
+                }
+                if let exerciseID {
+                    exerciseNavigation(exerciseID)
+                } else if workout.routineID != nil {
+                    WorkoutSessionSectionView(snapshot: snapshot, section: .routine)
                 }
             }
             .padding(20)
@@ -1593,9 +1643,24 @@ struct WorkoutHistoryDetail: View {
         }
     }
 
-    private func exerciseCard(_ exercise: LoggedExercise) -> some View {
+    @ViewBuilder private func exerciseNavigation(_ id: UUID) -> some View {
+        let ids = workout.exercises.filter { $0.sets.contains(where: \.isCompleted) }.map { $0.id.uuidString }
+        let nearby = WorkoutExerciseHistoryRules.shared.neighbors(exerciseIds: ids, activeId: id.uuidString)
+        if ids.count > 1 {
+            HStack {
+                Button("이전 종목") { exerciseID = nearby.previous.flatMap(UUID.init(uuidString:)) }
+                    .disabled(nearby.previous == nil)
+                Button("다음 종목") { exerciseID = nearby.next.flatMap(UUID.init(uuidString:)) }
+                    .disabled(nearby.next == nil)
+            }
+            .buttonStyle(.bordered)
+            .frame(minHeight: 44)
+        }
+    }
+
+    private func exerciseCard(_ exercise: LoggedExercise, group: String?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SessionExerciseHeading(exercise: exercise)
+            SessionExerciseHeading(exercise: exercise, group: group)
             if let setup = exercise.setupNote, !setup.isEmpty {
                 LabeledContent("당시 기구 설정", value: setup)
             }
@@ -1603,6 +1668,13 @@ struct WorkoutHistoryDetail: View {
                 Divider()
                 SetRow(number: set.sourceIndex ?? (index + 1), set: set, exercise: exercise)
             }
+            NavigationLink {
+                RoutineExerciseRecords(exercise: exercise.presentation, through: workout.id)
+            } label: {
+                Label("종목 기록 및 변화", systemImage: "chart.xyaxis.line")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("exercise-history-" + exercise.id.uuidString)
             if exercise.catalog == nil {
                 if let id = exercise.linkedCatalogID, let catalog = OrdinaryExerciseCatalog.byID[id] {
                     Text("연결된 정식 운동 · " + (catalog.canonicalName ?? id))
@@ -1619,6 +1691,10 @@ extension RoutineExercise {
     private var presentationCatalog: OrdinaryExerciseMetadata? {
         catalog ?? sourceExerciseID.flatMap { OrdinaryExerciseCatalog.byID[$0] }
     }
+    var routineMuscle: RoutineMuscle {
+        RoutineMuscle(uiPart: manualBodyPartID ?? presentationCatalog?.bodyPart ?? "",
+                      primarySubPart: presentationCatalog?.primaryPart ?? "", defaultPart: presentationCatalog?.bodyPart)
+    }
     var fitnessImageID: String? { presentationCatalog?.id }
     var fitnessBodyPart: String {
         IosWorkoutSummaryKt.iosExercisePart(bodyPart: manualBodyPartID ?? presentationCatalog?.bodyPart)
@@ -1630,7 +1706,7 @@ extension RoutineExercise {
     }
 }
 
-private extension LoggedExercise {
+extension LoggedExercise {
     var presentation: RoutineExercise {
         RoutineExercise(id: id, name: name, catalog: catalog ?? linkedCatalogID.flatMap { OrdinaryExerciseCatalog.byID[$0] },
             manualRecordType: recordTypeID, sourceExerciseID: sourceExerciseID,
@@ -1695,6 +1771,7 @@ private struct SessionProgress: View {
 
 private struct SessionExerciseHeading: View {
     let exercise: LoggedExercise
+    let group: String?
 
     var body: some View {
         let done = exercise.sets.filter(\.isCompleted).count
@@ -1702,7 +1779,7 @@ private struct SessionExerciseHeading: View {
             FitnessExerciseThumbnail(id: exercise.presentation.fitnessImageID)
                 .frame(width: 70, height: 64)
             VStack(alignment: .leading, spacing: 5) {
-                Text(exercise.name).font(.headline)
+                Text([group, exercise.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.headline)
                 Text(exercise.presentation.fitnessMetadata).font(.subheadline).foregroundStyle(Color.fitnessMuted)
                 Text(exercise.sets.isEmpty ? "세트 없음" : "세트 \(done)/\(exercise.sets.count)")
                     .font(.subheadline).foregroundStyle(Color.fitnessMuted)
@@ -1715,10 +1792,11 @@ private struct SessionExerciseHeading: View {
 
 private struct SessionExerciseRow: View {
     let exercise: LoggedExercise
+    let group: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SessionExerciseHeading(exercise: exercise)
+            SessionExerciseHeading(exercise: exercise, group: group)
             if exercise.sets.contains(where: \.isCompleted) {
                 ForEach(Array(exercise.sets.enumerated()).filter { $0.element.isCompleted }, id: \.element.id) { index, set in
                     LabeledContent("\(index + 1)세트",

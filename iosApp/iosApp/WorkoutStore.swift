@@ -494,6 +494,9 @@ final class WorkoutStore: ObservableObject {
             guard data.inProgress == nil else { throw WorkoutError.workoutInProgress }
             let routine = data.routines.first { $0.id == routineID }
             if routineID != nil && routine == nil { throw WorkoutError.routineUnavailable }
+            if let routine, !RoutinePreview.shared.canStart(exerciseCount: Int32(clamping: routine.exercises.count)) {
+                throw WorkoutError.invalidRoutine
+            }
             var workout = LoggedWorkout(
                 id: UUID(), routineID: routineID, title: routine?.name ?? "루틴 없이 운동", startedAt: startedAt,
                 completedAt: nil, exercises: (routine?.exercises ?? []).map {

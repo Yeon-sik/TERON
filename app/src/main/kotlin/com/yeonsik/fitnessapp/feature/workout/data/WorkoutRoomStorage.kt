@@ -1766,12 +1766,9 @@ class WorkoutRoomStorage(
             else -> null
         }
 
-    private fun performanceLoad(set: SetRow): Double = when (set.loadState) {
-        LoadState.ADDED_WEIGHT -> set.addedWeightKg
-        LoadState.ASSISTED, LoadState.BAND_ASSISTED -> set.assistedWeightKg
-        LoadState.EXTERNAL_LOAD, LoadState.BAND_RESISTED -> set.weightKg
-        LoadState.BODYWEIGHT, null -> 0.0
-    }
+    private fun performanceLoad(set: SetRow): Double = WorkoutPerformanceCalculator.performanceLoad(
+        set.loadState, set.weightKg, set.addedWeightKg, set.assistedWeightKg
+    )
 
     private fun canonicalName(name: String?, identity: ExerciseFamilyIdentity?): String = identity?.displayName()?.takeIf { it.isNotBlank() } ?: name.orEmpty()
 

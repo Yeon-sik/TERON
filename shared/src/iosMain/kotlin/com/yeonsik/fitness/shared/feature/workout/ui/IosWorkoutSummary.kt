@@ -96,11 +96,12 @@ internal fun ExerciseImage(path: String, name: String, modifier: Modifier,
     )
 }
 
-fun iosCompletedSnapshot(id: String, routineId: String?, title: String, startedAt: String, completedAt: String,
+fun iosWorkoutSnapshot(id: String, routineId: String?, title: String, startedAt: String, completedAt: String?,
                          durationSeconds: Int, exercises: List<WorkoutSessionExercise>, recent: List<WorkoutVolumePoint>,
                          previous: WorkoutRoutineComparison?, conditionNote: String): WorkoutSessionSnapshot {
     val totals = workoutRoutineTotals(exercises)
-    return WorkoutSessionSnapshot(id, title, "completed", startedAt, durationSeconds, exercises.sumOf { it.totalVolumeKg },
+    val status = if (completedAt == null) "in_progress" else "completed"
+    return WorkoutSessionSnapshot(id, title, status, startedAt, durationSeconds, exercises.sumOf { it.totalVolumeKg },
         exercises.sumOf { it.completedSetCount }, exercises, recent, routineId, previous, completedAt, totals, conditionNote)
 }
 

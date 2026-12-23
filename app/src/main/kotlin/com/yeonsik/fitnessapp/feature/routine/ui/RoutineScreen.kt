@@ -1,5 +1,6 @@
 package com.yeonsik.fitnessapp.feature.routine.ui
 
+import com.yeonsik.fitness.shared.feature.routine.model.RoutinePreview
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -80,7 +81,7 @@ internal fun RoutineDetailScreen(
             FitnessSection("운동 종목") {
                 if (exercises.isEmpty()) {
                     FitnessStatusMessage(FitnessSemanticStatus.INFO, "아직 종목이 없습니다",
-                        "운동 종목을 추가하면 이 루틴으로 바로 운동을 시작할 수 있습니다.")
+                        RoutinePreview.needsExerciseMessage)
                 }
                 exercises.forEachIndexed { index, exercise ->
                     key(exercise.id) {
@@ -97,7 +98,7 @@ internal fun RoutineDetailScreen(
                 .semantics { liveRegion = LiveRegionMode.Polite }) {
                 FitnessButton(
                     onClick = { actions.startWorkout(routineId.orEmpty(), routine?.name ?: "운동", exercises) },
-                    enabled = !starting && routine != null && exercises.isNotEmpty(),
+                    enabled = !starting && routine != null && RoutinePreview.canStart(exercises.size),
                     modifier = Modifier.fillMaxWidth().testTag("routine-start-workout")
                 ) {
                     if (starting) {

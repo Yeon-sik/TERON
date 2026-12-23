@@ -27,14 +27,39 @@ extension RoutineExercise {
 extension LoggedExercise {
     func matches(_ choice: RoutineExercise) -> Bool {
         guard recordTypeID == choice.recordTypeID else { return false }
-        if let catalog = choice.catalog {
-            return self.catalog?.id == catalog.id || linkedCatalogID == catalog.id
+        let selectedID = choice.catalog?.id ?? choice.sourceExerciseID
+        let recordedID = catalog?.id ?? linkedCatalogID ?? sourceExerciseID
+        func canonical(_ id: String?) -> String? {
+            guard let id, !id.isEmpty, id != "manual" else { return nil }
+            return OrdinaryExerciseCatalog.byID[id]?.id ?? id
         }
-        return catalog == nil && name == choice.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let selected = canonical(selectedID) { return canonical(recordedID) == selected }
+        return canonical(recordedID) == nil && name == choice.name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
 extension WorkoutData {
+    // The history file is newest first. Keep one occurrence per workout, retaining
+    // the exact tapped occurrence when older routines contain duplicate exercises.
+    func exerciseHistory(_ choice: RoutineExercise, selectedWorkoutID: UUID? = nil) -> [WorkoutExerciseHistory] {
+        let day = WorkoutHistoryRecord.dayFormatter()
+        return history.compactMap { session in
+            guard session.completedAt != nil,
+                  let index = session.exercises.firstIndex(where: { row in
+                      let selected = selectedWorkoutID == session.id ? row.id == choice.id : row.matches(choice)
+                      return selected && row.sets.contains(where: \.isCompleted)
+                  }) else { return nil }
+            return WorkoutExerciseHistoryRules.shared.entry(recordId: session.id.uuidString,
+                date: session.formattedRecordDay(day), exercise: session.exercises[index].summaryExercise(order: index))
+        }
+    }
+
+    func activeHistory(for exercise: LoggedExercise, in workout: LoggedWorkout) -> ActiveExerciseHistory {
+        let titles = Dictionary(uniqueKeysWithValues: history.map { ($0.id.uuidString, $0.title) })
+        return WorkoutExerciseHistoryRules.shared.active(entries: exerciseHistory(exercise.presentation),
+            titles: titles, throughDay: workout.formattedRecordDay(WorkoutHistoryRecord.dayFormatter()))
+    }
+
     mutating func sortWorkoutHistory() {
         history.sort {
             if $0.startedAt != $1.startedAt { return $0.startedAt > $1.startedAt }

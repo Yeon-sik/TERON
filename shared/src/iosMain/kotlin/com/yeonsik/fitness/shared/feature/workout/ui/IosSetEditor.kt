@@ -18,7 +18,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import com.yeonsik.fitness.shared.feature.settings.IosDisplaySettings
 import com.yeonsik.fitness.shared.feature.settings.IosFitnessTheme
+import com.yeonsik.fitnessapp.feature.workout.ui.WorkoutActiveExerciseHistory
 import com.yeonsik.fitness.shared.feature.exercise.model.LoadState
 import com.yeonsik.fitness.shared.feature.workout.model.*
 import com.yeonsik.fitnessapp.core.ui.FitnessCard
@@ -88,7 +90,8 @@ class IosSetEditorHost(private val decimalSeparator: String) {
     }
 
     fun controller(storage: IosSetEditorStorage, options: IosWorkoutStructureHost,
-                   structure: IosWorkoutStructureStorage): UIViewController = ComposeUIViewController {
+                   structure: IosWorkoutStructureStorage, history: ActiveExerciseHistory,
+                   onExercise: (String) -> Unit): UIViewController = ComposeUIViewController {
         IosFitnessTheme {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val setsScroll = rememberScrollState()
@@ -107,6 +110,10 @@ class IosSetEditorHost(private val decimalSeparator: String) {
                             options.Controls(structure, if (showingOptions) null else type)
                             if (!showingOptions) SetTable(storage)
                         }
+                    }
+                    if (!showingOptions) {
+                        options.ExerciseNavigation(!writing, onExercise)
+                        WorkoutActiveExerciseHistory(history.recentVolumes, history.bests, IosDisplaySettings.unit)
                     }
                 }
             }

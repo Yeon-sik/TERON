@@ -99,22 +99,41 @@ private struct PastStrengthController: UIViewControllerRepresentable {
 
 struct RoutineExerciseRecords: View {
     @EnvironmentObject private var store: WorkoutStore
+    @State private var selectedRecordID: UUID?
     let exercise: RoutineExercise
+    var through: UUID? = nil
 
     var body: some View {
-        let rows = (store.data?.history ?? []).flatMap { session in
-            session.exercises.filter { $0.matches(exercise) && $0.sets.contains(where: \.isCompleted) }.map { (session, $0) }
-        }
-        List {
-            if rows.isEmpty { Text("이 종목의 완료된 운동 기록이 없습니다.") }
-            ForEach(rows, id: \.1.id) { workout, occurrence in
-                NavigationLink {
+        if let data = store.data {
+            ExerciseHistoryController(data: data, exercise: exercise, through: through) { recordID in
+                selectedRecordID = UUID(uuidString: recordID)
+            }
+            .navigationTitle(exercise.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: Binding(get: { selectedRecordID != nil }, set: {
+                if !$0 { selectedRecordID = nil }
+            })) {
+                if let workout = data.history.first(where: { $0.id == selectedRecordID }),
+                   let occurrence = workout.exercises.first(where: { $0.matches(exercise) && $0.sets.contains(where: \.isCompleted) }) {
                     WorkoutHistoryDetail(workout: workout, exerciseID: occurrence.id)
-                } label: {
-                    LabeledContent(workout.title, value: workout.startedAt.formatted(date: .abbreviated, time: .omitted))
                 }
             }
         }
-        .navigationTitle(exercise.displayName)
     }
+}
+
+private struct ExerciseHistoryController: UIViewControllerRepresentable {
+    let data: WorkoutData
+    let exercise: RoutineExercise
+    let through: UUID?
+    let openRecord: (String) -> Void
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let history = WorkoutExerciseHistoryRules.shared.overview(exerciseId: exercise.id.uuidString,
+            name: exercise.displayName, recordType: exercise.recordTypeID,
+            newestFirst: data.exerciseHistory(exercise, selectedWorkoutID: through), selectedRecordId: through?.uuidString)
+        return IosExerciseHistoryKt.makeExerciseHistoryViewController(history: history, onRecord: through == nil ? openRecord : nil)
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }

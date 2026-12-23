@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yeonsik.fitness.shared.feature.workout.model.*
 import com.yeonsik.fitnessapp.core.ui.*
-import com.yeonsik.fitnessapp.data.MassFormatter
+import com.yeonsik.fitness.shared.feature.workout.ui.WorkoutDisplayNumbers
 
 private const val ROWS_PER_COLUMN = 7
 private const val PREVIEW_LIMIT = ROWS_PER_COLUMN * 2
@@ -43,12 +43,13 @@ private data class HistoryPreview(
 }
 
 @Composable
-internal fun WorkoutHistoryCards(
+fun WorkoutHistoryCards(
     histories: List<WorkoutExerciseHistory>,
     exerciseName: String,
     recordType: String,
     unit: MassUnit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRecord: ((String) -> Unit)? = null
 ) {
     val previews = remember(histories, recordType, unit) {
         histories.map { history ->
@@ -61,7 +62,7 @@ internal fun WorkoutHistoryCards(
             }
             HistoryPreview(
                 history, sets, rows.copy(upperValues = upperValues),
-                "총 볼륨 ${MassFormatter.withUnit(history.totalVolumeKg, unit)}"
+                "총 볼륨 ${WorkoutDisplayNumbers.withUnit(history.totalVolumeKg, unit)}"
             )
         }
     }
@@ -114,6 +115,9 @@ internal fun WorkoutHistoryCards(
                     WorkoutHistorySetCard(
                         preview, exerciseName, loadWidth to repsWidth, groupWidth,
                         Modifier.width(cardWidth).fillMaxHeight()
+                            .then(if (onRecord != null) Modifier.clickable(
+                                role = Role.Button, onClickLabel = "세트 기록 보기"
+                            ) { onRecord(preview.history.recordId) } else Modifier)
                             .testTag("exercise-history-card-$index")
                     )
                 }
@@ -135,7 +139,7 @@ private fun WorkoutHistorySetCard(
     val date = preview.date
     val labelStyle = MaterialTheme.typography.labelMedium
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    AppCard(modifier) {
+    FitnessCard(modifier) {
         Column(Modifier.fillMaxWidth().padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(date, style = MaterialTheme.typography.labelLarge)
             Text("${sets.size}세트", style = labelStyle, color = muted)
