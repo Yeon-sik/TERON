@@ -18,6 +18,7 @@
 		A11A00010000000000000009 /* WorkoutCloudSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000012 /* WorkoutCloudSession.swift */; };
 		A11A00010000000000000070 /* MemoRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000070 /* MemoRecords.swift */; };
 		A11A00010000000000000071 /* RecordInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000071 /* RecordInsightsView.swift */; };
+		A11A0001000000000000008E /* NativeProductTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008E /* NativeProductTabs.swift */; };
 		A11A0001000000000000008B /* InformationInboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008B /* InformationInboxView.swift */; };
 		A11A00010000000000000089 /* SomaDevelopment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000089 /* SomaDevelopment.swift */; };
 		A11A00010000000000000087 /* ProgressReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000087 /* ProgressReportView.swift */; };
@@ -39,6 +40,7 @@
 		A11A0001000000000000002B /* CardioRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002B /* CardioRecordingTests.swift */; };
 		A11A0001000000000000002C /* AndroidWorkoutMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002C /* AndroidWorkoutMigrationTests.swift */; };
 		A11A0001000000000000002D /* WorkoutStructureStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000002D /* WorkoutStructureStoreTests.swift */; };
+		A11A0001000000000000008D /* CloudAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008D /* CloudAccountTests.swift */; };
 		A11A0001000000000000008C /* InformationInboxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008C /* InformationInboxTests.swift */; };
 		A11A0001000000000000008A /* SomaDevelopmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A0002000000000000008A /* SomaDevelopmentTests.swift */; };
 		A11A00010000000000000088 /* ProgressReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A00020000000000000088 /* ProgressReportTests.swift */; };
@@ -72,6 +74,7 @@
 		A11A00020000000000000012 /* WorkoutCloudSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCloudSession.swift; sourceTree = "<group>"; };
 		A11A00020000000000000070 /* MemoRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoRecords.swift; sourceTree = "<group>"; };
 		A11A00020000000000000071 /* RecordInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordInsightsView.swift; sourceTree = "<group>"; };
+		A11A0002000000000000008E /* NativeProductTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeProductTabs.swift; sourceTree = "<group>"; };
 		A11A0002000000000000008B /* InformationInboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InformationInboxView.swift; sourceTree = "<group>"; };
 		A11A00020000000000000089 /* SomaDevelopment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SomaDevelopment.swift; sourceTree = "<group>"; };
 		A11A00020000000000000087 /* ProgressReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressReportView.swift; sourceTree = "<group>"; };
@@ -94,6 +97,7 @@
 		A11A0002000000000000002B /* CardioRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioRecordingTests.swift; sourceTree = "<group>"; };
 		A11A0002000000000000002C /* AndroidWorkoutMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AndroidWorkoutMigrationTests.swift; sourceTree = "<group>"; };
 		A11A0002000000000000002D /* WorkoutStructureStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStructureStoreTests.swift; sourceTree = "<group>"; };
+		A11A0002000000000000008D /* CloudAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudAccountTests.swift; sourceTree = "<group>"; };
 		A11A0002000000000000008C /* InformationInboxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InformationInboxTests.swift; sourceTree = "<group>"; };
 		A11A0002000000000000008A /* SomaDevelopmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SomaDevelopmentTests.swift; sourceTree = "<group>"; };
 		A11A00020000000000000088 /* ProgressReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressReportTests.swift; sourceTree = "<group>"; };
@@ -148,6 +152,7 @@
 				A11A00020000000000000012 /* WorkoutCloudSession.swift */,
 				A11A00020000000000000070 /* MemoRecords.swift */,
 				A11A00020000000000000071 /* RecordInsightsView.swift */,
+				A11A0002000000000000008E /* NativeProductTabs.swift */,
 				A11A0002000000000000008B /* InformationInboxView.swift */,
 				A11A00020000000000000089 /* SomaDevelopment.swift */,
 				A11A00020000000000000087 /* ProgressReportView.swift */,
@@ -186,7 +191,7 @@
 			path = iosAppUITests;
 			sourceTree = "<group>";
 		};
-		A11A00440000000000000001 /* iosAppTests */ = {isa = PBXGroup; children = (A11A0002000000000000002C, A11A0002000000000000002D, A11A0002000000000000008C, A11A0002000000000000008A, A11A00020000000000000088, A11A00020000000000000085, A11A00020000000000000084, A11A00420000000000000001,); path = iosAppTests; sourceTree = "<group>"; };
+		A11A00440000000000000001 /* iosAppTests */ = {isa = PBXGroup; children = (A11A0002000000000000002C, A11A0002000000000000002D, A11A0002000000000000008D, A11A0002000000000000008C, A11A0002000000000000008A, A11A00020000000000000088, A11A00020000000000000085, A11A00020000000000000084, A11A00420000000000000001,); path = iosAppTests; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -303,6 +308,7 @@
 				A11A00010000000000000009 /* WorkoutCloudSession.swift in Sources */,
 				A11A00010000000000000070 /* MemoRecords.swift in Sources */,
 				A11A00010000000000000071 /* RecordInsightsView.swift in Sources */,
+				A11A0001000000000000008E /* NativeProductTabs.swift in Sources */,
 				A11A0001000000000000008B /* InformationInboxView.swift in Sources */,
 				A11A00010000000000000089 /* SomaDevelopment.swift in Sources */,
 				A11A00010000000000000087 /* ProgressReportView.swift in Sources */,
@@ -320,7 +326,7 @@
 			files = (A11A00010000000000000007 /* WorkoutFlowTests.swift in Sources */, A11A0001000000000000002B /* CardioRecordingTests.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A11A00470000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A11A0001000000000000002C, A11A0001000000000000002D, A11A0001000000000000008C, A11A0001000000000000008A, A11A00010000000000000088, A11A00010000000000000085, A11A00010000000000000084,); runOnlyForDeploymentPostprocessing = 0; };
+		A11A00470000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A11A0001000000000000002C, A11A0001000000000000002D, A11A0001000000000000008D, A11A0001000000000000008C, A11A0001000000000000008A, A11A00010000000000000088, A11A00010000000000000085, A11A00010000000000000084,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
