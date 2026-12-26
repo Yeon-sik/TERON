@@ -99,7 +99,7 @@ jobs:
           name: fitness-android-device-checks
           path: build/physical/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
       - name: Run host tests and lint for the device build
         if: needs.android-target.outputs.physical == 'true'
@@ -143,6 +143,7 @@ jobs:
           name: android-workout-exports
           path: build/parity/android-*-*.json
           if-no-files-found: error
+          retention-days: 1
 
       - name: Keep Android and shared test reports
         if: always()
@@ -155,6 +156,7 @@ jobs:
             app/build/reports/lint-results-debug.html
             shared/build/reports/tests/
           if-no-files-found: ignore
+          retention-days: 1
 
   android-instrumented:
     needs: android-target
@@ -221,6 +223,7 @@ jobs:
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
           if-no-files-found: ignore
+          retention-days: 1
 
       - name: Keep the synthetic Room record
         uses: actions/upload-artifact@v4
@@ -231,6 +234,7 @@ jobs:
             build/parity/catalog-android.json
           if-no-files-found: error
           overwrite: true
+          retention-days: 1
 
   ios-host:
     name: iOS simulator gates
@@ -241,7 +245,7 @@ jobs:
     if: >-
       !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-') ||
       startsWith(github.ref_name, 'feat/device-checks-ios-'))
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 100
     env:
       GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx5g -Dorg.gradle.workers.max=2'
@@ -300,6 +304,7 @@ jobs:
             build/ios-sideload/catalog-ios.json
           if-no-files-found: error
           overwrite: true
+          retention-days: 1
 
       - name: Verify development settings, exercise evidence and suggested routine start
         if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
@@ -333,7 +338,7 @@ jobs:
           path: build/ios-sideload/WorkoutSmoke-*.xcresult
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 7
+          retention-days: 1
 
   ios-package:
     name: Build unsigned iPhone IPA
@@ -342,7 +347,7 @@ jobs:
       github.event_name != 'pull_request' &&
       !(github.event_name == 'push' && startsWith(github.ref_name, 'feat/device-checks-') &&
         contains(github.event.head_commit.message, '[android-only]'))
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 60
     env:
       # Kotlin/Native Release LTO links Compose into the static iPhone framework.
@@ -377,7 +382,7 @@ jobs:
             build/ios-sideload/Yeonsik-Fitness-unsigned.ipa.sha256
           if-no-files-found: error
           overwrite: true
-          retention-days: 14
+          retention-days: 1
 
   workout-parity:
     name: Compare completed Android and iOS records
@@ -400,7 +405,7 @@ jobs:
   simulator-captures:
     if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/device-checks-')
     name: Capture updated Fitness screens
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 65
     env:
       GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx5g -Dorg.gradle.workers.max=2'
@@ -430,4 +435,5 @@ jobs:
             build/audit-357/*.xcresult
             build/audit-357/*.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
+
